@@ -3758,7 +3758,7 @@ const AETHER_ENGINE_MODULE = (() => {
     return 0;
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.7.0", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.7.1", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     if (!rawUrl) throw new Error("请先填写远程更新清单地址（version.json 的 http/https 链接）。");
     let parsedUrl;

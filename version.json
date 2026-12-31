@@ -1,8 +1,8 @@
 {
-  "version": "3.7.0",
-  "tag": "v3.7.0",
+  "version": "3.7.1",
+  "tag": "v3.7.1",
   "releasedAt": "2026-12-31",
-  "notes": "v3.7：角色单一视角关系簿、每国自动续写国史、开局前人物家庭历史、极简直填API、双端世界线分裂树与多节点云端自动热更新。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v3.7.0/dist/aether-chronicle.js",
+  "notes": "v3.7.1：精简 API 配置区提示语（去除特定厂商/中转站字样，统一改为填写任意 API 地址与 Key），优化云端热更新外壳在酒馆脚本作用域中的挂载稳定性。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v3.7.1/dist/aether-chronicle.js",
   "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json"
 }

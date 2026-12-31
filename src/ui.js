@@ -455,7 +455,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.7.0";
+    const CURRENT_VERSION = "3.7.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
@@ -1088,8 +1088,8 @@ const AETHER_UI_MODULE = (() => {
       const s = settings;
       return `<div class="stack">
         ${heading("独立 API 配置（直接填写即可使用）","key","","h3")}
-        <small>直接填你的任意 OpenAI 兼容中转站或 Google Gemini 地址与 Key（仅存于本机浏览器），留空时自动降级为本地推演。</small>
-        ${field("endpoint","API 接口地址（Endpoint）",s.apiBaseUrl,"https://…/v1 或 https://generativelanguage.googleapis.com/v1beta/openai","url",'spellcheck="false"')}
+        <small>填写任意可用的 API 地址与 Key（仅存于本机浏览器），留空时自动降级为本地推演。</small>
+        ${field("endpoint","API 接口地址（Endpoint）",s.apiBaseUrl,"例如：https://你的接口地址/v1","url",'spellcheck="false"')}
         ${field("key","API Key（仅保存在本机）",s.apiKey,"本地无密钥反代可留空","password",'spellcheck="false"')}
         ${act("models","一键拉取可用模型","sync","","btn primary")}
         ${s.fetchedModels.length ? select("models","已拉取模型 · " + s.fetchedModels.length,s.fetchedModels.map(m=>[m,m]),s.apiModel) : ""}
