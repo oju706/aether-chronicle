@@ -1,0 +1,22 @@
+{
+  "type": "script",
+  "enabled": true,
+  "name": "【命定之诗】虚海纪年仪 · 云端自动热更新版（一次导入永久免下）",
+  "id": "f8c3a9d2-4e71-4b28-9c56-3a1e7d8b4341",
+  "content": "// 【命定之诗】虚海纪年仪 · 云端自动热更新外壳（oju706/aether-chronicle）\n// 导入此脚本一次即可永久自动获取最新版，无需再反复下载导入 JSON！\n(() => {\n  \"use strict\";\n  const hostWin = (() => { try { return window.parent && window.parent.document ? window.parent : window; } catch (_) { return window; } })();\n  const REPO = \"oju706/aether-chronicle\";\n  const URL_KEY = \"aether_chronicle_loader_url\";\n  const CACHE_KEY = \"aether_chronicle_loader_cache\";\n  const VER_KEY = \"aether_chronicle_loader_ver\";\n  const CDNS = [\n    ref => `https://gcore.jsdelivr.net/gh/${REPO}@${ref}/dist/aether-chronicle.js`,\n    ref => `https://cdn.jsdelivr.net/gh/${REPO}@${ref}/dist/aether-chronicle.js`,\n    ref => `https://fastly.jsdelivr.net/gh/${REPO}@${ref}/dist/aether-chronicle.js`,\n    ref => `https://raw.githubusercontent.com/${REPO}/${ref}/dist/aether-chronicle.js`\n  ];\n  const MANIFESTS = [\n    `https://raw.githubusercontent.com/${REPO}/main/version.json`,\n    `https://gcore.jsdelivr.net/gh/${REPO}@main/version.json`,\n    `https://cdn.jsdelivr.net/gh/${REPO}@main/version.json`\n  ];\n  const getHeaders = () => {\n    try { return hostWin.SillyTavern?.getContext?.()?.getRequestHeaders?.() || hostWin.getRequestHeaders?.() || {}; }\n    catch (_) { return {}; }\n  };\n  async function fetchText(url, ms = 7000) {\n    const bust = url + (url.includes(\"?\") ? \"&\" : \"?\") + \"_t=\" + Date.now();\n    const fn = typeof hostWin.fetch === \"function\" ? hostWin.fetch.bind(hostWin) : fetch;\n    const tryOne = async (u, init) => {\n      const ctrl = new AbortController();\n      const t = setTimeout(() => ctrl.abort(), ms);\n      try {\n        const r = await fn(u, { ...init, signal: ctrl.signal });\n        if (!r.ok) throw new Error(\"HTTP \" + r.status);\n        return await r.text();\n      } finally { clearTimeout(t); }\n    };\n    try { return await tryOne(bust, { cache: \"no-store\" }); } catch (_) {}\n    return await tryOne(\"/proxy/\" + encodeURIComponent(bust), { headers: getHeaders() });\n  }\n  function runCode(code) {\n    if (!code || !code.includes(\"AETHER_UI_MODULE\")) return false;\n    (new hostWin.Function(code))();\n    return true;\n  }\n  (async () => {\n    const customUrl = (hostWin.localStorage.getItem(URL_KEY) || \"\").trim();\n    if (customUrl) {\n      try {\n        const code = await fetchText(customUrl, 6000);\n        if (runCode(code)) {\n          try { hostWin.localStorage.setItem(CACHE_KEY, code); } catch (_) {}\n          return;\n        }\n      } catch (_) {}\n    }\n    // 1. 先检查 version.json 获取最新 Tag（绕过 @main CDN 缓存延迟，发版即秒更！）\n    let ref = \"main\";\n    for (const mUrl of MANIFESTS) {\n      try {\n        const info = JSON.parse(await fetchText(mUrl, 4500));\n        if (info?.tag) { ref = String(info.tag).trim(); break; }\n      } catch (_) {}\n    }\n    const cached = hostWin.localStorage.getItem(CACHE_KEY);\n    const cachedVer = hostWin.localStorage.getItem(VER_KEY);\n    if (cached && ref !== \"main\" && cachedVer === ref && runCode(cached)) return;\n    // 2. 四节点自动容灾拉取最新版（gcore → cdn → fastly → raw，全支持酒馆 /proxy/ 抗跨域）\n    for (const mk of CDNS) {\n      try {\n        const code = await fetchText(mk(ref), 7000);\n        if (runCode(code)) {\n          try {\n            hostWin.localStorage.setItem(CACHE_KEY, code);\n            hostWin.localStorage.setItem(VER_KEY, ref);\n          } catch (_) {}\n          return;\n        }\n      } catch (_) {}\n    }\n    // 3. 离线/弱网秒开兜底：自动执行本地缓存版本\n    if (cached && runCode(cached)) return;\n    console.warn(\"[虚海纪年仪·自动热更新] 所有节点暂不可达且暂无本地缓存，请检查网络或导入离线完整包。\");\n  })();\n})();",
+  "info": "轻量云端热更新外壳（约 3KB）。只需导入一次，每次启动自动通过 gcore/cdn/fastly jsDelivr 与 GitHub Raw 四节点容灾拉取 oju706/aether-chronicle 最新正式版，并自带本地离线缓存，断网也可秒开！",
+  "button": {
+    "enabled": true,
+    "buttons": [
+      {
+        "name": "虚海纪年仪",
+        "visible": true
+      }
+    ]
+  },
+  "data": {},
+  "export_with": {
+    "data": true,
+    "button": true
+  }
+}

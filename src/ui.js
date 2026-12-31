@@ -1,0 +1,2631 @@
+// src/ui.js · 虚海纪年仪 v3.0
+const AETHER_UI_MODULE = (() => {
+  const ROOT_ID = "aether-chronicle-shadow-root";
+  const BUTTON_NAME = "虚海纪年仪";
+  const styles = `
+    :host { all:initial; color-scheme:dark; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    [hidden] { display:none!important }
+    .root {
+      --base:#090f1b; --stage:#101c2d; --lift:#152339; --ink:#f0e8d7; --soft:#b4bfce; --gold:#d6b77c;
+      --faint:#93a2b6; --line:rgba(208,181,130,.29); --glint:rgba(221,194,144,.09);
+      --jade:#8fcdbb; --violet:#c4b2d9; --red:#eda096; --wax:#873f39; --pressed:#101620;
+      --mist:rgba(71,113,148,.18); --shade:rgba(2,7,16,.78); --paper:rgba(226,218,188,.018);
+      --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong",SimSun,Georgia,serif;
+      --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+      font:15px/1.65 "PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+      text-align:left; color:var(--ink); font-weight:400; letter-spacing:.015em; overflow-wrap:anywhere;
+      -webkit-text-size-adjust:100%; text-size-adjust:100%; color-scheme:dark;
+    }
+    .root.parchment {
+      --base:#e8dcc1; --stage:#f5ebd4; --lift:#fcf4e1; --ink:#39271d; --soft:#614d38; --gold:#865821;
+      --faint:#745f49; --line:rgba(118,79,29,.31); --glint:rgba(133,78,21,.08);
+      --jade:#2a645c; --violet:#695579; --red:#98382c; --pressed:#fff7e7; --wax:#943b2b;
+      --mist:rgba(186,140,70,.17); --shade:rgba(42,24,14,.62); --paper:rgba(124,81,25,.035); color-scheme:light;
+    }
+    h1,h2,h3,h4,p,pre,fieldset { margin:0; padding:0; border:0 }
+    h1,h2,h3,h4,.serif { font-family:var(--serif); line-height:1.37; font-weight:600; letter-spacing:.045em }
+    h1 { font-size:clamp(30px,3vw,47px); letter-spacing:.1em }
+    h2 { font-size:24px } h3 { font-size:20px } h4 { font-size:17px }
+    p { color:var(--soft); line-height:1.8 } small,.muted { color:var(--faint); font-size:13px }
+    .rubric,.num { font:12px/1.45 var(--mono); letter-spacing:.145em; color:var(--gold) }
+    .num { letter-spacing:.025em; font-variant-numeric:tabular-nums }
+    svg { display:block; flex-shrink:0 } .sigil,.crest,.dial { color:var(--gold) }
+    button,input,textarea,select { font:inherit; color:inherit; margin:0; min-width:0; border-radius:2px }
+    button,summary,[data-act] { cursor:pointer; touch-action:manipulation }
+    button { appearance:none; background:none; border:0; padding:0; text-align:inherit; letter-spacing:inherit }
+    button:disabled { cursor:default; opacity:.56 }
+    :focus-visible { outline:2px solid var(--gold); outline-offset:3px }
+    .btn,.iconbtn,.row,.toolbar,.title,.brand,.link,.rail button,summary,.legend,.inline { display:flex; align-items:center; gap:10px }
+    .row,.title,summary { justify-content:space-between }
+    .toolbar,.inline { flex-wrap:wrap } .toolbar>* { flex:1 1 auto }
+    .btn,.iconbtn,.link { min-height:44px; justify-content:center; font-size:14px; font-weight:550; transition:background .18s,color .18s,border-color .18s }
+    .btn { padding:9px 16px; border:1px solid var(--line); background:var(--glint); color:var(--ink); gap:8px }
+    .link { color:var(--gold); gap:6px } .iconbtn { width:44px; flex:none }
+    .btn.primary { background:linear-gradient(108deg,#dabb7b,#eed5a1 53%,#c6a367); color:var(--pressed); border-color:var(--gold); box-shadow:inset 0 0 0 3px #35271726 }
+    .parchment .btn.primary { background:linear-gradient(110deg,#793528,#a34735,#843828); border-color:var(--wax); box-shadow:inset 0 0 0 3px #f7d69730 }
+    .danger,.danger .sigil { color:var(--red) } .primary .sigil,.selected .sigil { color:currentColor }
+    .selected { color:var(--gold); border-color:var(--gold); background:var(--glint) }
+    .btn:active,.link:active,.folio:active { transform:translateY(1px) }
+    .launch { position:fixed; z-index:2147483600; bottom:calc(86px + env(safe-area-inset-bottom)); right:14px; width:48px; height:48px; display:grid; place-items:center; background:var(--stage); border:1px solid var(--gold); outline:1px solid var(--line); outline-offset:3px; border-radius:50%; box-shadow:0 4px 22px #0005 }
+    .shell {
+      position:fixed; inset:var(--viewport-top,0px) 0 auto; z-index:2147483645;
+      height:100vh; height:var(--vh,100dvh); isolation:isolate; display:grid;
+      grid-template:"bar bar" auto "rail folio" minmax(0,1fr) / 142px minmax(0,1fr);
+      background:repeating-linear-gradient(117deg,transparent 0 4px,var(--paper) 4px 5px),radial-gradient(ellipse at 78% 0,var(--mist),transparent 65%),var(--base);
+      overflow:hidden; overscroll-behavior:contain;
+    }
+    .bar { grid-area:bar; padding:calc(11px + env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) 11px max(26px,env(safe-area-inset-left)); border-bottom:1px solid var(--line); background:linear-gradient(100deg,var(--stage),transparent) }
+    .brand { gap:14px } .brand b { font:600 22px/1.3 var(--serif); letter-spacing:.15em }
+    .brand .rubric { display:block; font-size:11px; margin-top:3px; letter-spacing:.18em }
+    .edition { font:13px/1.5 var(--serif); color:var(--gold); letter-spacing:.12em; padding-left:16px; border-left:1px solid var(--line) }
+    .bar-tools { display:flex; align-items:center; gap:6px } .bar .btn { margin-right:8px }
+    .rail { grid-area:rail; display:flex; flex-direction:column; justify-content:center; border-right:1px solid var(--line); background:linear-gradient(0deg,transparent,var(--glint),transparent); gap:8px; padding:12px 0 }
+    .rail button { flex-direction:column; gap:7px; min-height:84px; justify-content:center; position:relative; color:var(--soft); font:600 14px/1.35 var(--serif) }
+    .rail button[aria-current=page] { color:var(--gold); background:linear-gradient(90deg,transparent,var(--glint)); box-shadow:inset -2px 0 var(--gold) }
+    .rail button:before,.rail button:after { content:""; height:1px; width:36%; background:linear-gradient(90deg,transparent,var(--line),transparent) }
+    .rail button[aria-current=page]:after { background:linear-gradient(90deg,transparent,var(--gold),transparent) }
+    .rail .sigil { color:inherit }
+    main,.drawer,.tree-scroll,.packet { overscroll-behavior:contain; scrollbar-color:var(--line) transparent; scrollbar-width:thin; -webkit-overflow-scrolling:touch }
+    main { grid-area:folio; overflow:auto; min-width:0; scroll-padding:24px }
+    .page { max-width:1320px; margin:auto; padding:32px clamp(24px,4vw,68px) 80px }
+    .title { margin:32px 0 18px; flex-wrap:wrap; column-gap:16px }
+    .title:first-child { margin-top:0 }
+    .title h2,.title h3 { display:flex; align-items:center; gap:10px }
+    .divider { flex:1; min-width:18px; height:1px; position:relative; background:linear-gradient(90deg,var(--line),var(--line),transparent) }
+    .divider:before { content:""; position:absolute; left:0; top:-2px; width:5px; height:5px; transform:rotate(45deg); background:var(--gold) }
+    .era { display:grid; grid-template-columns:1fr auto; align-items:center; gap:24px; padding:0 4px 22px; border-bottom:1px solid var(--line) }
+    .era h1 { margin:6px 0 8px } .era p { max-width:52em; font-family:var(--serif); font-size:17px }
+    .era .rubric { display:flex; gap:14px; align-items:center; flex-wrap:wrap } .dial { width:112px; height:auto }
+    .dial-value { fill:var(--ink); font-family:Georgia,serif }
+    .stage,.portal,.welcome { position:relative; border-block:1px solid var(--line); background:radial-gradient(ellipse at 50% 50%,var(--mist),transparent 68%),linear-gradient(118deg,transparent 26%,var(--glint),transparent 78%),var(--stage) }
+    .stage:before,.portal:before,.welcome:before { content:""; position:absolute; pointer-events:none; inset:6px; background:
+      linear-gradient(var(--gold) 0 0) left top/20px 1px,linear-gradient(var(--gold) 0 0) left top/1px 20px,
+      linear-gradient(var(--gold) 0 0) right bottom/20px 1px,linear-gradient(var(--gold) 0 0) right bottom/1px 20px,
+      linear-gradient(var(--line) 0 0) right top/20px 1px,linear-gradient(var(--line) 0 0) right top/1px 20px,
+      linear-gradient(var(--line) 0 0) left bottom/20px 1px,linear-gradient(var(--line) 0 0) left bottom/1px 20px;
+      background-repeat:no-repeat }
+    .welcome { display:grid; justify-items:center; text-align:center; padding:36px 22px; gap:12px; margin-bottom:30px }
+    .welcome p { max-width:38em } .welcome .toolbar { margin-top:8px }
+    .constellation { width:100%; max-width:1120px; margin:auto; color:var(--gold) }
+    .constellation text,.lineage text { font-family:var(--serif); paint-order:stroke; stroke:var(--stage); stroke-linejoin:round; stroke-width:6px }
+    .constellation text { fill:var(--ink); font-weight:600 }
+    .constellation [data-act]:is(:hover,:focus) text,.lineage [data-act]:is(:hover,:focus) text { fill:var(--gold) }
+    .constellation [data-act]:is(:hover,:focus) circle,.lineage [data-act]:is(:hover,:focus) path { stroke-width:2 }
+    .legend { justify-content:center; flex-wrap:wrap; gap:20px; padding:4px 12px 16px; font-size:13px }
+    .legend span,.badge { display:inline-flex; gap:6px; align-items:center }
+    .legend span:before { content:""; width:23px; border-top:2px solid }
+    .legend .embargo:before,.legend .war:before { border-top-style:dashed }
+    .ally,.comrade,.bond,.good { color:var(--jade) } .embargo,.heir,.spouse,.oath { color:var(--gold) }
+    .war,.rival,.vendetta,.schemer { color:var(--red) } .neutral,.blood { color:var(--faint) } .vassal,.mentor,.sovereign,.patron,.lover,.other { color:var(--violet) }
+    .fig-chips { display:flex; flex-wrap:wrap; gap:6px; font-size:12px; color:var(--soft) }
+    .fig-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border:1px solid var(--line); background:var(--glint); color:var(--ink) }
+    .dip-board { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); gap:12px; margin-bottom:26px }
+    .dip-row { display:flex; flex-direction:column; gap:7px; padding:14px 16px; border:1px solid var(--line); background:linear-gradient(108deg,var(--glint),transparent 65%),var(--stage); transition:border-color .18s,background-color .18s }
+    .dip-row:hover { border-color:var(--gold); background-color:var(--lift) }
+    .dip-pair { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font:600 15px/1.4 var(--serif); color:var(--ink) }
+    .dip-meta { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px }
+    .kin-tree { display:flex; flex-direction:column; gap:14px; margin:14px 0 22px }
+    .clan-box { border:1px solid var(--line); background:linear-gradient(112deg,var(--glint),transparent 55%),var(--stage); padding:15px 16px }
+    .clan-head { display:flex; align-items:center; justify-content:space-between; gap:10px; padding-bottom:10px; margin-bottom:10px; border-bottom:1px solid var(--line); font:600 16px/1.4 var(--serif); color:var(--gold) }
+    .clan-list { display:flex; flex-direction:column; gap:10px; padding-left:14px; border-left:1px solid var(--line) }
+    .kin-node { position:relative; display:flex; flex-direction:column; gap:5px; padding:11px 13px; border:1px solid var(--line); background:var(--base); text-align:left; width:100% }
+    .kin-node:before { content:""; position:absolute; left:-15px; top:20px; width:14px; border-top:1px solid var(--line) }
+    .kin-node:hover { border-color:var(--gold) }
+    .kin-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+    .kin-top b { font:600 16px/1.35 var(--serif); color:var(--ink) }
+    .kin-tags { display:flex; flex-wrap:wrap; gap:6px; font-size:12px }
+    .kin-tag { padding:2px 8px; border:1px solid var(--line); background:var(--glint); white-space:nowrap; flex-shrink:0 }
+    .sandbox-bar { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding:14px 16px; margin:14px 0; border:1px solid var(--line); background:var(--base) }
+    .sandbox-box { display:flex; flex-direction:column; gap:5px }
+    .sandbox-box b { font:600 16px/1.3 var(--mono); color:var(--gold) }
+    .choice-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:10px; margin:12px 0 }
+    .choice-card { display:flex; flex-direction:column; gap:6px; padding:13px 15px; border:1px solid var(--line); background:var(--base); text-align:left; min-height:68px; transition:border-color .18s,background-color .18s }
+    .choice-card:hover { border-color:var(--gold); background:var(--lift) }
+    .choice-card b { font:600 15px/1.4 var(--serif); color:var(--ink) }
+    .choice-card small { font-size:12px; color:var(--gold) }
+    .choice-card.dark { border-left:2px solid var(--red) } .choice-card.hope { border-left:2px solid var(--jade) } .choice-card.chaos { border-left:2px solid var(--violet) }
+    .relic-list { display:flex; flex-direction:column; gap:10px; margin:12px 0 }
+    .relic-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 14px; border:1px solid var(--line); background:var(--base) }
+    .relic-row>div { flex:1 1 220px; min-width:0 }
+    .relic-row b { display:block; font:600 15px/1.4 var(--serif); color:var(--ink) }
+    .focus-bar { padding:8px 12px; border:1px solid var(--line); background:var(--base); font-size:12px; color:var(--jade) }
+    .hint { margin:-10px 0 14px; font-size:13px; color:var(--faint); line-height:1.65 }
+    .var-strip { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:14px 0 22px; padding:10px 14px; border:1px solid var(--line); background:var(--stage) }
+    .var-chip { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border:1px solid var(--line); background:var(--base); font-size:12px; color:var(--jade) }
+    .var-chip.off { color:var(--faint) }
+    .quest-card { display:flex; flex-direction:column; gap:12px; padding:18px 20px; margin-bottom:16px; border:1px solid var(--gold); background:linear-gradient(112deg,var(--glint),transparent 60%),var(--stage) }
+    .quest-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; flex-wrap:wrap }
+    .quest-head h3 { font-size:19px; color:var(--ink) }
+    .stage-rail { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr)); gap:8px }
+    .stage-step { padding:10px 12px; border:1px solid var(--line); background:var(--base); font-size:13px }
+    .stage-step.now { border-color:var(--gold); background:var(--lift) }
+    .stage-step.done { border-color:var(--jade); opacity:.78 }
+    .stage-step b { display:block; font:600 14px/1.4 var(--serif); color:var(--ink); margin-bottom:3px }
+    .char-pills { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px }
+    .char-pill { padding:7px 13px; border:1px solid var(--line); background:var(--stage); font-size:13px; color:var(--soft); min-height:38px }
+    .char-pill.selected { border-color:var(--gold); color:var(--gold); background:var(--lift) }
+    .idea-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:12px; margin:10px 0 14px }
+    .idea-card { display:flex; flex-direction:column; gap:6px; padding:15px 16px; border:1px solid var(--line); background:linear-gradient(115deg,var(--glint),transparent 65%),var(--stage); text-align:left; min-height:92px; transition:border-color .18s,background-color .18s }
+    .idea-card:hover { border-color:var(--gold); background-color:var(--lift) }
+    .idea-card b { font:600 16px/1.4 var(--serif); color:var(--ink) }
+    .idea-card small { font-size:13px; color:var(--soft); line-height:1.55 }
+    .act-list { display:flex; flex-direction:column; gap:8px; margin:12px 0 }
+    .act-row { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 14px; border:1px solid var(--line); background:var(--base) }
+    .act-row>div { flex:1 1 220px; min-width:0 }
+    .act-row b { display:block; font:600 15px/1.4 var(--serif); color:var(--ink) }
+    .act-row small { display:block; margin-top:2px; font-size:12px; color:var(--faint); line-height:1.55 }
+    .act-row .btn { flex:none; min-height:40px; padding:7px 14px }
+    .auto-banner { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:12px 16px; margin-bottom:20px; border:1px solid var(--line); border-left:3px solid var(--jade); background:var(--stage) }
+    .auto-banner>div { flex:1 1 240px; min-width:0 }
+    .auto-banner b { display:block; font-size:14px; color:var(--jade) }
+    .aftermath-note { margin-top:8px; padding:6px 10px; border-left:2px solid var(--line); font-size:13px; color:var(--faint); background:var(--glint) }
+    .wt-tree { position:relative; padding:12px 0 12px 26px; margin:14px 0 22px }
+    .wt-tree:before { content:""; position:absolute; left:10px; top:14px; bottom:14px; width:2px; background:linear-gradient(180deg,var(--gold),var(--jade),var(--violet)) }
+    .wt-trunk { position:relative; margin-bottom:14px }
+    .wt-trunk:before { content:""; position:absolute; left:-21px; top:13px; width:12px; height:12px; border-radius:50%; background:var(--base); border:2px solid var(--gold); box-shadow:0 0 0 3px var(--glint) }
+    .wt-trunk.now:before { background:var(--gold) }
+    .wt-anchor { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:8px 12px; border:1px solid var(--line); background:var(--stage); font-size:13px }
+    .wt-anchor b { font:600 15px/1.35 var(--serif); color:var(--ink) }
+    .wt-spurs { display:flex; flex-direction:column; gap:10px; margin:10px 0 0 16px; padding-left:18px; border-left:1px dashed var(--violet) }
+    .wt-spur { position:relative; display:flex; flex-direction:column; gap:5px; width:100%; padding:13px 15px; border:1px solid var(--line); background:linear-gradient(112deg,rgba(196,178,217,.11),transparent 65%),var(--stage); text-align:left; transition:border-color .18s,background-color .18s }
+    .wt-spur:before { content:""; position:absolute; left:-19px; top:22px; width:18px; height:14px; border-left:2px solid var(--violet); border-bottom:2px solid var(--violet); border-bottom-left-radius:10px }
+    .wt-spur.future { background:linear-gradient(112deg,rgba(143,205,187,.12),transparent 65%),var(--stage) }
+    .wt-spur.future:before { border-color:var(--jade) }
+    .wt-spur.active { border-color:var(--gold); background-color:var(--lift); box-shadow:inset 3px 0 var(--gold) }
+    .wt-spur:hover { border-color:var(--gold) }
+    .wt-spur-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+    .wt-spur b { font:600 16px/1.35 var(--serif); color:var(--ink) }
+    .mvu-card { display:flex; flex-direction:column; gap:8px; padding:12px 14px; border:1px solid var(--line); border-left:3px solid var(--jade); background:var(--base) }
+    .mvu-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px 12px; font-size:13px }
+    .dip-rich-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr)); gap:14px; margin-bottom:24px }
+    .dip-card { display:flex; flex-direction:column; gap:8px; padding:16px 18px; border:1px solid var(--line); border-top:3px solid var(--gold); background:linear-gradient(112deg,var(--glint),transparent 62%),var(--stage) }
+    .dip-card.ally { border-top-color:var(--jade) } .dip-card.war,.dip-card.embargo { border-top-color:var(--red) } .dip-card.neutral { border-top-color:var(--faint) }
+    .dip-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+    .dip-card-pair { font:600 16px/1.35 var(--serif); color:var(--ink) }
+    .dip-sub { font-size:13px; color:var(--soft); line-height:1.65 }
+    .dip-secret { padding:7px 10px; border-left:2px solid var(--violet); background:var(--base); font-size:12px; color:var(--soft); line-height:1.6 }
+    .story-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr)); gap:14px; margin-bottom:24px }
+    .story-card { display:flex; flex-direction:column; gap:8px; padding:16px 18px; border:1px solid var(--line); background:linear-gradient(112deg,var(--glint),transparent 60%),var(--stage) }
+    .story-card h4 { font-size:17px; color:var(--ink) }
+    .story-card p { font-size:14px; line-height:1.75 }
+    .rel-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr)); gap:14px; margin:12px 0 24px }
+    .rel-card { display:flex; flex-direction:column; gap:9px; padding:16px 17px; border:1px solid var(--line); background:linear-gradient(110deg,var(--glint),transparent 60%),var(--stage) }
+    .rel-sides { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+    .rel-side { padding:8px 10px; border:1px solid var(--line); background:var(--base); font-size:12px; line-height:1.55; color:var(--soft) }
+    .rel-side b { display:block; margin-bottom:3px; color:var(--gold); font-size:12px }
+    .uc-card { display:flex; flex-direction:column; gap:8px; padding:15px 17px; border:1px solid var(--line); border-left:3px solid var(--violet); background:var(--stage); margin-bottom:12px }
+    .uc-card h4 { font-size:16px; color:var(--ink) }
+    .wb-box { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:10px; margin:12px 0 }
+    .wb-cell { padding:12px 14px; border:1px solid var(--line); background:var(--base); font-size:13px; line-height:1.65; color:var(--soft) }
+    .wb-cell b { display:block; margin-bottom:4px; color:var(--gold); font-size:12px; letter-spacing:.08em }
+    .vignette { margin:12px 0; padding:15px 18px; border:1px solid var(--line); border-left:3px solid var(--gold); background:linear-gradient(108deg,var(--glint),transparent 70%),var(--base); font:15px/1.85 var(--serif); color:var(--ink) }
+    .wt-children { margin:8px 0 0 18px; padding-left:16px; border-left:1px dotted var(--gold); display:flex; flex-direction:column; gap:8px }
+    .lore-box { margin-bottom:8px; padding:7px 11px; border-left:2px solid var(--gold); background:var(--base); font-size:13px; color:var(--soft) }
+    .pd-bar { display:flex; width:100%; height:9px; border-radius:2px; overflow:hidden; background:var(--base); border:1px solid var(--line); gap:1px }
+    .pd-bar i { display:block; height:100%; min-width:3px }
+    .pd-list { display:flex; flex-direction:column; gap:6px; margin-top:8px }
+    .pd-item { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; padding:7px 10px; border:1px solid var(--line); background:var(--base); font-size:12px }
+    .pd-dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; vertical-align:middle; flex:none }
+    .leader-line { font-size:12px; color:var(--gold); line-height:1.5 }
+    .pov-banner { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:12px 15px; margin:4px 0 12px; border:1px solid var(--gold); background:linear-gradient(108deg,var(--glint),transparent 70%),var(--stage) }
+    .pov-banner b { font:600 16px/1.35 var(--serif); color:var(--gold) }
+    .pov-quote { padding:10px 12px; border-left:3px solid var(--gold); background:var(--base); font-size:13px; line-height:1.65; color:var(--ink) }
+    .pov-reply { padding:7px 10px; border-left:2px solid var(--line); background:var(--glint); font-size:12px; line-height:1.55; color:var(--soft) }
+    .mini-timeline { display:flex; flex-direction:column; gap:8px; padding-left:14px; border-left:2px solid var(--gold) }
+    .mini-tl-item { position:relative; padding:7px 10px; border:1px solid var(--line); background:var(--base); font-size:13px; line-height:1.6; color:var(--soft) }
+    .mini-tl-item:before { content:""; position:absolute; left:-20px; top:13px; width:8px; height:8px; border-radius:50%; background:var(--gold) }
+    .wt-fork-banner { display:flex; align-items:center; gap:8px; margin:8px 0 8px 4px; font-size:12px; color:var(--violet); font-weight:600 }
+    .wt-fork-banner.future { color:var(--jade) } .wt-fork-banner.au { color:var(--gold) }
+    .wt-origin { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border:1px solid var(--line); background:var(--base); font-size:11px; color:var(--violet); margin-bottom:4px; align-self:flex-start }
+    .wt-origin.future { color:var(--jade) } .wt-origin.au { color:var(--gold) }
+    .wt-spur { border-left-width:4px!important; border-left-color:var(--violet)!important }
+    .wt-spur.future { border-left-color:var(--jade)!important }
+    .wt-spur.au { border-left-color:var(--gold)!important }
+    .wt-spur.active { box-shadow:0 0 0 1px var(--gold), inset 3px 0 var(--gold) }
+    .rail-short { display:none }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr)); gap:18px }
+    .folio { position:relative; display:flex; flex-direction:column; min-width:0; gap:14px; padding:21px; background:linear-gradient(112deg,var(--glint),transparent 55%),var(--stage); border-top:1px solid var(--line); transition:background-color .2s }
+    .folio .row { width:100%; justify-content:flex-start; gap:12px } .folio .row>span { min-width:0; flex:1 } .folio .row>.sigil { margin-left:auto }
+    .folio b { display:block; font-size:18px; letter-spacing:.025em; line-height:1.35 } .folio small { display:block; margin-top:3px }
+    .stats { display:grid; grid-template-columns:repeat(2,1fr); gap:6px 16px; width:100% }
+    .stat { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--soft) }
+    .meter { display:block; flex:1; height:3px; background:var(--line) } .meter i { display:block; height:100%; background:var(--gold) }
+    .detail { font-size:15px; color:var(--soft) } .badges { display:flex; gap:8px 16px; flex-wrap:wrap; font-size:13px; margin-top:auto }
+    .badge .sigil { color:inherit } .empty { padding:32px 12px; text-align:center; color:var(--soft); border-block:1px solid var(--line) }
+    .portals { display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:32px }
+    .portal { display:flex; align-items:center; gap:18px; padding:30px 24px; min-height:135px }
+    .portal:first-child { background:linear-gradient(115deg,#9673ca21,transparent 85%),var(--stage) }
+    .portal b { display:block; font-size:clamp(18px,2vw,25px) } .portal .rubric { display:block; margin-top:7px }
+    .portal>.sigil:last-child { margin-left:auto }
+    .branch { margin-bottom:18px; padding:22px 26px }
+    .branch .heading { width:100%; gap:14px } .heading b { display:block; font-size:23px; margin-top:4px }
+    .branch p { margin-top:10px } .branch .toolbar { margin-top:17px; gap:18px; justify-content:flex-start }
+    .branch .toolbar>* { flex:none } .branch .link { font-size:14px }
+    .comparisons { margin:20px 0 0; border-top:1px solid var(--line); padding-top:6px }
+    .pair { display:grid; grid-template-columns:1fr 24px 1fr; gap:15px; align-items:center; padding:15px 0; border-bottom:1px solid var(--line) }
+    .pair b { display:block; font:600 17px/1.6 var(--serif) } .pair small { display:block }
+    .pair .rubric { margin-bottom:6px; display:block }
+    .turn { transform:rotate(90deg) }
+    details { border-block:1px solid var(--line); margin-top:22px } details+details { margin-top:-1px }
+    summary { list-style:none; min-height:58px; font:600 18px/1.45 var(--serif); padding-block:12px }
+    summary::-webkit-details-marker { display:none } details[open]>summary>.sigil:last-child { transform:rotate(180deg) }
+    details[open] { padding-bottom:20px }
+    .planes { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:12px 24px; margin:16px 0 20px }
+    .plane { padding:10px 0; border-top:1px solid var(--line) }
+    .plane .meter { margin:8px 0 } .plane small { font-size:14px }
+    .timeline { position:relative; padding-left:30px }
+    .timeline:before { content:""; position:absolute; left:7px; top:9px; bottom:0; border-left:1px solid var(--line) }
+    .record { padding:0 0 22px; margin-bottom:20px; border-bottom:1px solid var(--line); position:relative }
+    .record:before { content:""; position:absolute; top:7px; left:-28px; width:9px; height:9px; transform:rotate(45deg); background:var(--base); border:1px solid var(--gold) }
+    .record.written:before { background:var(--gold); outline:1px solid var(--line); outline-offset:3px }
+    .record h3 { margin:8px 0 12px; font-size:22px }
+    .record p { font:17px/1.9 var(--serif) }
+    .record .inline { margin-top:10px; gap:6px 24px }
+    .branch-mark { color:var(--violet); font-size:13px }
+    .tree-scroll { overflow-x:auto; margin:16px 0 22px; padding:8px; background:linear-gradient(100deg,var(--glint),transparent),var(--stage) }
+    .lineage { margin:auto; color:var(--gold); text-anchor:middle; max-width:none }
+    .person { gap:8px } .person .detail { display:flex; align-items:center; flex-wrap:wrap; gap:6px } .person .detail .sigil { flex:none }
+    .veil { position:absolute; inset:0; display:flex; justify-content:flex-end; z-index:30; background:var(--shade); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px) }
+    .drawer { position:relative; z-index:1; width:min(518px,100%); max-height:100%; overflow:auto; padding:0 30px calc(38px + env(safe-area-inset-bottom)); border-left:1px solid var(--line); background-color:var(--stage); opacity:1; box-shadow:-16px 0 65px rgba(0,0,0,.45); animation:enter .2s ease-out }
+    .drawer-head { padding:calc(16px + env(safe-area-inset-top)) 0 14px; position:sticky; top:0; z-index:1; background:var(--stage); margin-bottom:20px; border-bottom:1px solid var(--line) }
+    .drawer-head h2 { font-size:23px }
+    .stack,form { display:flex; flex-direction:column; gap:16px }
+    .drawer .title { margin:22px 0 2px }
+    .drawer .title h3 { font-size:19px } .drawer .detail { line-height:1.9 }
+    .drawer .toolbar { gap:8px }
+    .drawer .toolbar .btn { padding:9px 11px }
+    .drawer details { margin-top:6px }
+    .drawer .row { gap:12px }
+    .field { display:flex; flex-direction:column; gap:6px; font-size:14px; color:var(--soft) }
+    input,textarea { display:block; width:100%; font-size:16px; padding:10px 12px; line-height:1.55; color:var(--ink); border:1px solid var(--line); background-color:var(--base); min-height:46px }
+    select { display:inline-block; width:100%; font-size:16px; padding:10px 38px 10px 12px; line-height:1.55; color:var(--ink); border:1px solid var(--line); background-color:var(--base); min-height:46px; appearance:none; -webkit-appearance:none; overflow-wrap:normal; white-space:nowrap; text-overflow:ellipsis; cursor:pointer;
+      background-image:linear-gradient(45deg,transparent 50%,var(--gold) 50%),linear-gradient(135deg,var(--gold) 50%,transparent 50%);
+      background-position:calc(100% - 19px) 50%,calc(100% - 13px) 50%; background-size:6px 6px,6px 6px; background-repeat:no-repeat }
+    select::picker-icon { display:none!important }
+    option { color:var(--ink); background:var(--base) }
+    input[type=range] { padding:0; min-height:36px; accent-color:var(--gold); cursor:pointer }
+    textarea { min-height:110px; resize:vertical } input::placeholder,textarea::placeholder { color:var(--faint) }
+    .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+    .packet,.diag,.inset { white-space:pre-wrap; overflow-wrap:anywhere; padding:14px 16px; font:14px/1.8 var(--mono); color:var(--soft); border-left:2px solid var(--gold); background:var(--glint) }
+    .packet { max-height:340px; overflow:auto }
+    .pills { display:flex; flex-wrap:wrap; gap:6px }
+    .pills .btn { min-height:36px; padding:6px 10px; font-size:13px; flex:1 1 auto }
+    .budget-bar { display:grid; grid-template-columns:1fr 94px; gap:10px; align-items:center }
+    .budget-bar input[type=number] { min-height:40px; padding:6px 10px; font:14px/1.4 var(--mono); text-align:center }
+    .source-pill { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border:1px solid var(--line); background:var(--glint); font-size:13px; color:var(--jade) }
+    .diag:empty { display:none } .diag.ok { border-color:var(--jade); color:var(--jade) }
+    .diag.error { border-color:var(--red); color:var(--red) }
+    .toast,.busy { position:fixed; left:50%; transform:translateX(-50%); width:max-content; max-width:min(92%,640px); color:var(--ink); background:var(--lift); border:1px solid var(--gold); box-shadow:0 8px 36px #03061355; z-index:2147483647; padding:12px 21px; pointer-events:none; white-space:pre-line }
+    .toast { bottom:calc(32px + env(safe-area-inset-bottom)); text-align:center }
+    .busy { top:calc(20px + env(safe-area-inset-top)) }
+    .shards { position:fixed; z-index:2147483647; pointer-events:none }
+    .shards i { position:absolute; width:8px; height:17px; background:var(--gold); clip-path:polygon(50% 0,100% 60%,45% 100%,0 50%); animation:burst .75s cubic-bezier(.12,.62,.45,1) both }
+    .shards i:nth-child(3n) { background:var(--violet) }
+    @keyframes burst { from { opacity:1; transform:scale(.7) } to { opacity:0; transform:translate(var(--x),var(--y)) rotate(var(--turn)) scale(.25) } }
+    @keyframes enter { from { transform:translateX(18px) } }
+    @media (hover:hover) {
+      button:not(:disabled):is(.iconbtn,.btn,.link,.rail button):hover { color:var(--gold); background:var(--glint); border-color:var(--gold) }
+      button:not(:disabled).primary:hover { color:var(--pressed); background:var(--gold) }
+      .folio:hover,.portal:hover { background-color:var(--lift); border-color:var(--gold) }
+    }
+    @media (max-width:900px) {
+      .shell { grid-template:"bar" auto "folio" minmax(0,1fr) "rail" auto / minmax(0,1fr) }
+      .bar { padding:calc(6px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px max(16px,env(safe-area-inset-left)) }
+      .bar-tools { gap:0 } .bar .btn { margin:0; border:none; background:none; font-size:14px; color:var(--gold); padding:8px; gap:5px }
+      .brand { gap:8px } .brand b { font-size:18px; letter-spacing:.075em }
+      .brand .rubric,.brand>.sigil,.wide,.diplomatic { display:none }
+      .edition { padding-left:8px; font-size:12px; letter-spacing:.02em }
+      .rail { flex-direction:row; gap:0; padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background:var(--stage); border:0; border-top:1px solid var(--line) }
+      .rail button { flex:1; min-height:60px; gap:3px; padding:6px 2px; font:500 12px/1.3 "PingFang SC","Microsoft YaHei",sans-serif }
+      .rail-full { display:none } .rail-short { display:inline }
+      .rail button .sigil { width:21px; height:21px }
+      .rel-sides { grid-template-columns:1fr }
+      .wt-tree { padding:8px 0 8px 14px }
+      .wt-tree:before { left:4px }
+      .wt-trunk:before { left:-15px; width:10px; height:10px }
+      .wt-spurs { margin:6px 0 0 0; padding-left:10px; border-left:2px solid var(--violet) }
+      .wt-spur:before { display:none }
+      .wt-children { margin:8px 0 0 8px; padding-left:10px; border-left:2px dashed var(--gold) }
+      .rail button:before,.rail button:after { display:none }
+      .rail button[aria-current=page] { box-shadow:inset 0 2px var(--gold); background:linear-gradient(0deg,transparent,var(--glint)) }
+      .page { padding:20px max(16px,env(safe-area-inset-right)) 42px max(16px,env(safe-area-inset-left)) }
+      .era { align-items:start; grid-template-columns:minmax(0,1fr) 87px; gap:5px 10px; padding:0 0 18px }
+      .era>div { display:contents } .era .rubric { font-size:12px; gap:7px; grid-area:1/1; letter-spacing:.06em }
+      .era h1 { grid-area:2/1; margin:0; font-size:29px } .era .dial { grid-area:1/2/3; width:86px }
+      .era p { grid-area:3/1/4/3; font-size:16px; line-height:1.65 }
+      .title { margin:22px 0 12px; gap:8px } .title h2 { font-size:21px } .title .link { font-size:14px }
+      .welcome { gap:9px; padding:23px 18px; margin-bottom:20px } .welcome h1 { font-size:26px }
+      .welcome .toolbar { width:min(100%,390px) }
+      .grid { gap:14px } .folio { padding:18px; gap:12px } .folio b { font-size:19px }
+      .portals { gap:12px; margin-bottom:22px } .portal { padding:20px 14px; gap:12px; min-height:105px }
+      .portal>.sigil:first-child { width:36px; height:36px } .portal .rubric { font-size:12px }
+      .branch { padding:18px; margin-bottom:14px } .branch .toolbar { gap:4px 13px }
+      .branch .heading b { font-size:20px } .pair { gap:6px; grid-template-columns:1fr 18px 1fr }
+      .pair b { font-size:16px } .pair small { font-size:14px }
+      .timeline { padding-left:23px } .record:before { left:-21px } .record h3 { font-size:20px }
+      .record .inline { gap:0 14px } .record .link { font-size:14px }
+      .veil { align-items:flex-end; justify-content:center }
+      .drawer { width:min(100%,650px); max-height:94%; border:1px solid var(--line); border-bottom:0; padding:0 max(19px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(19px,env(safe-area-inset-left)) }
+      .drawer-head { padding:9px 0; margin-bottom:17px } .drawer-head h2 { font-size:21px }
+      .toast { top:calc(64px + env(safe-area-inset-top)); bottom:auto }
+      @keyframes enter { from { transform:translateY(20px) } }
+    }
+    @media (max-width:600px) {
+      .edition.live { display:none } .bar-tools { flex-shrink:0 } .brand b { white-space:nowrap }
+      .portals { grid-template-columns:1fr } .portal { min-height:90px; padding:17px 18px }
+      .pair { display:flex; flex-direction:column; align-items:flex-start; gap:10px }
+      .pair>.sigil { display:none } .pair>div { width:100%; padding-left:12px; border-left:2px solid var(--line) }
+      .pair>div.other { border-left-color:var(--violet) }
+      .pair .rubric { margin-bottom:3px } .record .row { flex-wrap:wrap; gap:3px }
+      .welcome .toolbar { flex-direction:column; align-items:stretch } .welcome .toolbar .btn { min-height:48px }
+      .drawer .toolbar .btn { font-size:14px }
+    }
+    @media (max-width:365px) { .bar .btn .sigil,.bar .edition.live { display:none } .bar .brand b { font-size:16px } .bar .btn { padding-inline:3px } .folio { padding:15px } .rail button { font-size:12px } }
+    @media (max-height:510px) { .rail { gap:0 } .rail button { min-height:52px; gap:2px } .rail .sigil { width:20px; height:20px } .drawer { max-height:100% } }
+    @media (prefers-reduced-motion:reduce) { * { animation:none!important; transition:none!important } .shards {display:none} }
+  `;
+
+  function createApp(win, D, E, V, audio, bridge) {
+    const doc = win.document;
+    const { icon, crest, dial, esc } = V;
+    const views = Object.keys(D.VIEWS);
+    const tabs = [
+      ["overview", "总览与主线", "总览", "stars"],
+      ["nations", "诸国与家国", "诸国", "crown"],
+      ["people", "人物与暗流", "人物", "eye"],
+      ["rift", "平行 IF", "平行IF", "fork"],
+      ["history", "自动编年", "编年", "quill"]
+    ];
+    const byId = (list,id) => list.find(item => item.id === id);
+    const altLines = w => w.branches.filter(b => b.kind === "if" || b.kind === "future");
+    const act = (action, label, sym, id = "", cls = "btn", extra = "") =>
+      `<button type="button" class="${cls}" data-act="${action}" data-id="${esc(id)}" ${extra}>${sym ? icon(sym,18) : ""}${esc(label)}</button>`;
+    const glyph = (action, label, name) =>
+      `<button type="button" class="iconbtn" aria-label="${label}" title="${label}" data-act="${action}">${icon(name,22)}</button>`;
+    const heading = (name, sym, extra = "", tag = "h2") =>
+      `<div class="title"><${tag}>${icon(sym,23)}${esc(name)}</${tag}><i class="divider"></i>${extra}</div>`;
+    const field = (name, label, value = "", placeholder = "", type = "text", attrs = "") =>
+      `<label class="field">${esc(label)}${type === "textarea" ?
+        `<textarea name="${name}" placeholder="${esc(placeholder)}" ${attrs}>${esc(value)}</textarea>` :
+        `<input type="${type}" name="${name}" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(value)}" ${attrs}>`}</label>`;
+    const select = (name, label, entries, selected, attrs = "") =>
+      `<label class="field">${esc(label)}<select name="${name}" ${attrs}>${entries.map(([k,v]) =>
+        `<option value="${esc(k)}" ${selected === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
+    const form = (action, html, label, danger = false) =>
+      `<form data-form="${action}">${html}<button type="submit" class="btn ${danger ? "danger" : "primary"}">${icon("check",18)}${esc(label)}</button></form>`;
+    const sandbox = () => settings.mode === "sandbox";
+    const world = () => sandbox() ? demo : live;
+    const firstRun = w => !sandbox() && !w.archiveInitialized;
+    const config = () => {
+      const s = E.defaultSettings();
+      let loadedCurrent = false;
+      try {
+        const raw = win.localStorage.getItem(E.SETTINGS_KEY);
+        if (raw) { Object.assign(s, JSON.parse(raw)); loadedCurrent = true; }
+      } catch (_) {}
+      // 若首次升级到 v3.1，仅安全迁移旧版白名单连接/主题设置，绝不带入旧版脏字段
+      if (!loadedCurrent) {
+        for (const oldKey of (E.LEGACY_SETTINGS_KEYS || [])) {
+          try {
+            const oldRaw = win.localStorage.getItem(oldKey);
+            if (!oldRaw) continue;
+            const old = JSON.parse(oldRaw);
+            for (const k of ["apiProvider", "apiBaseUrl", "apiKey", "apiModel", "fetchedModels", "theme", "soundEnabled", "tokenBudget"]) {
+              if (old && old[k] !== undefined) s[k] = old[k];
+            }
+            break;
+          } catch (_) {}
+        }
+      }
+      try {
+        const prefs = bridge.getVariables({ type:"script" })?.ac_settings;
+        if (prefs && !loadedCurrent && !s.apiKey) {
+          for (const k of ["theme", "soundEnabled", "tokenBudget", "autoRealtimeSync"]) {
+            if (prefs[k] !== undefined) s[k] = prefs[k];
+          }
+        }
+      } catch (_) {}
+      s.apiProvider = "custom";
+      s.version = 36;
+      s.mode = bridge.preview ? "sandbox" : "live";
+      s.directorCues = [];
+      s.tokenBudget = Math.trunc(E.clamp(s.tokenBudget, 0, E.MAX_TOKEN_BUDGET || 12000));
+      s.autoRealtimeSync = s.autoRealtimeSync !== false;
+      s.autoTurnDrama = s.autoTurnDrama !== false;
+      s.autoSyncEvery = Math.trunc(E.clamp(s.autoSyncEvery ?? 1, 1, 5));
+      if (!Array.isArray(s.fetchedModels)) s.fetchedModels = [];
+      return s;
+    };
+    let storageWarning = "";
+    function readWorld(id = bridge.getChatId()) {
+      try {
+        const raw = win.localStorage.getItem(E.STORAGE_PREFIX + id);
+        if (raw) return E.restoreWorld(JSON.parse(raw), id, true);
+        // 安全迁移旧版单聊存档并立即清洗冗余人物/重复边
+        for (const pfx of (E.LEGACY_STORAGE_PREFIXES || [])) {
+          const oldRaw = win.localStorage.getItem(pfx + id);
+          if (!oldRaw) continue;
+          const migrated = E.restoreWorld(JSON.parse(oldRaw), id, true);
+          try { win.localStorage.setItem(E.STORAGE_PREFIX + id, JSON.stringify(migrated)); } catch (_) {}
+          return migrated;
+        }
+      } catch (_) { storageWarning = "本地存档读取失败，已暂停覆盖。请先导出或导入备份，或点击「清理旧版缓存」。"; }
+      return D.createFreshWorldState(id);
+    }
+    const settings = config();
+    let live = readWorld(), demo = D.createDemoSandboxState();
+    const CURRENT_VERSION = "3.7.0";
+    const ui = {
+      open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
+      diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
+      scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoTurns:0, autoFailStreak:0, lastSyncNote:"",
+      ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, autoBooted:false, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__",
+      updateInfo:null, updateChecked:false,
+      shujuku:{ detected:false, tableCount:0, rowCount:0, via:"" },
+      worldbook:{ bookCount:0, entryCount:0 }
+    };
+    const apiReady = () => E.hasCustomApiConfigured(settings);
+    let disposed = false, session = 0, task = 0, syncJob = null, pendingSync = false, syncDelay = 0, autoTimer = 0;
+    let receipt, appliedPacket = "", opener = null, sheetOpener = null;
+    doc.getElementById(ROOT_ID)?.remove();
+    const host = doc.createElement("div");
+    host.id = ROOT_ID;
+    doc.body.appendChild(host);
+    const shadow = host.attachShadow({ mode:"open" });
+    const style = doc.createElement("style");
+    style.textContent = styles;
+    const root = doc.createElement("div");
+    shadow.appendChild(style);
+    shadow.appendChild(root);
+    const q = selector => root.querySelector(selector);
+    const qa = selector => Array.from(root.querySelectorAll(selector));
+    const val = name => q(`[name="${name}"]`)?.value?.trim() || "";
+    const sound = kind => audio[kind](win, settings.soundEnabled);
+    const tone = () => { root.className = "root " + (settings.theme === "parchment" ? "parchment" : "celestial"); };
+
+    function toast(message) {
+      if (disposed || !message) return;
+      let el = q(".toast");
+      if (!el) {
+        el = doc.createElement("div");
+        el.className = "toast";
+        el.setAttribute("role", "status");
+        root.appendChild(el);
+      }
+      el.textContent = message;
+      clearTimeout(ui.toastTimer);
+      ui.toastTimer = setTimeout(() => el.remove(), 3600);
+    }
+    function saveSettings() {
+      // 密钥仅留在本机，不进入可能随角色脚本分享的 script 变量、导出文件或诊断。
+      const { directorCues, mode, ...prefs } = settings;
+      try { win.localStorage.setItem(E.SETTINGS_KEY, JSON.stringify(prefs)); }
+      catch (_) { toast("浏览器无法保存设置，当前会话仍可使用。"); }
+      if (!bridge.preview) {
+        try {
+          const { apiKey, apiBaseUrl, apiProvider, apiModel, fetchedModels, ...publicPrefs } = prefs;
+          Promise.resolve(bridge.updateVariablesWith(v => ({ ...v, ac_settings:E.deepClone(publicPrefs) }), { type:"script" })).catch(() => {});
+        } catch (_) {}
+      }
+    }
+    function persist(w = world()) {
+      w.updatedAt = Date.now();
+      if (w !== live || storageWarning) return;
+      try { win.localStorage.setItem(E.STORAGE_PREFIX + w.chatId, JSON.stringify(w)); }
+      catch (_) { toast("本地空间不足，进度暂存于内存，请导出备份。"); }
+    }
+    function compile(w) {
+      return E.compilePromptPacket(w, settings, {
+        currentLocation:w.currentLocation, recentUserText:w === live ? bridge.getLatestUserInput() : ""
+      });
+    }
+    function refreshPrompt(force = false) {
+      if (disposed) return;
+      receipt = compile(world());
+      const packet = sandbox() || bridge.preview ? "" : receipt.packet;
+      if (force || packet !== appliedPacket) {
+        try {
+          bridge.uninjectPrompts([E.PROMPT_ID, ...(E.LEGACY_PROMPT_IDS || [])]);
+          if (packet) bridge.injectPrompts([{
+            id:E.PROMPT_ID, position:"in_chat", depth:E.clamp(settings.injectDepth,0,8),
+            role:settings.injectRole || "system", content:packet, should_scan:false
+          }], { once:false });
+          appliedPacket = packet;
+        } catch (_) {
+          appliedPacket = "";
+          receipt.error = "宿主未能注入正文，请检查酒馆助手。";
+        }
+        // 反向暴露只读联动脉搏变量 ac_world_pulse + 合规同步《命定任务助手》qa_event_hooks（绝不碰 stat_data！）
+        if (!sandbox() && !bridge.preview) {
+          try {
+            const pulse = E.buildWorldPulseVariable(live, receipt);
+            Promise.resolve(bridge.updateVariablesWith(v => ({ ...(v || {}), ac_world_pulse: pulse }), { type: "chat" })).catch(() => {});
+          } catch (_) {}
+          try {
+            bridge.syncQuestAssistantHooks?.(E.buildQuestAssistantHookPatch(live));
+          } catch (_) {}
+        }
+      }
+    }
+    function saveChange(message, sheet = null) {
+      persist();
+      refreshPrompt();
+      ui.sheet = sheet;
+      render();
+      sound("playSealStamp");
+      toast(storageWarning || message);
+    }
+
+    function stats(p) {
+      return `<span class="stats">${[["power","国力"],["stability","稳定"],["arcana","奥术"],["morale","民心"]].map(([k,label]) =>
+        `<span class="stat">${label}<span class="meter"><i style="width:${E.clamp(p[k],0,100)}%"></i></span><span class="num">${E.clamp(p[k],0,100)}</span></span>`).join("")}</span>`;
+    }
+    function badges(w,p,full = false) {
+      const ties = w.diplomacy.filter(d => d.fromId === p.id || d.toId === p.id);
+      const icons = { ally:"shield", embargo:"ban", war:"swords", vassal:"crown", neutral:"seal" };
+      return `<span class="badges">${ties.map(d => {
+        const other = byId(w.polities, d.fromId === p.id ? d.toId : d.fromId);
+        if (!other) return "";
+        return `<span class="badge ${esc(d.status)}" title="${esc(d.label)}">${icon(icons[d.status],15)}${esc(D.DIPLOMACY[d.status] || d.label)} · ${esc(other.name)}${full ? " · " + esc(d.label) : ""}</span>`;
+      }).join("") || "尚未缔结外交关系"}</span>`;
+    }
+    function polityFigures(w, polId) {
+      return Object.values(w.characters || {}).filter(c => c && c.id !== "player" &&
+        (c.polityId === polId || (!c.polityId && E.inferPolityId(w, `${c.currentHistoricalTitle || ""} ${c.initialSetting || ""} ${c.house || ""}`) === polId)));
+    }
+    // ===== 1. 总览与主线（指挥台：现世概览 + 变量对齐状态 + 世界剧情任务线）=====
+    function renderOverview(w) {
+      const changes = w.chronicle.filter(e => !e.isCanonicalSeed);
+      const latest = changes.at(-1);
+      const summary = latest?.summary || latest?.views?.official || (w.polities.find(p => p.changed)?.summary) || w.chronicle.at(-1)?.views?.official || "群星静候新一卷历史。";
+      const detectedParts = [];
+      if (ui.shujuku.detected) detectedParts.push(`龙血数据库（${ui.shujuku.tableCount}表·${ui.shujuku.rowCount}条）`);
+      if (ui.worldbook.entryCount) detectedParts.push(`世界书（${ui.worldbook.entryCount}条）`);
+      const mvuCount = Object.keys(ui.recentStat?.关系列表 || {}).length;
+      const qaInfo = E.extractQuestAssistantData(ui.recentStat);
+      const activeQuests = (w.worldQuests || []).filter(q => q && q.status === "active");
+      const doneQuests = (w.worldQuests || []).filter(q => q && q.status === "completed");
+      const hookCount = activeQuests.filter(q => q.syncToQuestAssistant !== false).length;
+      const rs = receipt?.routingStats;
+
+      const intro = firstRun(w) ? `<section class="welcome">
+        ${icon("stars",48)}<span class="rubric">AETHER CHRONICLE // PROLOGUE</span>
+        <h1>全自动世界编年已就绪</h1><p>已连接 API 时会在后台自动读取「世界书 + 龙血玄黄数据库 + MVU + 命定任务助手」完成建档与逐轮记史，也可点击下方立即建档。</p>
+        ${detectedParts.length ? `<span class="source-pill">${icon("check",15)}已自动识别：${esc(detectedParts.join(" · "))}</span>` : ""}
+        <div class="toolbar">${act("sync","立即自动建档","sync","","btn primary")}
+        ${apiReady() ? "" : act("custom","填写 API 配置","key")}</div>
+        <small>${apiReady() ? "已配置 API · " + esc(settings.apiModel) : "尚未填写 API（点击「填写 API 配置」填入 Endpoint 与 Key 即可启用全自动 AI 编史）"}</small>
+      </section>` : `<section class="era"><div>
+        <span class="rubric">AETHER CHRONICLE // ERA ${esc(w.currentYear)} <span>${esc(w.currentDateLabel)}</span></span>
+        <h1>${esc(w.currentEraName)}</h1><p>${esc(String(summary).slice(0,115))}</p></div>${dial(w.divergencePct)}</section>`;
+
+      const latestLog = (w.syncLogs || [])[0];
+      const logChipText = latestLog
+        ? `最近API更新：${latestLog.time} ${latestLog.status === "ok" ? "成功" : latestLog.status === "error" ? "失败" : latestLog.status === "noop" ? "无新变局" : "本地摘录"}`
+        : (settings.autoRealtimeSync ? (apiReady() ? `自动更新就绪（每${settings.autoSyncEvery || 1}轮）` : "自动更新·待填API") : "自动更新已暂停");
+      const varStrip = `<div class="var-strip">
+        <button class="var-chip ${latestLog?.status === "error" ? "danger" : (settings.autoRealtimeSync && apiReady()) || latestLog ? "" : "off"}" data-act="sync-logs" title="点击查看完整 API 调用与更新记录">${icon("sync",14)}${esc(logChipText)} ›</button>
+        <span class="var-chip ${mvuCount || sandbox() ? "" : "off"}">${icon("check",14)}MVU 变量：${sandbox() ? "示范数据已对齐" : mvuCount ? `已对齐（${mvuCount}角色·时间/地点/神国）` : "等待读取"}</span>
+        <span class="var-chip ${qaInfo.detected || hookCount ? "" : "off"}">${icon("scroll",14)}任务助手：${qaInfo.detected ? `已读日记${qaInfo.diaryCount}/余波${qaInfo.aftermathCount}` : "待检测"}${hookCount ? ` · 挂载 ${hookCount} 条主线` : ""}</span>
+        ${rs ? `<span class="var-chip">${icon("echo",14)}动态省流：本轮滤除 ${rs.savedPct}% 无关档案（${receipt.usedTokens} Token）</span>` : `<span class="var-chip">${icon("echo",14)}对外变量：ac_world_pulse</span>`}
+        ${ui.updateInfo?.hasUpdate ? act("settings", `发现新版本 v${ui.updateInfo.latestVersion}`, "stars", "", "link") : ""}
+        ${act("var-bridge","变量详情","eye","","link")}
+      </div>`;
+
+      const questSection = heading("世界剧情任务线","scroll",`<span class="inline">${act("gen-quest","一键生成世界主线","stars","","btn primary")}${act("new-quest","自定义主题生成","add","","btn")}</span>`) +
+        `<p class="hint">反向用当前世界格局、诸国矛盾或你的点子生成一条 3 幕世界主线；开启后 AI 会在跑团正文里自然抛出线索并推进，同时可挂载到《命定任务助手》事件链（qa_event_hooks）。</p>` +
+        (activeQuests.length ? activeQuests.map(q => {
+          const stages = q.stages || [];
+          const idx = E.clamp(q.stageIndex || 0, 0, Math.max(0, stages.length - 1));
+          const cur = stages[idx] || { title:"推进中", goal:q.premise, clue:"" };
+          const isLast = idx >= stages.length - 1;
+          const polTags = (q.polityIds || []).map(pid => byId(w.polities, pid)?.name).filter(Boolean);
+          const charTags = (q.characterIds || []).map(cid => w.characters?.[cid]?.name).filter(Boolean);
+          return `<article class="quest-card">
+            <div class="quest-head">
+              <div><span class="rubric">进行中的世界主线 · 第 ${idx + 1}/${Math.max(1, stages.length)} 幕 · ${esc(q.skeleton || "阵营调停")}</span>
+              <h3>《${esc(q.title)}》</h3></div>
+              <span class="fig-chips">${polTags.map(n => `<span class="fig-chip">${esc(n)}</span>`).join("")}${charTags.map(n => `<span class="fig-chip">${esc(n)}</span>`).join("")}</span>
+            </div>
+            <p>${esc(q.premise)}</p>
+            <div class="stage-rail">${stages.map((st, i) => `<div class="stage-step ${i === idx ? "now" : i < idx ? "done" : ""}">
+              <span class="rubric">第 ${i + 1} 幕${i === idx ? " · 当前" : i < idx ? " · 已完成" : ""}</span>
+              <b>${esc(st.title)}</b><small>${esc(st.goal)}</small>
+            </div>`).join("")}</div>
+            ${cur.clue ? `<div class="focus-bar">当前已注入正文的线索：${esc(cur.clue)}</div>` : ""}
+            <div class="toolbar">
+              ${act("quest-advance", isLast ? "结案并写入历史编年" : "推进到下一幕", "check", q.id, "btn primary")}
+              ${!isLast ? act("quest-finish", "提前结案入史", "seal", q.id, "btn") : ""}
+              ${act("quest-qa-toggle", q.syncToQuestAssistant !== false ? "联动任务助手：已开启" : "联动任务助手：已关闭", "scroll", q.id, q.syncToQuestAssistant !== false ? "btn selected" : "btn")}
+              ${act("quest-del", "移除此线", "close", q.id, "link danger")}
+            </div>
+            <small>说明：开启「联动任务助手」会通过聊天变量 qa_event_hooks（仅 ac_wq_* 命名空间）同步给《命定任务助手》，关闭则仅由本插件在正文提示词中驱动；自动编史检测到剧情达成时也会自动推进。</small>
+          </article>`;
+        }).join("") : `<p class="empty">暂无进行中的世界剧情任务线。点击上方「一键生成世界主线」，系统会根据当前各国冲突自动为你生成一条可玩主线！</p>`) +
+        (doneQuests.length ? `<details style="margin-top:8px"><summary>已完结的世界主线（${doneQuests.length} 条）${icon("down")}</summary>${doneQuests.map(q => `<p><b>《${esc(q.title)}》</b>：${esc(q.finalOutcome || q.rewardOutcome)}</p>`).join("")}</details>` : "");
+
+      const quickNav = heading("世界档案速览（分模块查阅，互不干扰）","book","") +
+        `<div class="grid">
+          <button class="folio" data-act="tab" data-id="nations"><span class="row">${icon("crown",26)}<span><b class="serif">诸国与家国故事集</b><small>${w.polities.length} 个势力 · ${(w.diplomacy || []).length} 条外交 · ${(w.nationStories || []).length} 篇家国故事</small></span>${icon("next",18)}</span><span class="detail">查看国家间公开姿态与私下盘算、推演诸国风云，阅览个人与国家的羁绊故事。</span></button>
+          <button class="folio" data-act="tab" data-id="people"><span class="row">${icon("eye",26)}<span><b class="serif">人物立体关系与暗流</b><small>${Object.keys(w.characters || {}).length} 位人物 · ${(w.npcUndercurrents || []).filter(u => !u.exposed).length} 条未露马脚暗流</small></span>${icon("next",18)}</span><span class="detail">细看 NPC 彼此间的双向真实态度与秘密，推演背着主角发生的私下互动。</span></button>
+          <button class="folio" data-act="tab" data-id="rift"><span class="row">${icon("fork",26)}<span><b class="serif">平行 IF 分叉树</b><small>共 ${altLines(w).length} 条平行/未来世界（未开传闻占 0 Token）</small></span>${icon("next",18)}</span><span class="detail">选人点脑洞或开启完全不同的异界 AU，枝上生枝无限分叉。</span></button>
+          <button class="folio" data-act="tab" data-id="history"><span class="row">${icon("quill",26)}<span><b class="serif">全自动历史编年轴</b><small>已录 ${w.chronicle.length} 条史事（世界书原典 + 剧情表现）</small></span>${icon("next",18)}</span><span class="detail">干净清爽的编年时间轴，随剧情推进后台全自动入史。</span></button>
+        </div>`;
+
+      return intro + varStrip + questSection + quickNav;
+    }
+
+    // ===== 2. 诸国与家国（鲜明外交态势 + 国家与个人故事集 + 诸国势力卡）=====
+    function renderNations(w) {
+      const sky = ui.narrow ? "" : `<section class="diplomatic">
+        ${heading("诸界势力外交星阵","stars",'<span class="rubric">DIPLOMATIC ORBITS</span>')}
+        <div class="stage">${V.renderFactionConstellationSvg(w)}<div class="legend">
+          ${Object.entries(D.DIPLOMACY).filter(([k]) => w.diplomacy.some(d => d.status === k)).map(([k,label])=>`<span class="${k}">${label}</span>`).join("")}
+        </div></div></section>`;
+
+      const icons = { ally:"shield", embargo:"ban", war:"swords", vassal:"crown", neutral:"seal" };
+      const dipOrder = { war: 0, embargo: 1, ally: 2, vassal: 3, neutral: 4 };
+      const sortedDips = (w.diplomacy || []).slice().sort((a, b) => (dipOrder[a.status] ?? 9) - (dipOrder[b.status] ?? 9));
+      const dipRich = heading("诸国外交态势（公开姿态 × 暗中盘算）","swords",act("politics-turn","推演新一季诸国风云","sync","","btn primary")) +
+        `<p class="hint">按冲突烈度分色展示各国真实关系（红=交战/禁运、青=同盟、灰=观望），不仅看表面条约，更一眼看穿各国私下盘算；点击「推演新一季诸国风云」让诸国自主博弈。</p>` +
+        `<div class="dip-rich-grid">${sortedDips.map(d => {
+          const a = byId(w.polities, d.fromId), b = byId(w.polities, d.toId);
+          if (!a || !b) return "";
+          const tVal = Number.isFinite(Number(d.tension)) ? Number(d.tension) : (d.status === "ally" ? 65 : d.status === "war" ? -90 : d.status === "embargo" ? -55 : 0);
+          const barPct = E.clamp(Math.round((tVal + 100) / 2), 4, 98);
+          return `<article class="dip-card ${esc(d.status)}">
+            <div class="dip-card-head">
+              <span class="dip-card-pair">${esc(a.name)} <span class="muted">⟷</span> ${esc(b.name)}</span>
+              <span class="badge ${esc(d.status)}">${icon(icons[d.status],15)}${esc(D.DIPLOMACY[d.status] || d.status)} · ${esc(d.label)}</span>
+            </div>
+            <span class="stat">两国关系温度<span class="meter"><i style="width:${barPct}%"></i></span><span class="num">${tVal > 0 ? "+" + tVal : tVal}</span></span>
+            ${d.publicStance ? `<div class="dip-sub"><b>公开姿态：</b>${esc(d.publicStance)}</div>` : ""}
+            ${d.secretAgenda ? `<div class="dip-secret"><b>私下盘算：</b>${esc(d.secretAgenda)}</div>` : ""}
+            ${d.historyNote ? `<small>历史渊源：${esc(d.historyNote)}</small>` : ""}
+            <div class="inline" style="margin-top:auto">${act("polity","进入" + a.name.slice(0,6) + "外交面板","swords",a.id,"link")}${act("polity","查看" + b.name.slice(0,6),"next",b.id,"link")}</div>
+          </article>`;
+        }).join("") || '<p class="empty">诸国暂未缔结公开条约，点击上方「推演新一季诸国风云」让大陆活起来。</p>'}</div>`;
+
+      const stories = Array.isArray(w.nationStories) ? w.nationStories : [];
+      const filteredStories = ui.storyPolityFilter === "__all__" ? stories : stories.filter(s => s.polityId === ui.storyPolityFilter);
+      const storySection = heading("国家与个人故事集（家国列传）","book",act("gen-nation-story","生成一篇新家国故事","stars","","btn primary")) +
+        `<p class="hint">记录具体国家与具体个人（主角或关键 NPC）之间的真实命运纠葛——谁缔造了它、谁是它的铁壁、谁上了它的通缉令。当你在该国活动时，相关故事会自动动态注入正文！</p>
+        <div class="char-pills">
+          <button class="char-pill ${ui.storyPolityFilter === "__all__" ? "selected" : ""}" data-act="filter-story-polity" data-id="__all__">全部国家（${stories.length}）</button>
+          ${w.polities.map(p => {
+            const cnt = stories.filter(s => s.polityId === p.id).length;
+            return `<button class="char-pill ${ui.storyPolityFilter === p.id ? "selected" : ""}" data-act="filter-story-polity" data-id="${esc(p.id)}">${esc(p.name.slice(0, 8))}${cnt ? ` · ${cnt}` : ""}</button>`;
+          }).join("")}
+        </div>
+        ${filteredStories.length ? `<div class="story-grid">${filteredStories.map(st => {
+          const pol = byId(w.polities, st.polityId);
+          const ch = st.characterId === "player" ? w.characters?.player : w.characters?.[st.characterId];
+          return `<article class="story-card">
+            <span class="rubric">${esc(pol?.name || st.polityId)} × ${esc(ch?.name || "主角")} · ${esc(st.roleTag)} · 复兴 ${esc(st.year)} 年</span>
+            <h4>《${esc(st.title)}》</h4>
+            <p>${esc(st.story)}</p>
+            ${st.impact ? `<div class="aftermath-note">现实影响：${esc(st.impact)}</div>` : ""}
+            <div class="inline" style="margin-top:auto">
+              ${pol ? act("polity","查看该国","crown",pol.id,"link") : ""}
+              ${ch ? act("person","查看人物","eye",ch.id,"link") : ""}
+            </div>
+          </article>`;
+        }).join("")}</div>` : '<p class="empty">该国家暂无家国故事篇章。点击上方「生成一篇新家国故事」立刻结合当前剧情与人物补写！</p>'}`;
+
+      const polCards = heading("诸国势力总览（含国家领导人与权力分布）","crown",`<span class="inline">${act("sync-polity-wb","从世界书读取政权设定","book","","link")}${act("enrich-kin","AI 补全各国人物","stars","","link")}${act("create","创立新势力","add","","link")}</span>`) +
+        `<p class="hint">每张国家卡直接展示现任国家领导人与内部权力分布条；点开可查看世界书原典政权设定、详细派系占比、家国故事与外交面板。</p>` +
+        `<div class="grid">${w.polities.map(p => {
+          const figs = polityFigures(w, p.id);
+          const leaders = Array.isArray(p.leaders) ? p.leaders : [];
+          const pd = Array.isArray(p.powerDistribution) ? p.powerDistribution : [];
+          return `<button class="folio" data-act="polity" data-id="${esc(p.id)}">
+          <span class="row">${crest(p.id)}<span><b class="serif">${esc(p.name)}</b><small>${esc(p.regime)}${p.worldbookSynced ? " · 世界书已同步" : ""}</small></span>${icon("next",18)}</span>
+          ${leaders.length ? `<span class="leader-line">领导人：${leaders.slice(0,2).map(l => `${esc(l.name)}（${esc(l.title)}）`).join(" · ")}</span>` : ""}
+          ${pd.length ? `<div><span class="pd-bar" title="国家内部权力分布">${pd.map(x => `<i style="width:${E.clamp(x.share,2,100)}%;background:${esc(x.color || "#d6b77c")}"></i>`).join("")}</span><small style="margin-top:4px">${pd.slice(0,3).map(x => `${esc(x.faction)} ${x.share}%`).join(" · ")}</small></div>` : ""}
+          ${stats(p)}<span class="detail">${esc(p.status)}</span>
+          ${(p.historyChain || []).length ? `<small style="color:var(--soft)">最新国史：${esc(p.historyChain.at(-1))}</small>` : ""}
+          ${figs.length ? `<span class="fig-chips">${figs.slice(0,3).map(c => `<span class="fig-chip">${esc(c.name)}</span>`).join("")}${figs.length > 3 ? `<span class="fig-chip">+${figs.length-3}</span>` : ""}</span>` : ""}
+          ${badges(w,p)}
+        </button>`;
+        }).join("")}</div>`;
+
+      return dipRich + storySection + sky + polCards;
+    }
+
+    // ===== 3. 人物与暗流（NPC 幕后暗流 + 双向不对称立体关系网 + 家族世系与 MVU 人物档案）=====
+    function renderPeople(w) {
+      const undercurrents = Array.isArray(w.npcUndercurrents) ? w.npcUndercurrents : [];
+      const ucSection = heading("背着主角的「人物幕后暗流」","eye",act("npc-undercurrents","推演新一轮幕后暗流","sync","","btn primary")) +
+        `<p class="hint">配角们不在你眼前时也在活着：这里记录 NPC 彼此私下发生的密谈、交易、争执或隐瞒（严格防 OOC）；点「下幕露出蛛丝马迹」即可让下轮正文里自然流露端倪！</p>` +
+        (undercurrents.length ? undercurrents.map(u => {
+          const names = (u.charIds || []).map(id => w.characters?.[id]?.name).filter(Boolean);
+          return `<article class="uc-card">
+            <div class="row">
+              <span class="rubric">${names.length ? esc(names.join(" × ")) : "私下互动"} · 复兴 ${esc(u.year || w.currentYear)} 年${u.exposed ? " · 已放入下幕露马脚" : " · 暗中酝酿中"}</span>
+            </div>
+            <h4>${esc(u.title)}</h4>
+            <p>${esc(u.detail)}</p>
+            ${u.cueHint ? `<div class="aftermath-note">可露出的蛛丝马迹：${esc(u.cueHint)}</div>` : ""}
+            <div class="inline">${act("expose-undercurrent", u.exposed ? "已安排下幕露马脚" : "让下幕正文露出蛛丝马迹", "echo", u.id, u.exposed ? "btn selected" : "btn", u.exposed ? "disabled" : "")}</div>
+          </article>`;
+        }).join("") : '<p class="empty">暂无记录的幕后暗流。点击上方「推演新一轮幕后暗流」，看看配角们背着你都在聊什么！</p>');
+
+      const relChars = V.rankCharacters(w).slice(0, 12);
+      if (ui.relFilterChar === "__auto__" || !w.characters?.[ui.relFilterChar]) {
+        ui.relFilterChar = relChars.find(c => c.id !== "player")?.id || relChars[0]?.id || "";
+      }
+      const povChar = ui.relFilterChar ? w.characters?.[ui.relFilterChar] : null;
+      const povName = povChar ? (povChar.id === "player" ? "你（主角）" : povChar.name) : "";
+      const povList = povChar ? E.getCharacterPerspectiveRelations(w, povChar.id) : [];
+      const relSection = heading("角色视角关系簿（选谁就看 TA 眼中的众人）","fork",`<span class="inline">${act("deep-relations","AI 细化角色视角关系","stars","","btn primary")}${act("kin","添加新关系","add",povChar?.id || "player","btn")}</span>`) +
+        `<p class="hint">彻底告别一团乱线：先点选一位角色，下方只以「TA 的单一视角」清晰呈现 TA 对每个人的真实看法；点任意对象还能一键切换到对方的视角对照！</p>
+        <div class="char-pills">
+          ${relChars.map(c => {
+            const cnt = E.getCharacterPerspectiveRelations(w, c.id).length;
+            return `<button class="char-pill ${ui.relFilterChar === c.id ? "selected" : ""}" data-act="filter-rel-char" data-id="${esc(c.id)}">${esc(c.id === "player" ? "你（主角）" : c.name)}${cnt ? ` · ${cnt}` : ""}</button>`;
+          }).join("")}
+        </div>` +
+        (povChar ? `<div class="pov-banner">
+          <div><b>【${esc(povName)}】的视角 · TA 眼中的 ${povList.length} 位人物</b><br><small>${esc(povChar.currentHistoricalTitle || povChar.initialSetting)}${povChar.objectiveProfile ? " · " + esc(povChar.objectiveProfile.length > 42 ? povChar.objectiveProfile.slice(0, 42) + "…" : povChar.objectiveProfile) : ""}</small></div>
+          ${act("person","查看" + (povChar.id === "player" ? "主角" : povChar.name) + "完整列传","eye",povChar.id,"link")}
+        </div>` : "") +
+        (povList.length ? `<div class="rel-grid">${povList.map(r => `<article class="rel-card">
+          <div class="row">
+            <button class="link" style="min-height:auto;padding:0;font:600 16px/1.35 var(--serif);color:var(--ink)" data-act="filter-rel-char" data-id="${esc(r.otherId)}" title="切换到对方的视角">${esc(r.otherName)} <small style="color:var(--gold)">切换 TA 视角 ›</small></button>
+            <span class="kin-tag ${esc(r.kind)}">${esc(r.label)}</span>
+          </div>
+          <small>${esc([r.otherPolity, r.otherTitle, r.publicFace && ("公开：" + r.publicFace)].filter(Boolean).join(" · "))}</small>
+          <div class="pov-quote"><b style="color:var(--gold)">${esc(povName)} 眼中的对方：</b>${esc(r.myView)}</div>
+          ${r.theirView ? `<div class="pov-reply"><b>而 ${esc(r.otherName)} 眼中的 ${esc(povName)}：</b>${esc(r.theirView)}</div>` : ""}
+          ${r.secret ? `<details style="margin-top:2px"><summary style="min-height:36px;font-size:13px;padding-block:4px">查看两人共同秘密 / 过往恩怨${icon("down")}</summary><div class="dip-secret">${esc(r.secret)}</div></details>` : ""}
+          ${(r.trust != null || r.tension != null) ? `<div class="stats">
+            <span class="stat">信任<span class="meter"><i style="width:${E.clamp(r.trust ?? 50,0,100)}%"></i></span><span class="num">${E.clamp(r.trust ?? 50,0,100)}</span></span>
+            <span class="stat">张力<span class="meter"><i style="width:${E.clamp(r.tension ?? 30,0,100)}%"></i></span><span class="num">${E.clamp(r.tension ?? 30,0,100)}</span></span>
+          </div>` : ""}
+        </article>`).join("")}</div>` : '<p class="empty">该角色暂无记录的关系，点击上方「AI 细化角色视角关系」或「添加新关系」即可立刻补充！</p>');
+
+      const characters = V.rankCharacters(w);
+      const visibleChars = ui.showAllKin || characters.length <= 12 ? characters : characters.slice(0, 12);
+      const useVertical = ui.kinView === "tree" || (ui.kinView === "auto" && ui.narrow);
+      const kinExtra = `<span class="inline">
+        ${act("gen-family-history","AI 补全开局前家庭历史","book","","btn primary")}
+        ${act("enrich-kin","AI 补全家族与归属","stars","","link")}
+        ${act("kin-mode", useVertical ? "切换星盘图谱" : "切换竖排族谱", "eye", "", "link")}
+        ${characters.length > 12 ? act("toggle-kin", ui.showAllKin ? `只看核心 12/${characters.length}` : `展开全部 ${characters.length}`, "fork", "", "link") : ""}
+      </span>`;
+      const treeSection = heading("家族族谱与 MVU 人物档案","crown",kinExtra) +
+        `<p class="hint">按氏族自动整理全部人物，与 MVU 关系列表实时同步（含种族、生命层级、好感度与防 OOC 客观底线）；点击任意人物打开详细列传。</p>` +
+        (characters.length ? `${useVertical
+          ? renderVerticalFamilyTree(w, visibleChars)
+          : `<div class="tree-scroll" tabindex="0" aria-label="横向浏览世系树">${V.renderLineageTreeSvg(w,D.RELATIONS,{ showAll: ui.showAllKin })}</div>
+          <div class="grid">${visibleChars.map(c => {
+            const pn = c.polityId ? byId(w.polities, c.polityId)?.name : "";
+            return `<button class="folio person" data-act="person" data-id="${esc(c.id)}">
+              <span class="row"><b class="serif">${esc(c.name)}</b>${icon("next",16)}</span>
+              <small>${esc([pn, c.house || c.race, c.tier, Number.isFinite(Number(c.mvuFavor)) ? `好感 ${c.mvuFavor}` : ""].filter(Boolean).join(" · "))}${c.present ? " · 在场" : ""}</small>
+              <span class="detail">${esc(c.initialSetting)} ${icon("next",15)} <strong>${esc(c.currentHistoricalTitle)}</strong></span>
+            </button>`;
+          }).join("")}</div>`}
+          ${!ui.showAllKin && characters.length > 12 ? act("toggle-kin", `展开其余 ${characters.length - 12} 位人物`, "down") : ""}` : '<p class="empty">自动同步或点击「AI 补全家族与归属」后，完整宗族谱系将呈现于此。</p>');
+
+      return ucSection + relSection + treeSection;
+    }
+
+    function pair(a,b,subA = "",subB = "",label = "平行线",extra = "") {
+      return `<div class="pair"><div><span class="rubric">你的真实世界</span><b>${esc(a)}</b>${subA ? `<small>${esc(subA)}</small>` : ""}</div>
+        ${icon("next",17)}<div class="other"><span class="rubric">${esc(label)}</span><b>${esc(b)}</b>${subB ? `<small>${esc(subB)}</small>` : ""}${extra}</div></div>`;
+    }
+    function differences(w,b) {
+      E.ensureBranchPlayable(w, b);
+      const isSeepOn = b.seepageLevel && b.seepageLevel !== "off";
+      const wb = b.worldBible || {};
+      const worldBibleHtml = `${heading("平行世界设定卷宗（风貌 × 法则 × 实景切片）","book","","h3")}
+        <div class="wb-box">
+          <div class="wb-cell"><b>视觉风貌与空气氛围</b>${esc(wb.atmosphere || b.summary)}</div>
+          <div class="wb-cell"><b>与主世界最根本的法则差异</b>${esc(wb.divergentLaw || b.forkHypothesis)}</div>
+          <div class="wb-cell"><b>普通人与酒馆的日常切片</b>${esc(wb.dailyLife || "市井传闻与律令均已截然不同。")}</div>
+        </div>
+        ${b.sceneSnippet ? `<div class="vignette"><span class="rubric" style="display:block;margin-bottom:6px">异界实景短篇切片</span>${esc(b.sceneSnippet)}</div>` : ""}`;
+
+      const polities = w.polities.map(p => {
+        const patch = b.polityOverrides?.[p.id];
+        if (!patch) return "";
+        const keys = ["name","regime","status","power","stability","arcana","morale"];
+        if (!keys.some(k => patch[k] != null && patch[k] !== p[k])) return "";
+        const details = o => `${o.regime} · ${o.status}`;
+        const next = { ...p, ...patch };
+        return pair(p.name, next.name, details(p), details(next), "平行线");
+      }).join("");
+      const chars = Object.values(w.characters).map(c => {
+        const fate = b.characterFates?.[c.id];
+        return fate && fate !== c.currentHistoricalTitle
+          ? pair(c.name,c.name,c.currentHistoricalTitle || c.initialSetting,fate,"平行线里的 TA") : "";
+      }).join("");
+      const firstOverPolId = Object.keys(b.polityOverrides || {}).find(pid => byId(w.polities, pid));
+      const firstOverPolName = firstOverPolId ? (b.polityOverrides[firstOverPolId]?.name || byId(w.polities, firstOverPolId)?.name) : "";
+
+      const nextPlayHtml = `${heading("下一步怎么演？（点卡片推进或继续分叉出子树）","fork","","h3")}
+        <p class="hint">点下面 3 张现成选项可把这条世界线推进一幕；也可以点「从这条线再生出一条子分支」，像树枝一样分叉出无数平行世界！</p>
+        <div class="choice-grid">${(b.interventions || []).map((iv, idx) =>
+          `<button class="choice-card ${esc(iv.tone || "hope")}" data-act="if-intervene" data-id="${esc(b.id)}|${idx}" ${ui.busy ? "disabled" : ""}>
+            <b>${esc(iv.title)}</b><small>${esc(iv.impact)}</small>
+          </button>`).join("")}</div>
+        <form data-form="if-custom" data-branch="${esc(b.id)}">
+          <div class="inline" style="flex-wrap:nowrap">
+            <input type="text" name="customIntervene" placeholder="或者写一句你想在这条平行线里做的事…" maxlength="200" required>
+            <button type="submit" class="btn primary" style="flex:none" ${ui.busy ? "disabled" : ""}>推演下一幕</button>
+          </div>
+        </form>`;
+
+      const bringToMainHtml = `${heading("把这条平行线带进主世界（每个按钮作用说明）","echo","","h3")}
+        <div class="act-list">
+          <div class="act-row">
+            <div><b>从这条平行世界继续分叉出一条新子世界</b><small>保留当前这条线的设定，在此基础上生出第二层/第三层树枝分支（支持无限枝上生枝）。</small></div>
+            ${act("if-fork-branch", "枝上生枝 · 再分叉", "fork", b.id, "btn")}
+          </div>
+          <div class="act-row">
+            <div><b>在正文里透出这条线的传闻 / 梦境（未开启占 0 Token）</b><small>开启后，下一轮主剧情里会自然飘过关于这条平行世界的风貌意象与梦境既视感（不影响真实历史，随时可关）。</small></div>
+            ${act("if-seep-toggle", isSeepOn ? "已开启 · 点此关闭" : "点此开启传闻", "echo", b.id, isSeepOn ? "btn selected" : "btn primary")}
+          </div>
+          ${(b.salvageRelics || []).slice(0, 3).map(rel => `<div class="act-row">
+            <div><b>带一件异线物品进正文：${esc(rel.name)}</b><small>${esc(rel.desc)}（点击后会放入下幕导演纸条，让这件物品在下一轮主剧情中现身）</small></div>
+            ${act("if-salvage", rel.salvaged ? "已放入下幕正文" : "放入下幕正文", "seed", `${b.id}|${rel.id}`, rel.salvaged ? "btn selected" : "btn", rel.salvaged ? "disabled" : "")}
+          </div>`).join("")}
+          ${firstOverPolId ? `<div class="act-row">
+            <div><b>把这个平行结局搬回真实主世界</b><small>将此线中「${esc(firstOverPolName)}」的政权变化直接覆盖到你的主世界正史（会真正改变现世格局，请按需使用）。</small></div>
+            ${act("if-converge", "搬回真实世界", "seal", `${b.id}|${firstOverPolId}`, "btn")}
+          </div>` : ""}
+          <div class="act-row">
+            <div><b>以此平行世界重开新档（导出存档文件）</b><small>把这条平行世界的全部国家与人物结局打包下载为 JSON，方便你开新聊天直接导入接着玩。</small></div>
+            ${act("seed", "导出独立存档", "book", b.id, "btn")}
+          </div>
+          <div class="act-row">
+            <div><b>删除这条平行世界</b><small>只删除这条推演卡片，绝对不影响你的真实主世界存档。</small></div>
+            ${act("if-delete", "删除此线", "close", b.id, "btn danger")}
+          </div>
+        </div>`;
+
+      return `<div class="comparisons">
+        ${worldBibleHtml}
+        ${polities ? heading("国家变化对比","crown","","h3")+polities : ""}
+        ${chars ? heading("人物命运对比","fork","","h3")+chars : ""}
+        ${nextPlayHtml}
+        ${bringToMainHtml}
+        ${b.events?.length ? `<details><summary>查看这条平行线发生过的事（共 ${b.events.length} 幕）${icon("down")}</summary>${b.events.map(e => `<p><b>复兴 ${esc(e.year)} 年 · ${esc(e.title)}</b><br>${esc(e.summary)}</p>`).join("")}</details>` : ""}
+      </div>`;
+    }
+
+    // ===== 4. 平行 IF（零脑洞选人 + 完全不同异界 AU + 枝上生枝世界线分叉树 + 丰满设定卷宗）=====
+    function renderRift(w) {
+      const branches = altLines(w).reverse();
+      if (ui.branch === "") ui.branch = branches.find(b => b.kind === "if")?.id || branches[0]?.id || "";
+      const npcs = V.rankCharacters(w).filter(c => c.id !== "player").slice(0, 10);
+      if (ui.ifCharId === "__auto__") ui.ifCharId = npcs[0]?.id || "__world__";
+      if (ui.ifCharId !== "__world__" && !w.characters?.[ui.ifCharId]) ui.ifCharId = npcs[0]?.id || "__world__";
+      const curChar = ui.ifCharId !== "__world__" ? w.characters?.[ui.ifCharId] : null;
+      const ideas = (ui.aiIfIdeas && ui.aiIfIdeas.forId === ui.ifCharId && ui.aiIfIdeas.items?.length)
+        ? ui.aiIfIdeas.items
+        : (curChar ? E.generateCharacterIfIdeas(w, curChar.id, ui.ifIdeaSalt) : E.generateWorldIfIdeas(w, ui.ifIdeaSalt));
+
+      const ideaStudio = heading("不会想？选个人直接点脑洞","stars",`<span class="inline">${act("if-random","随机抽一条 IF","fork","","btn primary")}${act("if-refresh-ideas","换一批 / AI 想脑洞","sync","","btn")}</span>`) +
+        `<p class="hint">平行世界平时在本地存得极详细，但默认占 0 Token 绝不浪费额度，只有你点亮「透出传闻」的那 1 条才会动态注入正文。点一位角色即可 1 秒出脑洞！</p>
+        <div class="char-pills">
+          <button class="char-pill ${ui.ifCharId === "__world__" ? "selected" : ""}" data-act="if-pick-char" data-id="__world__">世界格局</button>
+          ${npcs.map(c => `<button class="char-pill ${ui.ifCharId === c.id ? "selected" : ""}" data-act="if-pick-char" data-id="${esc(c.id)}">${esc(c.name)}</button>`).join("")}
+        </div>
+        <div class="idea-grid">${ideas.map((it, idx) => `<button class="idea-card" data-act="if-run-idea" data-id="${idx}" ${ui.busy ? "disabled" : ""}>
+          <span class="rubric">${esc(it.tag || "平行脑洞")} · 点此立刻生成</span>
+          <b>${esc(it.title)}</b>
+          <small>${esc(it.hypothesis)}</small>
+        </button>`).join("")}</div>
+        <details style="margin-top:6px;margin-bottom:22px"><summary>想玩完全不同的平行宇宙（异界 AU）、手写假设或窥视未来？${icon("down")}</summary>
+          <div class="stack" style="margin-top:10px">
+            <small>一键开辟底层法则彻底不同的异界 AU（保留角色客观性格，换一套全新世界观）：</small>
+            <div class="idea-grid">${(E.AU_WORLD_PRESETS || []).map(au => `<button class="idea-card" data-act="if-au-preset" data-id="${esc(au.id)}" ${ui.busy ? "disabled" : ""}>
+              <span class="rubric">${esc(au.tag)} · 异界 AU</span>
+              <b>${esc(au.title)}</b>
+              <small>${esc(au.premise)}</small>
+            </button>`).join("")}</div>
+            <div class="toolbar">
+              ${act("if","手写自定义 IF 假设","fork","","btn")}
+              ${act("future","窥视 5 / 10 / 20 年后未来","hour","","btn")}
+            </div>
+          </div>
+        </details>`;
+
+      const selectedBranch = byId(branches, ui.branch) || branches[0] || null;
+      const byParent = new Map();
+      const topBranches = [];
+      const branchIdSet = new Set(branches.map(b => b.id));
+      for (const b of branches) {
+        if (b.parentBranchId && b.parentBranchId !== "main" && branchIdSet.has(b.parentBranchId)) {
+          if (!byParent.has(b.parentBranchId)) byParent.set(b.parentBranchId, []);
+          byParent.get(b.parentBranchId).push(b);
+        } else {
+          topBranches.push(b);
+        }
+      }
+      const splitForkSvg = (cls = "") => `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="5" r="2.2"/><circle cx="18" cy="18" r="2.2"/><circle cx="6" cy="19" r="2.2"/><path d="M6 7.5V16.5"/><path d="M6 9C6 13.5 18 11.5 18 15.8"/></svg>`;
+      const renderBranchSpur = (b, depth = 0, parentLabel = "") => {
+        const active = selectedBranch && b.id === selectedBranch.id;
+        const seepOn = b.seepageLevel && b.seepageLevel !== "off";
+        const children = byParent.get(b.id) || [];
+        const kindCls = b.isAu ? "au" : b.kind === "future" ? "future" : "";
+        const originTxt = depth > 0
+          ? `↳↳ 二级分裂自：${parentLabel}`
+          : b.isAu ? "独立平行宇宙（完全不同世界法则）"
+          : b.kind === "future" ? `↳ 沿现世主干延伸至 复兴 ${b.targetYear} 年`
+          : `↳ 分裂自：${parentLabel}`;
+        return `<div><button class="wt-spur ${kindCls} ${active ? "active" : ""}" data-act="select-branch" data-id="${esc(b.id)}" aria-pressed="${active}">
+          <span class="wt-origin ${kindCls}">${esc(originTxt)}</span>
+          <span class="wt-spur-top">
+            <span class="rubric">${b.isAu ? "完全异界 AU" : b.kind === "future" ? "未来分支" : depth > 0 ? "二级分裂子枝" : "平行 IF 分裂枝"} · 复兴 ${esc(b.targetYear)} 年 · 第 ${esc(b.step || 1)} 幕</span>
+            <span class="rubric">${seepOn ? "正文传闻已开" : active ? "当前选中" : "点此查看 ›"}</span>
+          </span>
+          <b>${esc(b.name)}</b>
+          <small>${esc(String(b.summary || "").slice(0, 72))}${String(b.summary || "").length > 72 ? "…" : ""}</small>
+        </button>${children.length ? `<div class="wt-children"><div class="wt-fork-banner">${splitForkSvg()}从「${esc(b.name.slice(0, 12))}」继续分裂出 ${children.length} 条子世界</div>${children.map(ch => renderBranchSpur(ch, depth + 1, b.name)).join("")}</div>` : ""}</div>`;
+      };
+
+      const trunkMap = new Map();
+      const ensureTrunk = (key, year, label, isNow = false, isAu = false) => {
+        if (!trunkMap.has(key)) trunkMap.set(key, { key, year, label, isNow, isAu, branches: [] });
+        return trunkMap.get(key);
+      };
+      for (const b of topBranches) {
+        if (b.isAu) {
+          ensureTrunk("__au__", 99999, "虚海彼岸 · 完全不同的平行宇宙（AU）", false, true).branches.push(b);
+        } else if (b.kind === "future") {
+          ensureTrunk("__now__", w.currentYear, `现世起点 · 复兴 ${w.currentYear} 年（${w.currentEraName}）`, true).branches.push(b);
+        } else {
+          const ev = b.forkEventId && byId(w.chronicle, b.forkEventId);
+          if (ev) ensureTrunk("ev_" + ev.id, ev.year || w.currentYear, `复兴 ${ev.year} 年 · ${ev.title}`, false).branches.push(b);
+          else ensureTrunk("__now__", w.currentYear, `现世起点 · 复兴 ${w.currentYear} 年（${w.currentEraName}）`, true).branches.push(b);
+        }
+      }
+      if (!trunkMap.has("__now__")) ensureTrunk("__now__", w.currentYear, `现世主干 · 复兴 ${w.currentYear} 年（${w.currentEraName}）`, true);
+      const trunks = Array.from(trunkMap.values()).sort((a, b) => (a.isAu ? 2 : a.isNow ? 1 : 0) - (b.isAu ? 2 : b.isNow ? 1 : 0) || a.year - b.year);
+
+      const branchTreeHtml = heading("世界线分裂树（主干 → 分裂枝，双端清晰可见）","rift",`<span class="rubric">共 ${branches.length} 条世界</span>`) +
+        `<p class="hint">金色节点是你的真实主世界主干，下方带分裂图徽与彩边的卡片即从此处裂变出来的平行世界（紫=IF、青=未来、金=完全异界 AU），点任意树枝在下方聚焦查看完整设定卷宗！</p>` +
+        (branches.length ? `<div class="wt-tree">${trunks.map(t => {
+          const fCls = t.isAu ? "au" : t.isNow ? "future" : "";
+          return `<div class="wt-trunk ${t.isNow ? "now" : ""}">
+          <div class="wt-anchor"><b>${esc(t.label)}</b><span class="rubric">${t.isAu ? "独立平行宇宙" : t.isNow ? "当前现世主干" : "历史分裂节点"}</span></div>
+          ${t.branches.length ? `<div class="wt-fork-banner ${fCls}">${splitForkSvg(fCls)}${t.isAu ? `独立开辟 ${t.branches.length} 个异界宇宙` : `从此处分裂出 ${t.branches.length} 条平行世界`}</div><div class="wt-spurs">${t.branches.map(b => renderBranchSpur(b, 0, t.label)).join("")}</div>` : ""}
+        </div>`;
+        }).join("")}</div>` : '<p class="empty">还没有分裂出来的平行世界。点击上方脑洞卡片或开启一个异界 AU 即可长出新分支！</p>') +
+        (selectedBranch ? `<article class="branch stage">
+          <div class="row">
+            <span><span class="rubric">当前选中分支 · ${selectedBranch.isAu ? "完全异界 AU" : selectedBranch.kind === "future" ? "未来推演" : "平行 IF"} · 复兴 ${esc(selectedBranch.targetYear)} 年 · 第 ${esc(selectedBranch.step || 1)} 幕</span>
+            <h3 style="margin-top:4px">${esc(selectedBranch.name)}</h3></span>
+          </div>
+          <p>${esc(selectedBranch.summary)}</p>
+          ${differences(w, selectedBranch)}
+        </article>` : "");
+
+      return ideaStudio + branchTreeHtml +
+        `<details class="sea" ${ui.planes ? "open" : ""}><summary><span class="inline">${icon("stars",24)}虚海位面时间与跨界传闻测试</span>${icon("down")}</summary>
+          <p class="hint" style="margin-top:4px">显示各异位面和玩家神国的时间流速（随 MVU 时间自动推进）；点下方按钮可测试某段历史传到别国或异位面会折射成什么版本。</p>
+          <div class="planes">${w.planes.map(p => `<div class="plane">
+            <div class="row"><h4>${esc(p.name)}</h4><span class="num">流速 ${esc(p.rate.join(" : "))}</span></div>
+            <span class="meter"><i style="width:${E.clamp(p.convergencePct,0,100)}%"></i></span>
+            <small>${esc(E.formatPlaneDate(p.localDays))} · 位面交汇进度 ${esc(p.convergencePct)}%</small>
+          </div>`).join("")}</div>
+          ${act("rumor","测试一条历史传闻如何跨界折射","echo","","btn primary")}
+        </details>`;
+    }
+
+    function renderVerticalFamilyTree(w, chars) {
+      const edges = (w.lineageEdges || []).filter(e => e.branchId === "main");
+      const polNameOf = c => c.polityId ? (byId(w.polities, c.polityId)?.name || "") : "";
+      const relTagsOf = c => edges.filter(e => e.fromId === c.id || e.toId === c.id).slice(0, 3).map(e => {
+        const other = w.characters[e.fromId === c.id ? e.toId : e.fromId];
+        if (!other) return "";
+        const otherName = other.id === "player" ? "你" : other.name;
+        return `<span class="kin-tag ${esc(e.kind)}">${esc(e.label || D.RELATIONS[e.kind] || "羁绊")} · ${esc(otherName)}</span>`;
+      }).join("");
+      const groups = new Map();
+      for (const c of chars) {
+        const clan = c.id === "player" ? "核心主脉" : (c.house || polNameOf(c) || "散落诸界人物");
+        if (!groups.has(clan)) groups.set(clan, []);
+        groups.get(clan).push(c);
+      }
+      return `<div class="kin-tree">${Array.from(groups.entries()).map(([clan, list]) => `<section class="clan-box">
+        <div class="clan-head"><span>${esc(clan)}</span><span class="rubric">${list.length} 人</span></div>
+        <div class="clan-list">${list.map(c => {
+          const pn = polNameOf(c);
+          return `<button class="kin-node" data-act="person" data-id="${esc(c.id)}">
+            <span class="kin-top"><b>${esc(c.name)}</b><small>${esc([pn || c.race || "", c.tier, Number.isFinite(Number(c.mvuFavor)) ? `好感 ${c.mvuFavor}` : ""].filter(Boolean).join(" · "))}${c.present ? " · 在场" : ""}</small></span>
+            <small>${esc(c.initialSetting)} → <strong>${esc(c.currentHistoricalTitle)}</strong></small>
+            <span class="kin-tags">${relTagsOf(c) || `<span class="kin-tag neutral">${esc(c.relationToPlayer || "相识")}</span>`}</span>
+          </button>`;
+        }).join("")}</div>
+      </section>`).join("")}</div>`;
+    }
+
+    // ===== 5. 自动编年（默认从上往下正序时间流：创世纪元 → 现世最新一纪）=====
+    function renderHistory(w) {
+      const asc = ui.historyOrder !== "desc";
+      const events = w.chronicle.slice().sort((a, b) => asc ? (a.year - b.year) : (b.year - a.year));
+      const playerCount = events.filter(e => !e.isCanonicalSeed).length;
+      const branches = altLines(w);
+      const autoBanner = `<div class="auto-banner">
+        <div>
+          <b>${settings.autoRealtimeSync ? "全自动历史编年运行中" : "自动编年已暂停（可在设置中开启）"} · 共录 ${events.length} 条史事（含你亲历 ${playerCount} 条）</b>
+          <small>${settings.autoRealtimeSync ? `每 ${settings.autoSyncEvery || 1} 轮 AI 回复后自动合二为一调用 1 次 API：对照「世界书原典设定 + 最新剧情表现」记入时间轴${settings.autoTurnDrama ? "，并顺带演化人物幕后暗流" : ""}。` : "当前为手动模式，点击右侧「立即核对」或去设置开启全自动。"}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
+        </div>
+        <span class="inline">
+          ${act("sync-logs","API 更新记录（" + (w.syncLogs || []).length + "）","scroll","","btn")}
+          ${act("toggle-history-order", asc ? "顺序：从上往下（从古至今 ↓）" : "顺序：最新在前 ↑", "sync", "", "btn")}
+          ${!sandbox() ? act("sync","立即核对最新剧情","sync","","btn") : ""}
+          ${act("record","手动补记一条","add","","link")}
+        </span>
+      </div>`;
+      return heading("全自动历史编年史","quill",`<span class="rubric">${asc ? "从古至今 ↓" : "最新在前 ↑"}</span>`) + autoBanner +
+        `<div class="timeline">${events.slice(0,ui.more).map(e => {
+          const forks = branches.filter(b => b.forkEventId === e.id);
+          const body = e.summary || e.views?.official || e.title;
+          const af = e.aftermath || (!e.isCanonicalSeed && e.views?.folklore && e.views.folklore !== "坊间对此事众说纷纭，版本各异。" ? e.views.folklore : "");
+          const polTags = (e.polityIds || []).map(pid => byId(w.polities, pid)?.name).filter(Boolean);
+          return `<article class="record ${e.isCanonicalSeed ? "" : "written"}">
+            <span class="rubric">${esc(e.dateLabel)} · ${esc(e.eraName)}${e.isCanonicalSeed ? " · 世界书原典前史" : " · 亲历演变正史"}${forks.length ? `<span class="branch-mark"> / 已衍生 ${forks.length} 条 IF</span>` : ""}</span>
+            <h3>${esc(e.title)}</h3>
+            ${e.loreAnchor ? `<div class="lore-box"><b>世界书原典对照：</b>${esc(e.loreAnchor)}</div>` : ""}
+            <p>${esc(body)}</p>
+            ${polTags.length ? `<div class="fig-chips" style="margin-top:8px">${polTags.map(n => `<span class="fig-chip">${esc(n)}</span>`).join("")}</div>` : ""}
+            ${af ? `<div class="aftermath-note">格局余波：${esc(af)}</div>` : ""}
+            <div class="inline">
+              ${act("cue","下幕剧情提一下","echo",e.id,"link",'title="让 AI 在下一轮剧情里自然提起这段历史"')}
+              ${act("fork","从这件事分叉出平行世界","fork",e.id,"link",'title="以此事件为起点推演另一条平行世界"')}
+            </div></article>`;
+        }).join("")}</div>
+        ${events.length > ui.more ? act("more","展开更早的历史 · 还有 " + (events.length-ui.more) + " 条","down") : ""}`;
+    }
+
+    function apiFields() {
+      const s = settings;
+      return `<div class="stack">
+        ${heading("独立 API 配置（直接填写即可使用）","key","","h3")}
+        <small>直接填你的任意 OpenAI 兼容中转站或 Google Gemini 地址与 Key（仅存于本机浏览器），留空时自动降级为本地推演。</small>
+        ${field("endpoint","API 接口地址（Endpoint）",s.apiBaseUrl,"https://…/v1 或 https://generativelanguage.googleapis.com/v1beta/openai","url",'spellcheck="false"')}
+        ${field("key","API Key（仅保存在本机）",s.apiKey,"本地无密钥反代可留空","password",'spellcheck="false"')}
+        ${act("models","一键拉取可用模型","sync","","btn primary")}
+        ${s.fetchedModels.length ? select("models","已拉取模型 · " + s.fetchedModels.length,s.fetchedModels.map(m=>[m,m]),s.apiModel) : ""}
+        ${field("model","模型名",s.apiModel,"点击上方拉取后选择，或直接手填模型名")}
+        ${act("test","测试 API 连通","key")}
+        <div role="status" class="diag ${ui.diagClass}">${esc(ui.diag)}</div>
+      </div>`;
+    }
+    function previewMarkup() {
+      const rs = receipt?.routingStats;
+      return `<div class="stack"><div class="row">
+        <span class="num" id="cost">${receipt.usedTokens ? "估算 " : ""}${receipt.usedTokens} / ${receipt.budget} Token${receipt.slots?.length ? ` · ${receipt.slots.length} 区块` : ""}</span>
+        ${act("mute",settings.enabled ? "静音注入" : "恢复注入","echo","","link")}
+        </div>
+        ${receipt.focusSummary ? `<div class="focus-bar">${esc(receipt.focusSummary)}</div>` : ""}
+        ${rs ? `<small>动态抽卡省流：本地全量档案约 ${rs.localChars} 字 → 本轮按场景仅抽取 ${rs.injectedChars} 字（省去 ${rs.savedPct}% 无关内容；${rs.dormantBranches} 条未开传闻的平行世界占 0 Token）。</small>` : ""}
+        <pre class="packet">${esc(receipt.error || receipt.packet || receipt.reason)}</pre>
+        <small>${sandbox() || bridge.preview ? "仅预演，不发送到聊天。" : "前台百科详尽 × 后台狙击手精准路由：只注入当前地点、在场/同族人物双向暗流、关联国家与开启传闻的 1 条平行线。"}</small>
+        ${world().directorCues.length ? act("clear-cues","清空待发送纸条 · " + world().directorCues.length,"close","","link") : ""}
+      </div>`;
+    }
+    function settingsMarkup() {
+      const toggle = (k,label,symbol,on) => act(k,label,symbol,"",on ? "btn selected" : "btn",`aria-pressed="${on}"`);
+      const paper = settings.theme === "parchment";
+      const cacheInfo = E.inspectCachePollution(win.localStorage);
+      const mvuCount = Object.keys(ui.recentStat?.关系列表 || {}).length;
+      const qaInfo = E.extractQuestAssistantData(ui.recentStat);
+      const sourceHints = [
+        mvuCount ? `MVU 已联动（${mvuCount}位关系人物·时间/地点/神国/信号）` : "MVU 待连接",
+        qaInfo.detected ? `命定任务助手已联动（日记${qaInfo.diaryCount}·余波${qaInfo.aftermathCount}·剧情${qaInfo.arcCount}）` : "",
+        ui.shujuku.detected ? `龙血数据库（${ui.shujuku.tableCount}表·${ui.shujuku.rowCount}条）` : "未检测到龙血数据库",
+        ui.worldbook.entryCount ? `世界书（${ui.worldbook.entryCount}条）` : "世界书待读取"
+      ].filter(Boolean).join(" · ");
+      const presets = [[0,"0 休眠"],[1200,"1200 标准"],[3500,"3500 甜蜜推荐"],[6000,"6000 厚重"],[12000,"12000 全卷"]];
+      return `<div class="stack">
+        <div id="connection">${apiFields()}</div>
+        ${heading("全自动编史与每回合互动","sync","","h3")}
+        <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
+        ${toggle("auto-sync", settings.autoRealtimeSync ? "自动更新已开启（首次建档 + 每轮读世界书与正文）" : "自动更新已关闭（仅手动同步）", "sync", settings.autoRealtimeSync)}
+        ${toggle("auto-drama", settings.autoTurnDrama ? "每回合附带演化人物幕后暗流：已开启（合二为一 1 次 API）" : "每回合附带演化人物幕后暗流：已关闭", "eye", settings.autoTurnDrama)}
+        ${select("autoEvery", "自动更新频率", [["1","每 1 轮 AI 回复自动更新"],["2","每 2 轮 AI 回复自动更新"],["3","每 3 轮 AI 回复自动更新"]], String(settings.autoSyncEvery || 1))}
+        ${act("rebuild","重读世界书与龙血数据库（全量建档）","book")}
+        <details><summary><span class="inline">${icon("scroll")}手动粘贴补充记忆（可选）</span>${icon("down")}</summary>
+          ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON",ui.pasted,"粘贴最多 20,000 字","textarea",'required maxlength="20000"') +
+            '<small>若自动直读已覆盖，无需手动粘贴。</small>',"按粘贴内容补充世界")}
+        </details>
+        ${heading("动态路由 · 正文注入预算","quill","","h3")}
+        <div class="pills">${presets.map(([n,lbl]) => act("budget-preset", lbl, "", String(n), settings.tokenBudget === n ? "btn selected" : "btn")).join("")}</div>
+        <label class="field">每轮注入预算 · 0 至 12000 Token（推荐 2500–5000 甜蜜区）
+          <div class="budget-bar">
+            <input name="budget" type="range" min="0" max="12000" step="100" value="${settings.tokenBudget}">
+            <input name="budgetNum" type="number" min="0" max="12000" step="100" value="${settings.tokenBudget}" aria-label="精确 Token 预算">
+          </div>
+        </label>
+        <div id="receipt">${previewMarkup()}</div>
+        ${heading("外观与声音","moon","","h3")}
+        <div class="two">${toggle("night","暗夜星穹","moon",!paper)}${toggle("paper","象牙羊皮","book",paper)}</div>
+        ${toggle("sound",settings.soundEnabled ? "音效已开启" : "音效已关闭","echo",settings.soundEnabled)}
+        ${heading("缓存净化与防旧版污染","shield","","h3")}
+        <small>${cacheInfo.legacyKeys.length ? `检测到 ${cacheInfo.legacyKeys.length} 个旧版（v1/v2）残留缓存键，建议一键清理防污染。` : `本机缓存洁净（当前有效键 ${cacheInfo.currentKeys.length} 个，无旧版残留）。`}</small>
+        <div class="two">${act("purge-legacy","清理旧版缓存（保留 API）","sync","","btn primary")}${act("purge-all","彻底清空本插件缓存","close","","btn danger")}</div>
+        ${heading("存档与世界线","book","","h3")}
+        <div class="two">${toggle("live","真实存档","seal",!sandbox())}${toggle("sandbox","示范沙盒","stars",sandbox())}</div>
+        <small>${sandbox() ? "沙盒只在本次会话保留，独立于真实存档。" : "按当前聊天保存。绝不写入 MVU 或龙血数据库。"}</small>
+        <div class="two">${act("export","导出世界线","seed")}${act("import","导入世界线","book")}</div>
+        <input type="file" name="importFile" accept=".json,application/json" hidden>
+        ${heading("版本自动更新与更新记录","stars","","h3")}
+        <small>当前版本：v${CURRENT_VERSION}。配置远程 version.json（如 GitHub Raw / 本机测试地址）后支持自动检查并「原地热更新」，不用每次手动下载重新导入 JSON！</small>
+        ${field("updateUrl","远程更新地址（version.json 或 aether-chronicle-latest.js）",settings.updateManifestUrl || win.localStorage.getItem("aether_chronicle_loader_url") || "","https://raw.githubusercontent.com/用户名/仓库/main/version.json","url",'spellcheck="false"')}
+        ${toggle("auto-update", settings.autoCheckUpdate !== false ? "启动时自动检查新版本：已开启" : "启动时自动检查新版本：已关闭", "sync", settings.autoCheckUpdate !== false)}
+        <div class="two">${act("check-update","检查新版本","sync","","btn")}${act("hot-reload","立即原地热更新","stars","","btn primary")}</div>
+        ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
+        <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
+          <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v3.7</b> · 角色单一视角关系簿（选谁看 TA 眼中的众人，一键互切视角）；每个国家每次同步/季报自动续写专属国史沿革；新增免重新下载的自动热更新外壳与内置更新记录。</div>
+            <div><b>v3.6</b> · 去掉三选一 API 模式改为极简直填 API；7 国全部补齐国家领导人、彩色分段权力分布与世界书既有政权直读；新增按开局时间自动生成人物开局前家庭历史；历史编年改为从上往下正序；手机端重做醒目世界线分裂树。</div>
+            <div><b>v3.5</b> · 拆分 5 个独立功能区（总览/诸国/人物/平行IF/编年）；新增诸国公开姿态与私下盘算、国家与个人故事集、背着主角的 NPC 幕后暗流、枝上生枝无限分叉与完全不同异界 AU；正文动态路由放宽至 12000 Token（自动滤除 86%+ 无关内容，休眠异界 0 Token）。</div>
+            <div><b>v3.4</b> · 反向创造 3 幕世界剧情任务线（支持合规挂载《命定任务助手》qa_event_hooks）；零脑洞选人点 IF；全推演客观人设防 OOC 卷宗与 MVU 角色全字段联动。</div>
+            <div><b>v3.3</b> · 扩展 14 类精细人物关系、龙血玄黄数据库智能直读、脏 JSON 工业级修复与手机端竖排族谱树。</div>
+          </div>
+        </details>
+        ${act("reset","重置当前存档","close","","btn danger")}
+        <span class="rubric">AETHER CHRONICLE // 3.7</span>
+      </div>`;
+    }
+    function sheetContent(w, sheet) {
+      const { kind,id } = sheet;
+      const p = byId(w.polities,id), c = w.characters[id], b = byId(w.branches,id);
+      const people = Object.values(w.characters);
+      const disabled = ui.busy ? "disabled" : "";
+      const req = 'required maxlength="80"';
+      const submitName = p ? "确认改名改制" : "创立新势力";
+      switch (kind) {
+        case "settings": return ["设置与存档",settingsMarkup()];
+        case "polity": {
+          if (!p) break;
+          const others = w.polities.filter(x => x.id !== p.id);
+          const target = others.find(x => x.id === "augustum") || others[0];
+          const figs = polityFigures(w, p.id);
+          const pStories = (w.nationStories || []).filter(s => s.polityId === p.id);
+          const leaders = Array.isArray(p.leaders) ? p.leaders : [];
+          const pd = Array.isArray(p.powerDistribution) ? p.powerDistribution : [];
+          return [p.name,`<div class="stack">
+            <div class="inline">${crest(p.id,60)}<div><h3>${esc(p.regime)}</h3><p>${esc(p.status)}</p></div></div>
+            ${stats(p)}<p>${esc(p.summary)}</p>${badges(w,p,true)}
+            ${heading("国家最高领导人","crown","","h3")}
+            ${leaders.length ? `<div class="stack">${leaders.map(l => l.characterId && w.characters?.[l.characterId]
+              ? `<button class="kin-node" style="margin-left:0" data-act="person" data-id="${esc(l.characterId)}"><span class="kin-top"><b>${esc(l.name)}</b><small>${esc(l.title)}${l.faction ? " · " + esc(l.faction) : ""}</small></span>${l.note ? `<small>${esc(l.note)}</small>` : ""}</button>`
+              : `<div class="kin-node" style="margin-left:0"><span class="kin-top"><b>${esc(l.name)}</b><small>${esc(l.title)}${l.faction ? " · " + esc(l.faction) : ""}</small></span>${l.note ? `<small>${esc(l.note)}</small>` : ""}</div>`
+            ).join("")}</div>` : "<small>暂未录入领导人，可通过自动同步或手动改制补充。</small>"}
+            ${heading("国家内部权力分布","shield","","h3")}
+            ${pd.length ? `<div><span class="pd-bar" style="height:12px">${pd.map(x => `<i style="width:${E.clamp(x.share,2,100)}%;background:${esc(x.color || "#d6b77c")}"></i>`).join("")}</span>
+              <div class="pd-list">${pd.map(x => `<div class="pd-item"><div><span class="pd-dot" style="background:${esc(x.color || "#d6b77c")}"></span><b>${esc(x.faction)}</b>${x.stance ? `<br><small>${esc(x.stance)}</small>` : ""}</div><span class="num">${x.share}%</span></div>`).join("")}</div></div>` : "<small>暂无内部派系分布记录。</small>"}
+            ${heading("本国历史沿革（从古至今 ↓ · 每次更新自动续写）","quill","","h3")}
+            ${(p.historyChain || []).length ? `<div class="mini-timeline">${p.historyChain.map(h => `<div class="mini-tl-item">${esc(h)}</div>`).join("")}</div>` : "<small>暂无本国国史记录。</small>"}
+            ${heading("世界书原典政权设定","book",act("sync-polity-wb","从世界书重读","sync","","link"),"h3")}
+            <div class="inset">${esc(p.worldbookLore || "暂未在当前启用的世界书中匹配到本国原典设定，打开含本国设定的世界书后会自动直读。")}</div>
+            ${heading("本国关联核心人物","eye",act("enrich-kin","AI 补全人物","stars","","link"),"h3")}
+            ${figs.length ? `<div class="stack">${figs.map(ch => `<button class="kin-node" style="margin-left:0" data-act="person" data-id="${esc(ch.id)}">
+              <span class="kin-top"><b>${esc(ch.name)}</b><small>${esc(ch.house || ch.race || "")}</small></span>
+              <small>${esc(ch.currentHistoricalTitle || ch.initialSetting)} · ${esc(ch.relationToPlayer)}</small>
+            </button>`).join("")}</div>` : `<small>暂无归属人物。点击上方「AI 补全人物」可自动根据剧情补齐本国执政者与关键角色。</small>`}
+            ${heading("家国故事集（本国 × 个人）","book",act("gen-nation-story","生成一篇本国故事","stars",p.id,"link"),"h3")}
+            ${pStories.length ? pStories.map(st => `<div class="inset"><b>《${esc(st.title)}》· ${esc(st.roleTag)}</b>\n${esc(st.story)}</div>`).join("") : "<small>暂无本国家国故事，点右上角立刻生成。</small>"}
+            ${act("edit","改名改制","quill",p.id)}
+            ${others.length ? heading("国政外交与冲突","swords","","h3") + select("target","目标势力",others.map(o=>[o.id,o.name]),target.id) +
+            `<div class="two">${[["ally","缔结同盟","shield"],["trade","跨海商约","book"],["spy","暗线策反","eye"],["embargo","实施禁运","ban"],["merge","合并联邦","crown"],["war","全面宣战","swords"]].map(([k,t,s])=>act("diplomacy",t,s,k,k==="war" ? "btn danger" : "btn")).join("")}</div>
+              ${act("conflict","推演两势力决战冲突","swords",p.id,"btn primary")}` : ""}
+            <details><summary>沿革与风貌${icon("down")}</summary>
+              ${[...(p.historyChain || []), ...p.ambientFacets].map(t=>`<p>${esc(t)}</p>`).join("")}
+            </details>
+          </div>`];
+        }
+        case "politics-result": {
+          const turn = sheet.turn;
+          return [turn.seasonTitle || "诸国风云季报", `<div class="stack">
+            <p>${esc(turn.summary)}</p>
+            ${(turn.actions || []).map(a => `<div class="inset"><b>${esc(a.headline)}</b>\n${esc(a.effect || "")}</div>`).join("")}
+            ${act("adopt-politics","写入正史（立刻影响下幕正文）","seal","","btn primary")}
+            ${act("politics-turn","再推演一季","sync")}
+          </div>`];
+        }
+        case "edit":
+        case "create": return [submitName,form("polity",[
+          field("name","国号",p?.name,"填写势力名称","text",req),
+          field("regime","政体",p?.regime,"如议会联邦"),
+          field("status","现状",p?.status,"用一句话描述"),
+          field("locations","辖地",p?.locations.join("、"),"用顿号分隔城镇和别名"),
+          field("facet","街头风貌",p?.ambientFacets?.[0],"居民、旗帜、货币或新法令","textarea")
+        ].join(""),submitName)];
+        case "conflict": {
+          const r = sheet.result;
+          return ["冲突推演",`<div class="stack"><span class="rubric">BATTLE // ${r.scoreA} VS ${r.scoreB}</span>
+            <h3>${esc(r.title)}</h3><p>${esc(r.summary)}</p>
+            ${[r.attacker,r.defender].map(x=>pair(x.name,r.polityOverrides[x.id].name,x.status,r.polityOverrides[x.id].status,"战后")).join("")}
+            ${act("adopt","采纳为正史","seal","","btn primary") + act("alternate","存为 IF 平行世界","fork")}</div>`];
+        }
+        case "if": {
+          const e = byId(w.chronicle,id);
+          return ["推演 IF 平行世界",`<div class="stack">
+            ${e ? `<p>从「${esc(e.title)}」分叉</p>` : ""}
+            <small>点选假设即可推演</small>
+            ${D.HYPOTHESES.map((h,i)=>act("quick",h,"fork",i,"btn",disabled)).join("")}
+            ${form("hypothesis",field("hypothesis","也可写下自己的假设",e && !e.isCanonicalSeed ? e.counterfactualHint : "","如果当初……","textarea",'required maxlength="600"'),"推演这条世界线")}
+          </div>`];
+        }
+        case "future": return ["窥视未来世界",`<div class="stack"><p>从复兴纪元 ${esc(w.currentYear)} 年出发，选择一段时光。</p>
+          ${[5,10,20].map(n=>act("years",`+${n} 年 · 复兴 ${w.currentYear+n} 年`,"hour",n,"btn",disabled)).join("")}</div>`];
+        case "seep": if (b) return ["跨界渗漏进正文",`<div class="stack"><h3>${esc(b.name)}</h3>
+          <p>${esc(b.seepageAnchor || b.summary)}</p><small>同时只让一条异线渗入本世。</small>
+          <div class="two">${Object.entries(D.SEEPAGE).map(([key,label])=>act("level",label,"rift",key,key===b.seepageLevel ? "btn selected" : "btn")).join("")}</div></div>`]; break;
+        case "rumor": {
+          const targets = [...w.planes.map(o=>["plane:"+o.id,o.name]), ...w.polities.map(o=>["polity:"+o.id,o.name])];
+          return ["传闻折射",form("rumor",select("event","史料",w.chronicle.slice().reverse().map(e=>[e.id,e.title]),w.chronicle.at(-1)?.id)
+            + select("destination","投往位面或势力",targets,"plane:undead_plane"),"投递传闻")];
+        }
+        case "rumored": {
+          const r = sheet.result;
+          return [r.targetName, `<div class="stack"><h3>${esc(r.travelDays)}</h3><p>${esc(r.message)}</p>
+            <div class="inset">${esc(r.refractedText)}</div>
+            ${r.status !== "blocked" ? act("send-rumor","下幕正文提一下","echo","","btn primary") : ""}
+            ${act("rumor","再投递一次","rift")}</div>`];
+        }
+        case "sync-logs": {
+          const logs = Array.isArray(w.syncLogs) ? w.syncLogs : [];
+          const badgeOf = st => st === "ok" ? `<span class="ally">成功更新</span>`
+            : st === "error" ? `<span class="war">调用失败</span>`
+            : st === "noop" ? `<span class="neutral">已调用·无新变局</span>`
+            : `<span class="embargo">本地摘录（未填API）</span>`;
+          return ["API 调用与更新记录", `<div class="stack">
+            <p>这里记录每一次自动或手动调用 API 的时间、所用模型、状态与具体更新内容，一眼确认后台到底有没有成功更新。</p>
+            ${!sandbox() ? `<div class="toolbar">${act("sync","立刻手动调用一次同步","sync","","btn primary")}${logs.length ? act("clear-sync-logs","清空日志","close","","btn") : ""}</div>` : ""}
+            ${logs.length ? `<div class="mini-timeline">${logs.map(l => `<div class="mini-tl-item">
+              <div class="row"><span class="rubric">${esc(l.time)} · ${esc(l.trigger)}${l.mode ? " · " + esc(l.mode) : ""}</span>${badgeOf(l.status)}</div>
+              <b style="display:block;margin:4px 0;color:var(--ink)">${esc(l.summary)}</b>
+              ${l.model ? `<small>模型：${esc(l.model)}</small>` : ""}
+              ${l.detail ? `<small style="display:block;margin-top:2px;color:var(--soft)">${esc(l.detail)}</small>` : ""}
+            </div>`).join("")}</div>` : `<p class="empty">暂无 API 调用记录。填好 API 并推进一轮剧情，或点击上方「立刻手动调用一次同步」后，每次调用详情都会记在这里。</p>`}
+          </div>`];
+        }
+        case "var-bridge": {
+          const mvuCount = Object.keys(ui.recentStat?.关系列表 || {}).length;
+          const qaInfo = E.extractQuestAssistantData(ui.recentStat);
+          const hookPatch = E.buildQuestAssistantHookPatch(w);
+          const pulse = E.buildWorldPulseVariable(w, receipt);
+          return ["变量对齐与联动说明", `<div class="stack">
+            <p>本插件的所有核心功能都与酒馆变量严格对齐，且对官方 MVU <code>stat_data</code> 坚持<strong>只读零污染</strong>。</p>
+            <div class="act-list">
+              <div class="act-row"><div><b>1. 官方 MVU 变量（只读同步）</b><small>自动读取 <code>世界.时间/天数</code>（推进主位面与各异位面时钟）、<code>世界.当前地点</code>（聚焦当地国家）、<code>主角.登神长阶.神国</code>（自动长出神国位面）、<code>关系列表</code>（同步 ${mvuCount} 位角色与好感/在场）及 <code>事件.信号</code>。</small></div></div>
+              <div class="act-row"><div><b>2. 《命定任务助手》双向联动</b><small>正向只读读取 <code>任务情报板</code> 的余波、日记、剧情与羁绊（当前：日记${qaInfo.diaryCount} · 余波${qaInfo.aftermathCount} · 剧情${qaInfo.arcCount}）；反向将活跃「世界剧情任务线」挂载到聊天变量 <code>qa_event_hooks</code>（仅占 <code>ac_wq_*</code> 命名空间，不覆盖其他插件）。</small></div></div>
+              <div class="act-row"><div><b>3. 对外开放世界脉搏变量</b><small>实时向聊天变量写入 <code>ac_world_pulse</code>，供酒馆宏 <code>{{getvar::ac_world_pulse}}</code> 或第三方插件读取现世国号、纪元与活跃任务线。</small></div></div>
+            </div>
+            ${heading("当前挂载的 qa_event_hooks 预览","scroll","","h3")}
+            <pre class="packet">${esc(Object.keys(hookPatch).length ? JSON.stringify(hookPatch, null, 2) : "（暂无开启联动的活跃世界剧情任务线）")}</pre>
+            ${heading("当前对外变量 ac_world_pulse 预览","echo","","h3")}
+            <pre class="packet">${esc(JSON.stringify(pulse, null, 2))}</pre>
+            <small>免责提示：《命定任务助手》处于活跃开发阶段，其数据结构与 qa_event_hooks 协议随时可能不兼容变动；若未来变动，本插件将自动安全降级，仅通过正文提示词继续驱动任务线。</small>
+          </div>`];
+        }
+        case "new-quest": return ["自定义创造世界剧情任务线", form("new-quest",
+          `<p>输入你想在当前世界里玩的一条主线方向（如“帝国边境密使和谈”“世界树暗流调查”“推翻腐败议长”），系统会自动展开为 3 幕剧情任务线并直接注入正文驱动！</p>` +
+          field("theme", "你想创造什么世界剧情主线？", "", "例如：围绕阿斯塔利亚与奥古斯提姆的暗海走私危机展开一场多方博弈…", "textarea", 'required maxlength="300"') +
+          select("syncQa", "是否同步挂载到《命定任务助手》（qa_event_hooks）", [["yes","是 · 双向联动任务助手与正文驱动（推荐）"],["no","否 · 仅通过本插件正文提示词驱动"]], "yes"),
+          "生成并开启这条世界任务线")];
+        case "record": return ["手动补记一条历史",form("record",
+          `<p>平时全自动编年史会自动记录剧情；这里用于补充你想手动刻入时间轴的大事。</p>` +
+          field("title","事件标题","","给这段历史起个名字","text",req)
+          +field("year","复兴纪元年份",w.currentYear,"","number",'required min="-99999" max="99999"')
+          +field("official","发生了什么？（清晰一段话）","","简要写下经过与结果，无需再区分正史野史","textarea",'required maxlength="1200"')
+          +field("folklore","造成的格局余波（选填）","","例如：街巷开始流传新政权传闻、边境商路改道等"),"记入历史编年轴")];
+        case "person": {
+          if (!c) break;
+          const ties = w.lineageEdges.filter(e => e.branchId === "main" && (e.fromId === id || e.toId === id));
+          const pol = c.polityId ? byId(w.polities, c.polityId) : null;
+          const hasFavor = Number.isFinite(Number(c.mvuFavor));
+          const favorPct = hasFavor ? E.clamp(Math.round((Number(c.mvuFavor) + 100) / 2), 0, 100) : 50;
+          const mvuBox = `<div class="mvu-card">
+            <div class="row"><span class="rubric">${c.mvuSynced ? "MVU 角色变量已实时联动" : "角色基础设定档案"}</span><small>${c.present ? "当前在场" : "暂未在场"}</small></div>
+            <div class="mvu-grid">
+              <span>种族：<b>${esc(c.race || "未记录")}</b></span>
+              <span>层级：<b>${esc([c.tier, c.level ? `Lv.${c.level}` : ""].filter(Boolean).join(" · ") || "未记录")}</b></span>
+              <span>位置：<b>${esc(c.mvuLocation || pol?.name || "未知")}</b></span>
+              <span>状态：<b>${esc(c.mvuMood || c.relationToPlayer || "常态")}</b></span>
+            </div>
+            ${hasFavor ? `<span class="stat">MVU 好感度<span class="meter"><i style="width:${favorPct}%"></i></span><span class="num">${esc(c.mvuFavor)}</span></span>` : ""}
+            ${c.objectiveProfile ? `<small style="color:var(--soft)"><b>客观性格与底线（推演防 OOC 基准）：</b>${esc(c.objectiveProfile)}</small>` : `<small>说明：当 MVU 关系列表或世界书包含该角色的性格/立场/能力时会自动对齐并约束全部推演。</small>`}
+          </div>`;
+          return [c.name,`<div class="stack"><p>${esc([pol?.name, c.house || c.race, c.relationToPlayer].filter(Boolean).join(" · "))}</p>
+            ${pol ? act("polity","所属势力 · " + pol.name,"crown",pol.id,"link") : ""}
+            ${mvuBox}
+            ${pair(c.initialSetting,c.currentHistoricalTitle,"初始人设","历史称号","今日")}
+            <p>${esc(c.historicalSummary || c.titleEvolution?.join(" → "))}</p>
+            ${heading("开局前家庭历史（基于开局年份设定）","book",act("gen-family-history", c.familyHistory ? "AI 重新生成家史" : "AI 生成开局前家庭历史", "stars", id, "link"),"h3")}
+            ${c.familyHistory ? `<div class="mvu-card" style="border-left-color:var(--gold)">
+              <span class="rubric">开局基准：复兴 ${esc(c.familyHistory.startYear || E.getCampaignStartYear(w))} 年前</span>
+              <p style="font-size:14px">${esc(c.familyHistory.summary)}</p>
+              ${(c.familyHistory.milestones || []).map(m => `<small style="color:var(--soft)">• ${esc(m)}</small>`).join("")}
+              ${c.familyHistory.familySecret ? `<div class="dip-secret"><b>家族隐秘 / 遗物伏笔：</b>${esc(c.familyHistory.familySecret)}</div>` : ""}
+            </div>` : `<small>尚未补充此人的开局前家庭出身与成长年表。点击右上角即可按开局时间（复兴 ${esc(E.getCampaignStartYear(w))} 年前）结合人设与世界书自动生成！</small>`}
+            ${act("kin","添加家族、师承、君臣或羁绊","add",id,"btn primary")}
+            ${heading((c.id === "player" ? "你" : c.name) + " 眼中的众人（角色视角）","fork","","h3")}
+            ${E.getCharacterPerspectiveRelations(w, id).map(r => `<div class="pov-quote" style="margin-bottom:4px">
+              <div class="row" style="margin-bottom:4px">${act("person", r.otherName + " · " + r.label, "next", r.otherId, "link")}<small>${r.trust != null ? `信任 ${r.trust}` : ""}</small></div>
+              <div>${esc(r.myView)}</div>
+            </div>`).join("") || "<small>暂未记录该角色对其他人的视角看法。</small>"}
+            ${heading("多世界线命运","rift","","h3")}
+            ${altLines(w).map(line => `<div><h4>${esc(line.name)}</h4><p>${esc(line.characterFates?.[id] || "此线尚无异动。")}</p></div>`).join("") || "<p>推演平行世界后可在此查阅。</p>"}
+          </div>`];
+        }
+        case "kin": return ["添加家族与精细羁绊",form("kin",
+          select("parent","关联人物",people.length ? people.map(ch=>[ch.id,ch.name]) : [["player","主角"]],id)
+          +select("relation","关系类型（14 类精细关系）",Object.entries(D.RELATIONS).filter(([k]) => k !== "bond"),"spouse")
+          +field("name","姓名","","输入已有角色或新名字","text",req + ' list="knownNames"')
+          +`<datalist id="knownNames">${people.map(ch=>`<option value="${esc(ch.name)}"></option>`).join("")}</datalist>`
+          +field("label","具体关系称谓","","如青梅竹马、君臣效忠、灵魂契约、同宗兄妹")
+          +field("house","所属家族/氏族（选填）","","如月枝氏族、铁冠军阀世家")
+          +select("polity","所属国家/势力（选填）",[["","不指定"], ...w.polities.map(pol => [pol.id, pol.name])], "")
+          +field("title","人物身份/称号（选填）"),"写入世系")];
+        case "reset":
+        case "replace":
+        case "purge-all": {
+          const replace = kind === "replace", purgeAll = kind === "purge-all";
+          const title = replace ? "导入世界线" : purgeAll ? "彻底清空插件全部缓存" : "重置存档";
+          const body = replace
+            ? `导入「${esc(sheet.data.currentEraName)}」将替换当前${sandbox() ? "示范沙盒" : "聊天的纪年存档"}。酒馆聊天、MVU 与龙血数据库保持原样。`
+            : purgeAll
+              ? "将清除本插件在浏览器中的全部版本缓存（v1/v2/v3 全部聊天纪年与本机 API 设置）及旧版脚本变量。绝不触碰酒馆聊天、MVU 与龙血数据库。"
+              : `即将清空当前${sandbox() ? "示范沙盒" : "聊天的纪年存档"}。酒馆聊天、MVU 与龙血数据库保持原样。`;
+          return [title,`<div class="stack"><p>${body}</p>
+            ${act("export","先导出备份","seed") + act("accept",replace ? "确认替换" : purgeAll ? "确认彻底清空" : "确认重置","check","","btn danger") + act("settings","取消","close")}</div>`];
+        }
+      }
+      return ["记录已变更","<p>当前聊天中的这条记录已更新，请重新选择。</p>"];
+    }
+
+    function viewport() {
+      const vv = win.visualViewport;
+      root.style.setProperty("--vh", Math.round(vv?.height || win.innerHeight || 720) + "px");
+      root.style.setProperty("--viewport-top", Math.round(vv?.offsetTop || 0) + "px");
+      const narrow = win.innerWidth <= 900;
+      if (ui.narrow !== narrow) {
+        ui.narrow = narrow;
+        if (ui.open && !ui.sheet) render();
+      }
+    }
+    function updateCost() {
+      const target = q("#cost"), current = receipt;
+      if (!target || !receipt.packet || sandbox() || bridge.preview) return;
+      Promise.resolve(bridge.countTokens?.(current.packet)).then(count => {
+        if (disposed || receipt !== current || !target.isConnected || !Number.isFinite(count)) return;
+        if (count > current.budget) {
+          // 宿主使用特殊分词器时，发现超过预算立即撤下本轮正文。
+          bridge.uninjectPrompts([E.PROMPT_ID]);
+          appliedPacket = "";
+          target.textContent = "宿主分词超限，本轮已静音";
+          return;
+        }
+        target.textContent = `${count} / ${current.budget} Token · 酒馆计数`;
+      }).catch(() => {});
+    }
+    function renderSheet() {
+      const tray = q(".tray");
+      if (!tray) return;
+      for (const el of qa(".bar,main,.rail")) el.inert = !!ui.sheet;
+      if (!ui.sheet) {
+        tray.innerHTML = "";
+        sheetOpener?.focus?.({preventScroll:true});
+        return;
+      }
+      const [title,html] = sheetContent(world(),ui.sheet);
+      tray.innerHTML = `<div class="veil"><section class="drawer" role="dialog" aria-modal="true" aria-labelledby="sheet-title" tabindex="-1">
+        <div class="drawer-head row"><h2 id="sheet-title">${esc(title)}</h2>${glyph("dismiss","关闭抽屉","close")}</div>
+        ${html}</section></div>`;
+      q(".drawer")?.focus({preventScroll:true});
+      if (ui.sheet.kind === "settings") updateCost();
+    }
+    function finishApiEdit() {
+      if (ui.sheet?.kind !== "settings") return;
+      saveApiInput();
+    }
+    function showSheet(kind,id = "",props = {}) {
+      if (!kind) finishApiEdit();
+      if (!ui.sheet) sheetOpener = shadow.activeElement;
+      ui.sheet = kind ? {kind,id,...props} : null;
+      renderSheet();
+      if (!kind && ui.open && ui.tab === "nations") {
+        const hasChart = !!q(".constellation");
+        if (hasChart === ui.narrow) render();
+      }
+    }
+    function render(reset = false) {
+      if (disposed) return;
+      tone();
+      const main = q("main"), tree = q(".tree-scroll");
+      const scroll = reset ? 0 : main?.scrollTop || 0;
+      const pan = reset ? 0 : tree?.scrollLeft || 0;
+      if (!ui.open) {
+        root.innerHTML = settings.showFloatingSeal || bridge.preview
+          ? `<button class="launch" data-act="open" aria-label="打开虚海纪年仪" title="虚海纪年仪">${icon("stars",34)}</button>` : "";
+        return;
+      }
+      const w = world();
+      const page = ui.tab === "overview" ? renderOverview(w)
+        : ui.tab === "nations" ? renderNations(w)
+        : ui.tab === "people" ? renderPeople(w)
+        : ui.tab === "rift" ? renderRift(w)
+        : renderHistory(w);
+      root.innerHTML = `<div class="shell" role="dialog" aria-modal="true" aria-label="虚海纪年仪">
+        <header class="bar row">
+          <div class="brand">${icon("stars",41)}<div><b>虚海纪年仪</b><span class="rubric">AETHER CHRONICLE</span></div>
+            <span class="edition ${settings.mode}">${sandbox() ? "示范沙盒" : "真实存档"}</span></div>
+          <div class="bar-tools">${!sandbox() && (!firstRun(w) || ui.tab !== "overview") ? act("sync","同步最新剧情","sync") : ""}
+            ${glyph("settings","设置与存档","gear")}${glyph("close","关闭纪年仪","close")}</div>
+        </header>
+        <nav class="rail" aria-label="纪年仪导航">${tabs.map(([id,label,shortLabel,sym]) =>
+          `<button data-act="tab" data-id="${id}" ${ui.tab === id ? 'aria-current="page"' : ""}>${icon(sym,28)}<span class="rail-full">${label}</span><span class="rail-short">${shortLabel}</span></button>`).join("")}</nav>
+        <main tabindex="-1"><div class="page">${storageWarning && !sandbox() ? `<p class="danger">${esc(storageWarning)}</p>` : ""}${page}</div></main>
+        <div class="tray"></div>
+        <div class="busy" role="status" ${ui.busy ? "" : "hidden"}>${esc(ui.busy)}</div></div>`;
+      const scene = q("main");
+      if (scene) scene.scrollTop = scroll;
+      if (q(".tree-scroll")) q(".tree-scroll").scrollLeft = pan;
+      if (ui.sheet) renderSheet();
+    }
+    function openPanel() {
+      if (disposed || ui.open) return;
+      opener = doc.activeElement;
+      ui.open = true;
+      viewport();
+      sound("playPageTurn");
+      render();
+      if (ui.open && !ui.updateChecked && settings.autoCheckUpdate !== false && settings.updateManifestUrl) {
+        ui.updateChecked = true;
+        E.checkPluginUpdate(settings.updateManifestUrl, CURRENT_VERSION, bridge).then(info => {
+          if (disposed) return;
+          ui.updateInfo = info;
+          if (info.hasUpdate) {
+            toast(`发现虚海纪年仪新版本 v${info.latestVersion}！可在右上角设置中一键下载更新。`);
+            if (ui.open && !ui.sheet) render();
+          }
+        }).catch(() => {});
+      }
+      q("main")?.focus({preventScroll:true});
+    }
+    function closePanel() {
+      finishApiEdit();
+      ui.open = false;
+      ui.sheet = null;
+      render();
+      opener?.focus?.({preventScroll:true});
+    }
+    function resetView() {
+      session++; task++;
+      ui.tab = "overview"; ui.sheet = null; ui.busy = ""; ui.branch = ""; ui.view.clear();
+      ui.more = 10; ui.planes = false; ui.scroll = {}; ui.cueInFlight = ""; ui.pasted = ""; ui.recentStat = {};
+      ui.showAllKin = false; ui.autoTurns = 0; ui.ifCharId = "__auto__"; ui.ifIdeaSalt = 0; ui.aiIfIdeas = null; ui.autoBooted = false; ui.storyPolityFilter = "__all__";
+      pendingSync = false;
+      clearTimeout(syncDelay);
+      clearTimeout(autoTimer);
+    }
+    function switchMode(mode) {
+      if (settings.mode === mode) return;
+      resetView();
+      settings.mode = mode;
+      refreshPrompt(true);
+      render(true);
+      if (!sandbox()) safeSyncMvu();
+    }
+    function diagnostic(message, state = "") {
+      ui.diag = message; ui.diagClass = state;
+      const el = q(".diag");
+      if (el) { el.textContent = message; el.className = "diag " + state; }
+    }
+    function busy(message) {
+      ui.busy = message;
+      const el = q(".busy");
+      if (el) { el.textContent = message; el.hidden = !message; }
+    }
+    async function run(label, work, api = false) {
+      if (ui.busy) return toast(ui.busy);
+      const id = ++task, w = world(), version = session;
+      const active = () => !disposed && id === task && session === version && world() === w && (sandbox() || w.chatId === bridge.getChatId());
+      busy(label);
+      try { await work(active); }
+      catch (err) {
+        if (active()) {
+          const msg = err?.message || String(err);
+          if (api) diagnostic(msg,"error");
+          if (!api || !q(".diag")) toast(msg);
+        }
+      } finally {
+        if (!disposed && id === task) busy("");
+      }
+    }
+    async function probeExternalSources() {
+      if (disposed || sandbox()) return;
+      try {
+        const [sj, wb] = await Promise.all([
+          bridge.readShujukuDatabase ? bridge.readShujukuDatabase() : Promise.resolve({ detected:false, tableCount:0, rowCount:0, via:"" }),
+          bridge.readActiveWorldbooks ? bridge.readActiveWorldbooks(10000) : Promise.resolve({ bookCount:0, entryCount:0, text:"" })
+        ]);
+        if (disposed) return;
+        const prevKey = `${ui.shujuku.rowCount}:${ui.worldbook.entryCount}`;
+        ui.shujuku = { detected: Boolean(sj?.detected), tableCount: sj?.tableCount || 0, rowCount: sj?.rowCount || 0, via: sj?.via || "" };
+        ui.worldbook = { bookCount: wb?.bookCount || 0, entryCount: wb?.entryCount || 0 };
+        if (wb?.text) {
+          const synced = E.extractPolityWorldbookProfiles(live, wb.text);
+          if (synced.matchedCount) persist(live);
+        }
+        const nextKey = `${ui.shujuku.rowCount}:${ui.worldbook.entryCount}`;
+        if (ui.open && !ui.sheet && firstRun(world()) && prevKey !== nextKey) render();
+      } catch (_) {}
+    }
+    function safeSyncMvu() {
+      if (disposed || sandbox()) return Promise.resolve();
+      if (syncJob) { pendingSync = true; return syncJob; }
+      syncJob = (async () => {
+        do {
+          pendingSync = false;
+          const version = session, w = live;
+          try {
+            const snap = await bridge.readLatestStatData();
+            if (disposed || version !== session || w !== live || sandbox() || bridge.getChatId() !== w.chatId) continue;
+            ui.recentStat = snap.statData || {};
+            const res = E.syncFromMvuStatData(w,ui.recentStat,snap.msgId,snap.fingerprint);
+            if (res.changed) persist(w);
+            refreshPrompt();
+            if (ui.open && !ui.sheet && res.changed) render();
+            if (q("#receipt")) { q("#receipt").innerHTML = previewMarkup(); updateCost(); }
+          } catch (_) { /* 主连接未就绪时，仍可用世界书、龙血数据库或近期楼层。 */ }
+        } while (pendingSync && !disposed);
+      })().finally(() => {
+        syncJob = null;
+        Promise.resolve(probeExternalSources()).finally(() => {
+          // 全自动首次建档：真实存档尚未建档且已接通 API/酒馆主连接时，后台静默完成初始编年，免手动点按钮！
+          if (disposed || sandbox() || bridge.preview || ui.autoBooted || ui.busy || live.archiveInitialized) return;
+          if (!settings.autoRealtimeSync || !apiReady()) return;
+          const hasAnySource = Object.keys(ui.recentStat || {}).length > 0 || ui.shujuku.detected || ui.worldbook.entryCount > 0 || !!bridge.getRecentChatText(2);
+          if (!hasAnySource) return;
+          ui.autoBooted = true;
+          clearTimeout(autoTimer);
+          autoTimer = setTimeout(() => {
+            if (!disposed && !ui.busy && !sandbox() && !live.archiveInitialized) {
+              syncArchive("", { silent: true });
+            }
+          }, 1500);
+        });
+      });
+      return syncJob;
+    }
+    function syncArchive(pasted = "", opts = {}) {
+      const silent = Boolean(opts.silent);
+      const fullRebuild = Boolean(opts.fullRebuild);
+      const label = fullRebuild ? "正在重读世界书与龙血数据库…" : (silent ? "后台追更最新正文…" : "正在自动读取史料…");
+      return run(label, async active => {
+        if (!sandbox()) await safeSyncMvu();
+        if (!active()) return;
+        const w = world();
+        const isInitial = fullRebuild || !w.archiveInitialized || !!pasted;
+        // 首次建档：自动直读 世界书 + 龙血玄黄数据库 + 扩展记忆 + MVU + 近 16 楼
+        // 后续追更：自动直读 世界书动态参考 + 最新 6 楼正文 + MVU
+        const [sj, wb] = sandbox()
+          ? [{ detected:false, text:"" }, { bookCount:0, entryCount:0, text:"" }]
+          : await Promise.all([
+              isInitial && bridge.readShujukuDatabase ? bridge.readShujukuDatabase() : Promise.resolve({ detected:false, text:"" }),
+              bridge.readActiveWorldbooks ? bridge.readActiveWorldbooks(isInitial ? 10000 : 4500) : Promise.resolve({ bookCount:0, entryCount:0, text:"" })
+            ]);
+        if (!active()) return;
+        if (sj?.detected) ui.shujuku = { detected:true, tableCount:sj.tableCount, rowCount:sj.rowCount, via:sj.via };
+        if (wb) {
+          ui.worldbook = { bookCount:wb.bookCount || 0, entryCount:wb.entryCount || 0 };
+          if (wb.text) E.extractPolityWorldbookProfiles(w, wb.text);
+        }
+        const recentCount = isInitial ? 16 : 6;
+        const sources = E.archiveSources(
+          ui.recentStat,
+          sandbox() ? "" : bridge.getRecentChatText(recentCount),
+          sandbox() || !isInitial ? "" : bridge.getPromptMemory(),
+          pasted,
+          sj?.text || "",
+          wb?.text || ""
+        );
+        const signature = E.fastHash(JSON.stringify([isInitial ? "init" : "rt", sources, w.floorChain.at(-1)?.fp,
+          ui.recentStat.世界, ui.recentStat.主角?.姓名, ui.recentStat.关系列表]));
+        if (!fullRebuild && w.lastSourceHash === signature) {
+          if (!silent) toast("这段剧情已经同步。");
+          return;
+        }
+        const hasMvu = Object.keys(ui.recentStat).length > 0;
+        if (!Object.values(sources).some(Boolean) && !hasMvu) {
+          if (!silent) toast("暂未读到世界书、龙血数据库或前情。可先发一轮消息，或在设置中手动补充。");
+          return;
+        }
+        const offline = !apiReady();
+        const floor = w.floorChain.at(-1);
+        let parsed, rawReply = "";
+        if (offline) parsed = E.extractOffline(w,sources);
+        else {
+          const { systemPrompt, userPrompt } = E.buildArchivePrompts(w, sources, { fullRebuild, turnDrama: settings.autoTurnDrama !== false });
+          rawReply = await E.callChroniclerAI({...settings}, systemPrompt, userPrompt, bridge);
+          if (!active()) return;
+          parsed = E.repairAndParseJson(rawReply);
+          // 首次解析失败时自动执行 1 次精准 JSON 修复重试，极大提升小模型/酒馆主连接一次通过率！
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            const retrySys = "你是严格 JSON 转换器。只输出一个合法的 JSON 对象，必须以 { 开头、以 } 结尾，禁止任何 markdown 围栏、解释、思考过程或额外文字。";
+            const retryUser = rawReply && String(rawReply).trim().length > 20
+              ? `请把下面这段史料整理成严格合法的 JSON（保留 events / polityChanges / characterUpdates / eraName 字段；若无新变动返回 {"hasMajorChange":false}）：\n\n${String(rawReply).slice(0, 6000)}`
+              : `${userPrompt.slice(0, 8000)}\n\n请只返回严格 JSON 对象，以 { 开头、以 } 结尾。`;
+            try {
+              const retryRaw = await E.callChroniclerAI({...settings}, retrySys, retryUser, bridge);
+              if (!active()) return;
+              if (retryRaw) rawReply = retryRaw;
+              parsed = E.repairAndParseJson(retryRaw);
+            } catch (_) {}
+          }
+          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+            const preview = String(rawReply || "").replace(/\s+/g, " ").trim().slice(0, 80);
+            const reason = preview
+              ? `模型未按 JSON 输出（原文开头：${preview}…）。建议核对模型或重试。`
+              : "模型返回了空内容（可能触发安全拦截、超长上下文或限流），请检查接口或切换模型后重试。";
+            ui.lastSyncNote = "最近失败：" + reason.slice(0, 42);
+            ui.autoFailStreak++;
+            E.pushSyncLog(w, { status: "error", trigger: silent ? "每回合自动更新" : "手动同步", mode: isInitial ? "全量建档" : "世界书+最新正文", model: settings.apiModel, summary: "API 返回异常，本次未写入", detail: reason });
+            persist(w);
+            throw new Error(reason);
+          }
+        }
+        if (floor !== w.floorChain.at(-1)) {
+          if (!silent) toast("楼层已变化，请重新同步。");
+          return;
+        }
+        const draft = E.deepClone(w);
+        const sourceTag = pasted ? "手动补充" : (isInitial ? (sj?.detected ? "世界书+龙血数据库" : "世界书+前情建档") : "世界书+实时正文");
+        const apply = () => {
+          const mvuTime = E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
+            ui.recentStat.世界?.天数 ?? ui.recentStat.天数);
+          const result = E.applyMidgameRebuild(draft, parsed, sourceTag, !mvuTime);
+          draft.archiveInitialized = true;
+          draft.lastSourceHash = signature;
+          return result;
+        };
+        const result = (pasted || fullRebuild) ? apply() : E.trackFloorChanges(draft, apply);
+        E.pushSyncLog(draft, {
+          status: offline ? "offline" : (result.applied ? "ok" : "noop"),
+          trigger: pasted ? "手动粘贴补充" : (silent ? (isInitial ? "首次自动建档" : "每回合自动更新") : "手动同步"),
+          mode: sourceTag,
+          model: offline ? "本地离线摘录" : settings.apiModel,
+          summary: result.summary,
+          detail: result.applied ? `当前时代：${draft.currentEraName} · 编年 ${draft.chronicle.length} 条 · 暗流 ${(draft.npcUndercurrents || []).length} 条` : "模型已读完最新正文，判定本轮属于日常互动，无需重复记史"
+        });
+        if (sandbox()) demo = draft; else live = draft;
+        ui.pasted = "";
+        ui.autoFailStreak = 0;
+        ui.lastSyncNote = `${sourceTag} · ${new Date().toTimeString().slice(0, 5)} 已同步`;
+        if (!silent) ui.tab = "overview";
+        if (silent && !result.applied) {
+          persist();
+          refreshPrompt();
+          return;
+        }
+        saveChange((offline ? "离线摘录 · " : "") + `${sourceTag}：${result.summary}`, silent ? ui.sheet : null);
+        if (!silent && q("main")) q("main").scrollTop = 0;
+      });
+    }
+    function speculate(mode, hypothesis, years = 0, parentBranch = null) {
+      const w = world(), event = parentBranch ? null : byId(w.chronicle,ui.sheet?.id);
+      return run("正在构筑平行世界设定卷宗…",async active => {
+        const base = mode === "future"
+          ? E.simulateFutureLocally(w,years)
+          : mode === "au"
+            ? E.simulateAuWorldLocally(w, hypothesis)
+            : E.simulateIfLocally(w,hypothesis,event,parentBranch);
+        let branch = base, info = "已生成完整平行世界设定卷宗";
+        if (apiReady()) {
+          const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(6000))?.text || "") : "";
+          const premise = parentBranch
+            ? `在平行世界「${parentBranch.name}」（${parentBranch.summary}）基础上再度分叉：${hypothesis}`
+            : mode === "au"
+              ? `开辟底层法则完全不同的平行宇宙（AU）：${base.forkHypothesis}`
+              : event ? `从「${event.title}」分叉。${event.summary || event.views?.official || ""}。${hypothesis}` : hypothesis || base.forkHypothesis;
+          const prompts = E.buildIfOrFuturePrompts(w,mode === "future" ? "future" : "if",premise,base.targetYear,wbText);
+          try {
+            const raw = await E.callChroniclerAI({...settings},prompts.systemPrompt,prompts.userPrompt,bridge);
+            branch = E.refineBranch(w,base,E.repairAndParseJson(raw));
+            info = "AI 已展开完整平行世界设定卷宗";
+          } catch (_) { info = "模型未返回有效结果，已用本地引擎生成完整平行世界。"; }
+        }
+        if (!active()) return;
+        w.branches.push(branch);
+        reveal(branch,info);
+      });
+    }
+    function reveal(branch,message) {
+      ui.tab = "rift"; ui.branch = branch.id;
+      saveChange(message);
+      if (q("main")) q("main").scrollTop = 0;
+      sound("playRiftShimmer");
+    }
+    function cue(text,eventId) {
+      const w = world();
+      if (!w.directorCues.some(c => c.text === text)) w.directorCues.push({ id:E.uid("cue"), text, eventId, once:true });
+      saveChange(sandbox() ? "已加入沙盒纸条，可在设置中预览。" : "已加入下幕纸条，按顺序逐幕发送。");
+    }
+    function download(branch) {
+      const data = E.exportWorld(world(),branch);
+      const blob = new win.Blob([JSON.stringify(data,null,2)],{type:"application/json;charset=utf-8"});
+      const url = win.URL.createObjectURL(blob), a = doc.createElement("a");
+      a.href = url;
+      a.download = (branch ? "世界线降临种子-" + branch.name : "虚海纪年仪-" + world().currentEraName).replace(/[\\/:*?"<>|]/g,"_") + ".json";
+      doc.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => win.URL.revokeObjectURL(url),1500);
+    }
+    function saveApiInput() {
+      if (!q('[name="endpoint"]')) return;
+      const url = val("endpoint");
+      if (url !== settings.apiBaseUrl) settings.fetchedModels = [];
+      settings.apiBaseUrl = url;
+      settings.apiKey = val("key");
+      settings.apiModel = val("model");
+      saveSettings();
+    }
+    function repaintApi() {
+      const block = q("#connection");
+      if (block) block.innerHTML = apiFields();
+    }
+    function requestApi(models) {
+      saveApiInput();
+      const config = {...settings};
+      const msg = models ? "正在拉取模型…" : "正在测试连接…";
+      diagnostic(msg);
+      return run(msg,async active => {
+        const same = () => active() && ["apiProvider","apiBaseUrl","apiKey","apiModel"].every(k => settings[k] === config[k]);
+        if (models) {
+          const res = await E.fetchAvailableModels(config,bridge,message => { if (same()) diagnostic(message); });
+          if (!same()) return;
+          settings.fetchedModels = res.models;
+          if (!res.models.includes(config.apiModel)) settings.apiModel = res.models[0];
+          saveSettings();
+          diagnostic(`${res.via}成功，已找到 ${res.models.length} 个模型。请选择模型并测试连通。`,"ok");
+          repaintApi();
+        } else {
+          const reply = await E.callChroniclerAI(config,'请只回答 JSON {"ok":true}',"连通测试",bridge);
+          if (!same()) return;
+          if (!String(reply).trim()) throw new Error("连接已建立，但模型返回空内容。请核对模型名。");
+          diagnostic("连接正常 · " + config.apiModel,"ok");
+        }
+      },true);
+    }
+
+    function runIfIntervention(branchId, choiceText, tone = "hope") {
+      const w = world(), branch = byId(w.branches, branchId);
+      if (!branch || branch.prophecyState === "shattered") return;
+      return run("正在推进平行世界线…", async active => {
+        let patch = E.interveneBranchLocally(w, branch, choiceText, tone);
+        let note = `已推进至第 ${(branch.step || 1) + 1} 幕`;
+        if (apiReady()) {
+          try {
+            const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(5000))?.text || "") : "";
+            const p = E.buildIfInterventionPrompts(w, branch, choiceText, wbText);
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            if (!active()) return;
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && (parsed.eventTitle || parsed.newSummary)) {
+              patch = { ...patch, ...parsed };
+              note = `AI 已推演至第 ${(branch.step || 1) + 1} 幕`;
+            }
+          } catch (_) { note += "（本地沙盘推演）"; }
+        }
+        if (!active()) return;
+        E.applyIfIntervention(w, branch, patch, choiceText);
+        ui.branch = branch.id;
+        saveChange(note);
+        sound("playRiftShimmer");
+      });
+    }
+    function runEnrichKinAndPolities() {
+      const w = world();
+      return run("正在编修家族谱系与各国人物…", async active => {
+        if (!sandbox()) await safeSyncMvu();
+        if (!active()) return;
+        const offline = !apiReady();
+        if (offline) {
+          // 离线也能自动为现有角色推理补齐所属势力与宗族名！
+          let fixed = 0;
+          for (const ch of Object.values(w.characters || {})) {
+            if (!ch || ch.id === "player") continue;
+            if (!ch.polityId) {
+              const pid = E.inferPolityId(w, `${ch.currentHistoricalTitle || ""} ${ch.initialSetting || ""} ${ch.house || ""} ${ch.name}`);
+              if (pid) { ch.polityId = pid; fixed++; }
+            }
+            if (!ch.house) {
+              const h = E.inferHouseName(ch.name, `${ch.currentHistoricalTitle || ""} ${ch.initialSetting || ""}`);
+              if (h) { ch.house = h; fixed++; }
+            }
+          }
+          return saveChange(fixed ? `已离线自动补全 ${fixed} 项势力与家族归属（接独立 API 可自动生成完整多代家族网）` : "当前人物归属均已就绪。");
+        }
+        const [sj, wb] = sandbox()
+          ? [{ text:"" }, { text:"" }]
+          : await Promise.all([
+              bridge.readShujukuDatabase ? bridge.readShujukuDatabase() : Promise.resolve({ text:"" }),
+              bridge.readActiveWorldbooks ? bridge.readActiveWorldbooks(6000) : Promise.resolve({ text:"" })
+            ]);
+        if (!active()) return;
+        const sources = { worldbook: wb?.text || "", shujuku: sj?.text || "", recent: sandbox() ? "" : bridge.getRecentChatText(10) };
+        const p = E.buildFamilyAndPolityPrompts(w, sources);
+        const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+        if (!active()) return;
+        const parsed = E.repairAndParseJson(raw);
+        if (!parsed || typeof parsed !== "object") throw new Error("编修家族未能解析出有效 JSON，请稍后重试。");
+        const res = E.applyMidgameRebuild(w, parsed, "AI 自动编修家族与势力");
+        saveChange(res.summary);
+      });
+    }
+    function runWorldPoliticsTurn() {
+      const w = world();
+      return run("正在推演诸国新一季风云…", async active => {
+        let turn = E.simulateWorldPoliticsTurnLocally(w);
+        if (!turn) return toast("至少需要两个势力才可推演诸国风云。");
+        if (apiReady()) {
+          try {
+            const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(5000))?.text || "") : "";
+            const p = E.buildWorldPoliticsPrompts(w, wbText);
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            if (!active()) return;
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && Array.isArray(parsed.actions) && parsed.actions.length) turn = parsed;
+          } catch (_) {}
+        }
+        if (!active()) return;
+        showSheet("politics-result", "", { turn });
+      });
+    }
+
+    function runCreateWorldQuest(themeText = "", syncQa = true) {
+      const w = world();
+      return run("正在反向构筑世界剧情任务线…", async active => {
+        const base = E.generateWorldQuestLocally(w, themeText);
+        let quest = base;
+        let note = "已生成 3 幕世界剧情任务线并注入正文驱动";
+        if (apiReady()) {
+          try {
+            const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(5000))?.text || "") : "";
+            const p = E.buildWorldQuestPrompts(w, themeText, wbText);
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            if (!active()) return;
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && (parsed.title || Array.isArray(parsed.stages))) {
+              quest = E.normalizeWorldQuest(w, parsed, base);
+              note = `AI 已为你打造世界主线《${quest.title}》并注入正文`;
+            }
+          } catch (_) { note += "（已采用本地世界引擎生成）"; }
+        }
+        if (!active()) return;
+        quest.syncToQuestAssistant = syncQa;
+        w.worldQuests = [quest].concat(w.worldQuests || []);
+        w.archiveInitialized = true;
+        ui.tab = "overview";
+        saveChange(note + (syncQa ? " · 已挂载 qa_event_hooks" : ""));
+        if (q("main")) q("main").scrollTop = 0;
+      });
+    }
+    function runGenNationStory(polityId = "") {
+      const w = world();
+      const pid = polityId || (ui.storyPolityFilter !== "__all__" ? ui.storyPolityFilter : "");
+      return run("正在谱写国家与个人故事…", async active => {
+        let rawStory = E.generateNationStoryLocally(w, pid);
+        if (!rawStory) return toast("暂无足够势力或人物信息。");
+        let note = "已生成一篇新的家国故事并纳入动态路由";
+        if (apiReady()) {
+          try {
+            const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(5000))?.text || "") : "";
+            const p = E.buildNationStoryPrompts(w, pid, "", wbText);
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            if (!active()) return;
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && parsed.title && parsed.story) { rawStory = parsed; note = `AI 已谱写家国故事《${parsed.title}》`; }
+          } catch (_) {}
+        }
+        if (!active()) return;
+        const added = E.addNationStory(w, rawStory);
+        if (!added) return toast("该家国故事已存在，可切换其他国家再生成。");
+        saveChange(note, ui.sheet?.kind === "polity" ? ui.sheet : null);
+      });
+    }
+    function runDeepRelations() {
+      const w = world();
+      return run("正在细化 NPC 双向立体关系与秘密…", async active => {
+        if (!apiReady()) {
+          let filled = 0;
+          for (const e of (w.lineageEdges || [])) {
+            if (e.branchId !== "main" || e.aToB) continue;
+            const ca = w.characters?.[e.fromId], cb = w.characters?.[e.toId];
+            if (!ca || !cb) continue;
+            e.publicFace = e.publicFace || e.label;
+            e.aToB = `按「${e.label}」看待${cb.name}，暗中留意对方在当前局势下的动向`;
+            e.bToA = `表面维持「${e.label}」，心底按自身立场权衡着与${ca.name}的分寸`;
+            e.trust = e.trust ?? (/敌|仇/.test(e.label) ? 15 : 68);
+            e.tension = e.tension ?? (/敌|仇/.test(e.label) ? 85 : 30);
+            filled++;
+          }
+          return saveChange(filled ? `已离线补齐 ${filled} 条双向立体关系（接独立 API 可自动写出深层共同秘密）` : "当前立体关系均已详尽！");
+        }
+        const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(5000))?.text || "") : "";
+        const p = E.buildDeepRelationsPrompts(w, wbText);
+        const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+        if (!active()) return;
+        const parsed = E.repairAndParseJson(raw);
+        if (!parsed || !Array.isArray(parsed.relations) || !parsed.relations.length) throw new Error("未解析出立体关系 JSON，请稍后重试。");
+        const res = E.applyMidgameRebuild(w, { relations: parsed.relations }, "AI 细化立体关系");
+        saveChange(res.summary);
+      });
+    }
+    function runGenFamilyHistory(charId = "") {
+      const w = world();
+      const targetIds = charId ? [charId] : Object.keys(w.characters || {}).filter(id => id !== "player" && !w.characters[id]?.familyHistory).slice(0, 6);
+      const finalIds = targetIds.length ? targetIds : Object.keys(w.characters || {}).filter(id => id !== "player").slice(0, 4);
+      if (!finalIds.length) return toast("暂无人物可生成开局前家庭历史。");
+      const startYear = E.getCampaignStartYear(w);
+      return run(`正在按开局时间（复兴${startYear}年前）生成家庭历史…`, async active => {
+        let histories = finalIds.map(id => {
+          const h = E.generateFamilyHistoryLocally(w, id);
+          return h ? { characterId: id, name: w.characters[id]?.name, ...h } : null;
+        }).filter(Boolean);
+        let note = `已按开局基准（复兴${startYear}年前）补全 ${histories.length} 位人物的家庭历史`;
+        if (apiReady()) {
+          try {
+            const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(6000))?.text || "") : "";
+            const p = E.buildFamilyHistoryPrompts(w, finalIds, wbText);
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            if (!active()) return;
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && Array.isArray(parsed.histories) && parsed.histories.length) {
+              histories = parsed.histories;
+              note = `AI 已按开局时间（复兴${startYear}年前）生成 ${histories.length} 位人物的家庭历史与亲属脉络`;
+            }
+          } catch (_) { note += "（本地规则补全）"; }
+        }
+        if (!active()) return;
+        E.applyFamilyHistories(w, histories, startYear);
+        saveChange(note, ui.sheet?.kind === "person" ? ui.sheet : null);
+      });
+    }
+
+    function runNpcUndercurrents() {
+      const w = world();
+      return run("正在推演背着主角的 NPC 幕后暗流…", async active => {
+        let items = E.simulateNpcUndercurrentsLocally(w);
+        let note = "已推演新一轮人物幕后暗流";
+        if (apiReady()) {
+          try {
+            const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(5000))?.text || "") : "";
+            const p = E.buildNpcUndercurrentsPrompts(w, wbText);
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            if (!active()) return;
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && Array.isArray(parsed.undercurrents) && parsed.undercurrents.length) {
+              items = parsed.undercurrents;
+              note = `AI 已推演 ${items.length} 条背着主角的幕后暗流`;
+            }
+          } catch (_) {}
+        }
+        if (!active()) return;
+        const added = E.applyNpcUndercurrents(w, items);
+        if (!added) return toast("至少需要 2 位角色才可推演幕后暗流。");
+        saveChange(note);
+      });
+    }
+    function runRefreshIfIdeas() {
+      const w = world();
+      ui.ifIdeaSalt++;
+      if (!apiReady()) {
+        ui.aiIfIdeas = null;
+        render();
+        return toast("已为你换了一批新脑洞，点任意卡片即可直接生成！");
+      }
+      return run("AI 正在为你构思 3 个新脑洞…", async active => {
+        const charId = ui.ifCharId !== "__world__" ? ui.ifCharId : "";
+        const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(5000))?.text || "") : "";
+        const p = E.buildBrainstormIfPrompts(w, charId, wbText);
+        try {
+          const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+          if (!active()) return;
+          const parsed = E.repairAndParseJson(raw);
+          if (parsed && Array.isArray(parsed.ideas) && parsed.ideas.length) {
+            ui.aiIfIdeas = { forId: ui.ifCharId, items: parsed.ideas.slice(0, 3) };
+            render();
+            return toast("AI 已想好 3 个新脑洞，点任意卡片直接生成！");
+          }
+        } catch (_) {}
+        if (!active()) return;
+        ui.aiIfIdeas = null;
+        render();
+        toast("已切换为下一组现成脑洞！");
+      });
+    }
+
+    function onSubmit(ev) {
+      ev.preventDefault();
+      if (ui.busy) return toast(ui.busy);
+      const w = world(), kind = ev.target.dataset.form;
+      const name = val("name"), id = ui.sheet?.id;
+      switch (kind) {
+        case "new-quest": {
+          const theme = val("theme");
+          if (!theme) return toast("请填写你想创造的世界任务线主题。");
+          return runCreateWorldQuest(theme, val("syncQa") !== "no");
+        }
+        case "if-custom": {
+          const txt = ev.target.querySelector('[name="customIntervene"]')?.value?.trim();
+          const bid = ev.target.dataset.branch;
+          if (!txt || !bid) return;
+          return runIfIntervention(bid, txt, "chaos");
+        }
+        case "paste":
+          if (!val("paste")) return toast("请先粘贴已有前情。");
+          return syncArchive(val("paste"));
+        case "hypothesis":
+          if (!val("hypothesis")) return toast("请写下假设，或选择一个现成假设。");
+          return speculate("if",val("hypothesis"));
+        case "polity": {
+          if (!name) return toast("请填写国号。");
+          if (w.polities.some(p => p.name === name && p.id !== id)) return toast("这个国号已存在。");
+          const old = byId(w.polities,id);
+          const info = {name, regime:val("regime"), status:val("status"), locations:val("locations"), ambientFacet:val("facet")};
+          if (old) {
+            const before = old.name;
+            const regime = info.regime || old.regime;
+            E.applyChroniclerExtract(w,{
+              title:before === name ? name + "改制" : before + "更名为" + name,
+              officialView:`${before}改制，现称${name}，施行${regime}。${info.status}`,
+              polityChanges:[{id, newName:name,newRegime:regime,newStatus:info.status, locations:info.locations,
+                namingRule:`现国号为${name}，施行${regime}。`,ambientFacet:info.ambientFacet}]
+            },"手动改制");
+            old.summary = info.status || old.namingRule;
+          } else {
+            const pol = E.addCustomPolity(w,info);
+            const rec = E.applyChroniclerExtract(w,{ title:name + "立国", officialView:pol.namingRule, divergenceDelta:0 },"创立势力");
+            rec.event.polityIds = [pol.id];
+          }
+          return saveChange(name + "已载入正史");
+        }
+        case "record": {
+          if (!val("title") || !val("official")) return toast("请填写事件标题和发生了什么。");
+          const result = E.applyChroniclerExtract(w,{
+            title:val("title"), summary:val("official"), aftermath:val("folklore"), officialView:val("official"), folkloreView:val("folklore"), divergenceDelta:0
+          },"手动补记");
+          result.event.year = Number(val("year"));
+          result.event.dateLabel = `复兴纪元 ${result.event.year} 年`;
+          return saveChange("已记入历史编年轴");
+        }
+        case "kin": {
+          if (!w.characters.player) w.characters.player = { id:"player",name:"主角",initialSetting:"旅者",currentHistoricalTitle:"旅者",relationToPlayer:"本人",present:true };
+          const kind = val("relation");
+          const other = E.addLineage(w,val("parent"),name,kind,val("label") || D.RELATIONS[kind],val("title"));
+          if (val("house")) other.house = val("house");
+          if (val("polity")) other.polityId = val("polity");
+          return saveChange("已写入世系",{kind:"person",id:other.id});
+        }
+        case "rumor": {
+          const e = byId(w.chronicle,val("event"));
+          const [type,target] = val("destination").split(":");
+          const result = E.simulateRumorRefraction(w,e,type,target);
+          if (!result) return toast("请选择一条史料和目标。");
+          return showSheet("rumored",e.id,{result});
+        }
+      }
+    }
+
+    function onAction(el) {
+      const action = el.dataset.act, id = el.dataset.id || "";
+      const w = world(), sheet = ui.sheet;
+      if (ui.busy && !["close","dismiss","open","tab","settings"].includes(action)) return toast(ui.busy);
+      switch (action) {
+        case "open": return openPanel();
+        case "close": return closePanel();
+        case "dismiss": return showSheet(null);
+        case "tab": {
+          ui.scroll[ui.tab] = q("main")?.scrollTop || 0;
+          ui.tab = id;
+          render(true);
+          if (q("main")) q("main").scrollTop = ui.scroll[id] || 0;
+          sound("playPageTurn");
+          return;
+        }
+        case "settings": case "polity": case "edit": case "create": case "person": case "kin":
+        case "if": case "future": case "seep": case "rumor": case "record": case "reset": case "purge-all":
+        case "var-bridge": case "new-quest": case "sync-logs":
+          return showSheet(action,id);
+        case "clear-sync-logs":
+          w.syncLogs = [];
+          return saveChange("已清空 API 更新记录", { kind: "sync-logs" });
+        case "gen-quest": return runCreateWorldQuest("", true);
+        case "quest-advance": {
+          const r = E.advanceWorldQuestStage(w, id);
+          if (!r) return;
+          return saveChange(r.completed ? `《${r.quest.title}》已圆满结案并载入历史编年！` : `主线推进至「${r.stageTitle}」，新目标已注入正文！`);
+        }
+        case "quest-finish": {
+          const r = E.completeWorldQuestIntoHistory(w, id);
+          if (!r) return;
+          return saveChange(`《${r.quest.title}》已结案并载入历史编年！`);
+        }
+        case "quest-qa-toggle": {
+          const q = byId(w.worldQuests || [], id);
+          if (!q) return;
+          q.syncToQuestAssistant = q.syncToQuestAssistant === false;
+          return saveChange(q.syncToQuestAssistant ? "已开启联动：已同步至《命定任务助手》qa_event_hooks" : "已关闭任务助手挂载（仍由本插件在正文驱动）");
+        }
+        case "quest-del": {
+          w.worldQuests = (w.worldQuests || []).filter(q => q.id !== id);
+          return saveChange("已移除该世界剧情任务线");
+        }
+        case "if-pick-char":
+          ui.ifCharId = id || "__world__";
+          ui.aiIfIdeas = null;
+          return render();
+        case "if-refresh-ideas": return runRefreshIfIdeas();
+        case "if-run-idea": {
+          const curChar = ui.ifCharId !== "__world__" ? w.characters?.[ui.ifCharId] : null;
+          const list = (ui.aiIfIdeas && ui.aiIfIdeas.forId === ui.ifCharId && ui.aiIfIdeas.items?.length)
+            ? ui.aiIfIdeas.items
+            : (curChar ? E.generateCharacterIfIdeas(w, curChar.id, ui.ifIdeaSalt) : E.generateWorldIfIdeas(w, ui.ifIdeaSalt));
+          const idea = list[Number(id)];
+          if (!idea) return;
+          return speculate(idea.mode === "future" ? "future" : "if", idea.hypothesis, idea.years || 10);
+        }
+        case "if-random": {
+          const idea = E.pickRandomIfIdea(w);
+          return speculate(idea.mode === "future" ? "future" : "if", idea.hypothesis, idea.years || 10);
+        }
+        case "if-seep-toggle": {
+          const line = byId(w.branches, id);
+          if (!line) return;
+          const turnOn = !line.seepageLevel || line.seepageLevel === "off";
+          for (const x of altLines(w)) x.seepageLevel = "off";
+          line.seepageLevel = turnOn ? "whisper" : "off";
+          return saveChange(turnOn ? `已开启：下幕正文会自然飘过「${line.name}」的传闻与梦境` : "已关闭此线的正文传闻");
+        }
+        case "if-delete": {
+          w.branches = (w.branches || []).filter(b => b.id !== id);
+          if (ui.branch === id) ui.branch = "";
+          return saveChange("已删除该平行世界（不影响真实存档）");
+        }
+        case "if-au-preset": return speculate("au", id);
+        case "if-fork-branch": {
+          const parentB = byId(w.branches, id);
+          if (!parentB) return;
+          return speculate("if", `若在「${parentB.name}」的局势下再次出现戏剧反转`, 0, parentB);
+        }
+        case "filter-story-polity":
+          ui.storyPolityFilter = id || "__all__";
+          return render();
+        case "filter-rel-char":
+          ui.relFilterChar = id || "__all__";
+          return render();
+        case "gen-nation-story": return runGenNationStory(id);
+        case "gen-family-history": return runGenFamilyHistory(id);
+        case "deep-relations": return runDeepRelations();
+        case "npc-undercurrents": return runNpcUndercurrents();
+        case "expose-undercurrent": {
+          const u = E.exposeUndercurrentToStory(w, id);
+          if (!u) return;
+          return saveChange(`已安排「${u.title}」在下幕正文自然露出蛛丝马迹！`);
+        }
+        case "auto-drama": settings.autoTurnDrama = !settings.autoTurnDrama; break;
+        case "auto-update": settings.autoCheckUpdate = settings.autoCheckUpdate === false; break;
+        case "check-update": {
+          const url = val("updateUrl") || settings.updateManifestUrl;
+          settings.updateManifestUrl = url;
+          saveSettings();
+          return run("正在检查新版本…", async active => {
+            const info = await E.checkPluginUpdate(url, CURRENT_VERSION, bridge);
+            if (!active()) return;
+            ui.updateInfo = info;
+            renderSheet();
+            toast(info.hasUpdate ? `发现新版本 v${info.latestVersion}！可点击下方按钮下载更新包。` : `当前已是最新版本 v${CURRENT_VERSION}。`);
+          });
+        }
+        case "hot-reload": {
+          const rawUrl = (val("updateUrl") || settings.updateManifestUrl || win.localStorage.getItem("aether_chronicle_loader_url") || "").trim();
+          if (!rawUrl) return toast("请先在上方填写远程更新地址（version.json 或 aether-chronicle-latest.js 链接）。");
+          settings.updateManifestUrl = rawUrl;
+          saveSettings();
+          return run("正在拉取最新代码并原地热更新…", async active => {
+            let scriptUrl = rawUrl;
+            if (/version\.json(?:$|\?)/i.test(rawUrl)) {
+              const info = await E.checkPluginUpdate(rawUrl, CURRENT_VERSION, bridge);
+              if (!active()) return;
+              ui.updateInfo = info;
+              const baseDir = rawUrl.replace(/version\.json.*$/i, "");
+              scriptUrl = info.scriptUrl || (info.downloadUrl && /\.js(?:$|\?)/i.test(info.downloadUrl) ? info.downloadUrl : baseDir + "aether-chronicle-latest.js");
+              if (scriptUrl.startsWith("./")) scriptUrl = baseDir + scriptUrl.slice(2);
+            }
+            try { win.localStorage.setItem("aether_chronicle_loader_url", scriptUrl); } catch (_) {}
+            const bust = scriptUrl + (scriptUrl.includes("?") ? "&" : "?") + "_t=" + Date.now();
+            let code = "";
+            try {
+              const res = await (bridge.hostFetch ? bridge.hostFetch(bust, { cache: "no-store" }) : fetch(bust, { cache: "no-store" }));
+              if (!res.ok) throw new Error("HTTP " + res.status);
+              code = await res.text();
+            } catch (err) {
+              if (!bridge.isInSillyTavern?.()) throw err;
+              const res = await bridge.hostFetch("/proxy/" + encodeURIComponent(bust), { headers: bridge.getStRequestHeaders?.() || {} });
+              if (!res.ok) throw new Error("代理拉取失败 HTTP " + res.status);
+              code = await res.text();
+            }
+            if (!active()) return;
+            if (!code || !code.includes("AETHER_UI_MODULE")) throw new Error("拉取到的文件不是合法的虚海纪年仪脚本，请检查链接。");
+            try { win.localStorage.setItem("aether_chronicle_loader_cache", code); } catch (_) {}
+            (new win.Function(code))();
+            setTimeout(() => { try { win.__aetherChronicleOpen?.(); } catch (_) {} }, 120);
+          });
+        }
+        case "download-update": {
+          if (!id) return;
+          try { win.open(id, "_blank", "noopener,noreferrer"); } catch (_) {}
+          return toast("已打开最新版脚本下载链接，下载后在酒馆助手导入覆盖即可（API 配置与存档自动保留）。");
+        }
+        case "toggle-history-order":
+          ui.historyOrder = ui.historyOrder === "desc" ? "asc" : "desc";
+          return render();
+        case "sync-polity-wb": {
+          if (sandbox() || !bridge.readActiveWorldbooks) return toast("示范沙盒已内置全部 7 国原典设定；真实存档中点击可从酒馆世界书直读补全。");
+          return run("正在从世界书读取政权原典设定…", async active => {
+            const wb = await bridge.readActiveWorldbooks(12000);
+            if (!active()) return;
+            const res = E.extractPolityWorldbookProfiles(w, wb?.text || "");
+            saveChange(res.matchedCount ? `已从世界书同步 ${res.matchedCount} 个政权的原典设定！` : "当前世界书中未找到匹配的政权词条。", ui.sheet?.kind === "polity" ? ui.sheet : null);
+          });
+        }
+        case "sync": return syncArchive();
+        case "rebuild": return syncArchive("", { fullRebuild: true });
+        case "enrich-kin": return runEnrichKinAndPolities();
+        case "politics-turn": return runWorldPoliticsTurn();
+        case "adopt-politics": {
+          if (sheet?.kind !== "politics-result" || !sheet.turn) return;
+          E.applyWorldPoliticsTurn(w, sheet.turn);
+          return saveChange("诸国风云已写入正史并联动正文注入");
+        }
+        case "if-intervene": {
+          const [bid, idxStr] = id.split("|");
+          const br = byId(w.branches, bid);
+          const iv = br?.interventions?.[Number(idxStr)];
+          if (!br || !iv) return;
+          return runIfIntervention(bid, iv.title, iv.tone || "hope");
+        }
+        case "if-salvage": {
+          const [bid, rid] = id.split("|");
+          const rel = E.salvageBranchRelic(w, bid, rid);
+          if (!rel) return;
+          return saveChange(`已打捞【${rel.name}】进下幕主世界正文！`);
+        }
+        case "if-converge": {
+          const [bid, pid] = id.split("|");
+          const pol = E.convergeBranchPolity(w, bid, pid);
+          if (!pol) return;
+          return saveChange(`已将异线「${pol.name}」格局收束进现世正史！`);
+        }
+        case "kin-mode": {
+          const currentlyVertical = ui.kinView === "tree" || (ui.kinView === "auto" && ui.narrow);
+          ui.kinView = currentlyVertical ? "svg" : "tree";
+          return render();
+        }
+        case "toggle-kin": ui.showAllKin = !ui.showAllKin; return render();
+        case "auto-sync": settings.autoRealtimeSync = !settings.autoRealtimeSync; ui.autoFailStreak = 0; break;
+        case "budget-preset":
+          settings.tokenBudget = Math.trunc(E.clamp(Number(id), 0, E.MAX_TOKEN_BUDGET || 12000));
+          break;
+        case "purge-legacy": {
+          bridge.purgeAllPluginInjections?.();
+          bridge.clearScriptSettings?.();
+          const res = E.purgeLegacyCache(win.localStorage, { keepApi: true, clearCurrentChats: true });
+          storageWarning = "";
+          if (!sandbox()) live = D.createFreshWorldState(bridge.getChatId());
+          else demo = D.createDemoSandboxState();
+          saveSettings();
+          resetView();
+          refreshPrompt(true);
+          render(true);
+          safeSyncMvu();
+          return toast(`已清除 ${res.removedCount} 项旧版缓存与当前残留（API 配置已保留），可直接一键建档。`);
+        }
+        case "custom":
+          settings.apiProvider = "custom";
+          saveSettings();
+          return showSheet("settings");
+        case "diplomacy": {
+          const r = E.applyDiplomacyAction(w,sheet.id,val("target"),id);
+          if (!r) return toast("请选择另一个势力。");
+          w.archiveInitialized = true;
+          return saveChange(r.summary);
+        }
+        case "conflict": {
+          const result = E.simulateFactionConflictLocally(w,sheet.id,val("target"));
+          if (!result) return toast("请选择另一个势力。");
+          return showSheet("conflict",id,{result});
+        }
+        case "adopt": case "alternate": {
+          const r = E.settleConflict(w,sheet.result,action === "alternate");
+          return action === "adopt" ? saveChange("冲突结果已写入正史") : reveal(r,"已另存为 IF 平行世界");
+        }
+        case "fork": return showSheet("if",id);
+        case "quick": return speculate("if",D.HYPOTHESES[Number(id)]);
+        case "years": return speculate("future","",Number(id));
+        case "select-branch":
+          ui.branch = id;
+          return render();
+        case "compare": {
+          const y = el.getBoundingClientRect().top;
+          ui.branch = ui.branch === id ? null : id;
+          render();
+          const button = qa('[data-act="compare"]').find(btn => btn.dataset.id === id);
+          if (button && q("main")) q("main").scrollTop += button.getBoundingClientRect().top - y;
+          return;
+        }
+        case "level": {
+          const line = byId(w.branches,sheet.id);
+          if (!line || line.prophecyState === "shattered") return;
+          if (id !== "off") for (const x of altLines(w)) x.seepageLevel = "off";
+          line.seepageLevel = id;
+          return saveChange(id === "off" ? "此线渗漏已关闭" : "下幕渗漏 · " + D.SEEPAGE[id]);
+        }
+        case "shatter": {
+          const b = byId(w.branches,id);
+          if (!b || b.prophecyState === "shattered") return;
+          const rect = el.getBoundingClientRect();
+          b.prophecyState = "shattered"; b.seepageLevel = "off";
+          persist(); refreshPrompt(); render();
+          sound("playProphecyShatter");
+          ui.burst?.();
+          ui.burst = V.triggerShatterBurst(root,rect.left + rect.width/2,rect.top + rect.height/2);
+          return toast("预言已击碎，此线不再渗入正文。");
+        }
+        case "seed": return download(byId(w.branches,id));
+        case "send-rumor": return cue(sheet.result.refractedText,sheet.id);
+        case "flip": {
+          const next = views[(views.indexOf(ui.view.get(id) || "official")+1)%views.length];
+          ui.view.set(id,next);
+          const record = el.closest(".record");
+          if (record) {
+            record.querySelector("p").textContent = byId(w.chronicle,id).views[next] || "尚无记载。";
+            el.innerHTML = icon("sync",18)+D.VIEWS[next];
+          }
+          sound("playPageTurn");
+          return;
+        }
+        case "cue": {
+          const e = byId(w.chronicle,id);
+          return cue(`历史回响·${e.title}：${e.summary || e.views?.official}`,id);
+        }
+        case "more": ui.more += 20; return render();
+        case "preset": {
+          const p = D.API_PRESETS[id];
+          if (p.endpoint !== settings.apiBaseUrl) settings.apiKey = "";
+          settings.apiBaseUrl = p.endpoint;
+          settings.apiModel = p.model;
+          settings.fetchedModels = [];
+          diagnostic(id === "4h" ? "填写你的 4H 中转地址与 Key，然后拉取模型。" : "填写 Key 后即可拉取模型。");
+          saveSettings();
+          return repaintApi();
+        }
+        case "models": return requestApi(true);
+        case "test": return requestApi(false);
+        case "mute": settings.enabled = !settings.enabled; break;
+        case "clear-cues": w.directorCues = []; ui.cueInFlight = ""; persist(); break;
+        case "night": case "paper": settings.theme = action === "night" ? "celestial" : "parchment"; break;
+        case "sound":
+          settings.soundEnabled = !settings.soundEnabled;
+          if (settings.soundEnabled) sound("playPageTurn"); else audio.dispose();
+          break;
+        case "sandbox": case "live": return switchMode(action);
+        case "export": return download();
+        case "import": return q('[name="importFile"]')?.click();
+        case "accept": {
+          if (!["replace","reset","purge-all"].includes(sheet?.kind)) return;
+          if (sheet.kind === "purge-all") {
+            bridge.purgeAllPluginInjections?.();
+            bridge.clearScriptSettings?.();
+            const res = E.purgeLegacyCache(win.localStorage, { keepApi: false, clearCurrentChats: true, clearAllSettings: true });
+            Object.assign(settings, E.defaultSettings(), { version: 31, mode: bridge.preview ? "sandbox" : "live" });
+            storageWarning = "";
+            live = D.createFreshWorldState(bridge.getChatId());
+            demo = D.createDemoSandboxState();
+            resetView();
+            refreshPrompt(true);
+            render(true);
+            safeSyncMvu();
+            return toast(`已彻底清空 ${res.removedCount} 项插件缓存，环境已恢复洁净。`);
+          }
+          const imported = sheet.kind === "replace";
+          if (sandbox()) demo = imported ? sheet.data : D.createDemoSandboxState();
+          else {
+            storageWarning = "";
+            live = imported ? sheet.data : D.createFreshWorldState(live.chatId);
+          }
+          resetView();
+          saveChange(imported ? "世界线已导入" : "当前存档已重置");
+          if (q("main")) q("main").scrollTop = 0;
+          return;
+        }
+        default: return;
+      }
+      const scroll = q(".drawer")?.scrollTop || 0;
+      saveSettings();
+      refreshPrompt();
+      tone();
+      renderSheet();
+      if (q(".drawer")) q(".drawer").scrollTop = scroll;
+    }
+
+    function handleChange(event) {
+      const target = event.target;
+      switch (target.name) {
+        case "provider":
+          settings.apiProvider = target.value;
+          ui.autoFailStreak = 0;
+          diagnostic("");
+          saveSettings();
+          return repaintApi();
+        case "autoEvery":
+          settings.autoSyncEvery = Math.trunc(E.clamp(Number(target.value), 1, 5));
+          saveSettings();
+          return;
+        case "endpoint": case "key": case "model": saveApiInput(); diagnostic(""); return;
+        case "updateUrl": settings.updateManifestUrl = target.value.trim(); saveSettings(); return;
+        case "models":
+          q('[name="model"]').value = target.value;
+          saveApiInput();
+          return;
+        case "budget": case "budgetNum":
+          settings.tokenBudget = Math.trunc(E.clamp(Number(target.value), 0, E.MAX_TOKEN_BUDGET || 12000));
+          if (q('[name="budget"]')) q('[name="budget"]').value = String(settings.tokenBudget);
+          if (q('[name="budgetNum"]')) q('[name="budgetNum"]').value = String(settings.tokenBudget);
+          saveSettings(); refreshPrompt();
+          if (q("#receipt")) q("#receipt").innerHTML = previewMarkup();
+          updateCost(); return;
+        case "importFile": {
+          const file = target.files?.[0];
+          target.value = "";
+          if (!file) return;
+          return run("正在检查世界线…",async active => {
+            let data;
+            try { data = E.restoreWorld(JSON.parse(await file.text()),world().chatId); }
+            catch (_) { throw new Error("无法识别此世界线。当前存档未被替换。"); }
+            if (active()) showSheet("replace","",{data});
+          });
+        }
+      }
+    }
+    function handleInput(event) {
+      const field = event.target;
+      if (field.name === "paste") ui.pasted = field.value;
+      if (field.name === "budget" || field.name === "budgetNum") {
+        settings.tokenBudget = Math.trunc(E.clamp(Number(field.value), 0, E.MAX_TOKEN_BUDGET || 12000));
+        if (field.name === "budget" && q('[name="budgetNum"]')) q('[name="budgetNum"]').value = String(settings.tokenBudget);
+        if (field.name === "budgetNum" && q('[name="budget"]')) q('[name="budget"]').value = String(settings.tokenBudget);
+        refreshPrompt();
+        if (q("#receipt")) q("#receipt").innerHTML = previewMarkup();
+      }
+      if (field.name === "endpoint" && field.value.trim() !== settings.apiBaseUrl) {
+        // 改投另一个服务时，不携带原服务的密钥。
+        try {
+          if (new URL(settings.apiBaseUrl).origin !== new URL(field.value).origin) q('[name="key"]').value = "";
+        } catch (_) { q('[name="key"]').value = ""; }
+        const models = q('[name="models"]');
+        if (models) models.closest("label").remove();
+      }
+    }
+    function handleKey(ev) {
+      if (ev.isComposing || !ui.open) return;
+      ev.stopPropagation();
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        return ui.sheet ? showSheet(null) : closePanel();
+      }
+      if (ev.key === "Tab") {
+        const scope = q(".drawer") || q(".shell");
+        const list = Array.from(scope.querySelectorAll('button:not(:disabled),input:not([hidden]),select,textarea,[tabindex="0"]'))
+          .filter(e => e.getClientRects().length);
+        if (ev.shiftKey && (shadow.activeElement === list[0] || !list.includes(shadow.activeElement))) {
+          ev.preventDefault(); list.at(-1)?.focus();
+        } else if (!ev.shiftKey && shadow.activeElement === list.at(-1)) {
+          ev.preventDefault(); list[0]?.focus();
+        }
+      }
+      if (["Enter"," "].includes(ev.key) && ev.target.matches('[role="button"][data-act]')) {
+        ev.preventDefault(); onAction(ev.target);
+      }
+    }
+    root.addEventListener("click",e => {
+      e.stopPropagation();
+      if (e.target.classList.contains("veil")) return showSheet(null);
+      const button = e.target.closest("[data-act]");
+      if (button && !button.disabled) {
+        try { onAction(button); } catch (err) { toast(err.message); }
+      }
+    });
+    root.addEventListener("toggle",e => { if (e.target.classList.contains("sea")) ui.planes = e.target.open; },true);
+    root.addEventListener("submit",e => { try { onSubmit(e); } catch (err) { toast(err.message); } });
+    root.addEventListener("input",handleInput);
+    root.addEventListener("change",handleChange);
+    root.addEventListener("keydown",handleKey);
+    win.addEventListener("resize",viewport);
+    win.visualViewport?.addEventListener("resize",viewport);
+    win.visualViewport?.addEventListener("scroll",viewport);
+    viewport();
+    refreshPrompt(true);
+    render();
+    safeSyncMvu();
+
+    return {
+      openPanel, closePanel, safeSyncMvu,
+      togglePanel() { if (ui.open) closePanel(); else openPanel(); },
+      handleChatChanged() {
+        if (disposed) return;
+        resetView(); storageWarning = "";
+        live = readWorld();
+        refreshPrompt(true);
+        render(true);
+        return safeSyncMvu();
+      },
+      handleHistoryChanged() {
+        if (disposed || sandbox()) return;
+        task++; session++; busy(""); ui.cueInFlight = ""; ui.recentStat = {};
+        return safeSyncMvu();
+      },
+      handleGenerationStart() {
+        if (disposed || sandbox()) return;
+        refreshPrompt(true);
+        ui.cueInFlight = appliedPacket ? receipt.cueId : "";
+      },
+      handleGenerationEnded(completed) {
+        if (disposed || sandbox()) return;
+        if (completed && ui.cueInFlight) {
+          live.directorCues = live.directorCues.filter(c => c.id !== ui.cueInFlight || !c.once);
+          persist(live); refreshPrompt();
+        }
+        ui.cueInFlight = "";
+        clearTimeout(syncDelay);
+        syncDelay = setTimeout(() => {
+          Promise.resolve(safeSyncMvu()).finally(() => {
+            // 全自动闭环：首次未建档自动跑「世界书+龙血数据库/记忆」建档；已建档则按设定轮数自动跑「世界书+最新正文」追更！
+            if (!completed || disposed || sandbox() || bridge.preview || !settings.autoRealtimeSync) return;
+            if (!apiReady()) return;
+            // 连续失败 2 次自动冷却 3 轮，防止失控狂刷 API
+            if (ui.autoFailStreak >= 2) {
+              ui.autoTurns++;
+              if (ui.autoTurns < 3) return;
+              ui.autoTurns = 0;
+              ui.autoFailStreak = 0;
+            }
+            ui.autoTurns++;
+            if (live.archiveInitialized && ui.autoTurns < (settings.autoSyncEvery || 1)) return;
+            ui.autoTurns = 0;
+            clearTimeout(autoTimer);
+            autoTimer = setTimeout(() => {
+              if (!disposed && !ui.busy && !sandbox()) {
+                syncArchive("", { silent: true });
+              }
+            }, 1100);
+          });
+        }, 260);
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true; task++; session++;
+        clearTimeout(syncDelay); clearTimeout(autoTimer); clearTimeout(ui.toastTimer);
+        ui.burst?.(); audio.dispose();
+        win.removeEventListener("resize",viewport);
+        win.visualViewport?.removeEventListener("resize",viewport);
+        win.visualViewport?.removeEventListener("scroll",viewport);
+        try { bridge.uninjectPrompts([E.PROMPT_ID, ...(E.LEGACY_PROMPT_IDS || [])]); } catch (_) {}
+        host.remove();
+      }
+    };
+  }
+  return { ROOT_ID, BUTTON_NAME, createApp };
+})();
