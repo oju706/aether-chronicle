@@ -120,7 +120,7 @@ const loaderCode = `// 【命定之诗】虚海纪年仪 · 云端自动热更�
   }
   function runCode(code) {
     if (!code || !code.includes("AETHER_UI_MODULE")) return false;
-    (new hostWin.Function(code))();
+    (new Function(code))();
     return true;
   }
   (async () => {
