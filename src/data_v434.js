@@ -523,6 +523,8 @@ const AETHER_DATA_MODULE = (() => {
       worldQuests: [], // 反向创造的世界剧情任务线（可驱动主剧情并合规挂载 qa_event_hooks）
       nationStories: [], // 国家与个人故事集（家国列传：谁缔造了它、谁效忠它、谁被它通缉）
       npcUndercurrents: [], // 背着主角发生的 NPC 幕后暗流（私下密谈/争执/交易/吃醋）
+      playerGenealogy: null, // 主角百年家族谱系快捷引用（同步自 houseGenealogies.player）
+      houseGenealogies: {}, // key(charId, 如 "player" / "npc_sylva") -> 百年家族谱系与跨家族血脉树联动
       syncLogs: [], // API 自动/手动更新运行记录（方便玩家一眼看清是否调用 API、更新了什么或为何失败）
       floorChain: [], // Swipe / 删楼防诈尸指纹链
       pinnedFactIds: [],
@@ -901,6 +903,103 @@ const AETHER_DATA_MODULE = (() => {
       { id: "e8", fromId: "npc_valentin", toId: "npc_sylva", kind: "schemer", label: "西境禁运对手", branchId: "main", publicFace: "帝国西境大元帅与联邦执剑议长", aToB: "表面严词封锁，私下却佩服她把一盘散沙的精灵半岛整合成铁板一块", bToA: "提防他随时挥军南下，同时也知道他是帝国少有讲军誉、可谈判的务实派", secret: "两人曾通过诺斯加德海商暗中交换过一次关于亡灵位面异动的边境密报", trust: 32, tension: 76 },
       { id: "e9", fromId: "npc_freya", toId: "npc_sylva", kind: "ally", label: "星海商约盟友", branchId: "main", publicFace: "诺斯加德执政官与联邦议长", aToB: "欣赏希尔薇娅说话算话，但也暗中盯着联邦蒸汽帆船会不会抢走北方商队饭碗", bToA: "把弗蕾雅当打破帝国海上封锁的命脉盟友，处处礼遇却不肯让渡银帆港关税主权", secret: "弗蕾雅私下替联邦运送过两批未登记的奥术核心原料，以此换取苍银星庭航标优先权", trust: 74, tension: 35 }
     ];
+
+    base.characters.player.house = "星陨·亚尔维斯氏族";
+    base.houseGenealogies = {
+      player: {
+        id: "house_player",
+        ownerCharId: "player",
+        houseName: "星陨·亚尔维斯氏族",
+        race: "人类（含微末古星灵血脉）",
+        spanYears: 350,
+        startYear: 488,
+        foundedYearLabel: "复兴纪元 138 年",
+        ancestralSeat: "西境星落岬旧堡（后迁银帆城南麓）",
+        motto: "星沉长夜时，执炬者不退",
+        crestDesc: "深靛盾面上斜贯一道苍银流星，下托三枚交叠的渡海罗盘环",
+        overview: "自复兴138年由旧历观星骑士立族起，星陨氏族历三百五十载六代起伏：先以护航星图与奥术铸造兴盛于西境商道，中世因与月枝精灵游学者联姻而融入古星血脉、又因卷入帝国边境摩擦失却祖堡，至近代父辈隐居银帆港重整旧档，终在你这一代借时代变局重燃门楣。",
+        heirlooms: [
+          { name: "残缺星轨浑天铜盘", origin: "第1代始祖于复兴145年自外海古遗迹拓印铸成，可感应位面交汇潮汐微震，现存于你身侧。" },
+          { name: "《西境海图与暗潮手记》", origin: "第3代女家主亲笔抄录的秘传航册，夹页中记录着三条绕开帝国海关的隐秘海道。" }
+        ],
+        familySecret: "第2代先祖曾与月枝氏族一位高阶观星使立下「三百年守望之约」——待第三次位面交汇前兆降临，须凭浑天铜盘开启西境古塔的封存星门。",
+        linkedHouses: [
+          { targetCharId: "npc_sylva", targetHouseName: "月枝精灵世家", relationType: "bloodline", fromGen: 2, label: "母系同源血统 · 精灵联姻", detail: "第2代家主卡西乌斯迎娶月枝氏族游学者艾琳，令星陨后裔与月枝氏族同流一脉古星灵血统。" },
+          { targetCharId: "npc_freya", targetHouseName: "破浪海商世家", relationType: "marriage", fromGen: 2, label: "跨海联姻分枝", detail: "第2代长女莉亚娜远嫁诺斯加德破浪氏族，两家在霜港与银帆港维持着跨越两百余年的海商旧谊。" },
+          { targetCharId: "npc_valentin", targetHouseName: "铁冠军事世家", relationType: "rival", fromGen: 4, label: "失堡旧怨", detail: "第4代堡主因拒向帝国鹰派交出星轨铜盘与古海图，遭铁冠骑兵团联手施压封锁，最终变卖祖堡。" }
+        ],
+        generations: [
+          { gen: 1, eraLabel: "第 1 代 · 开基始祖", phase: "肇兴", patriarch: "雷文·亚尔维斯", spouse: "瑟琳娜（旧港测绘师）", title: "星落岬守望骑士", lifespan: "复兴 112–186 年", deed: "复兴138年凭改良星轨航标率商队穿越暗礁海，获封西境星落岬微末采邑，正式定下「星陨」族号与家训。", branches: ["幼弟洛兰一脉：留守奥古斯提姆北境从军，后渐与主家音讯疏远"] },
+          { gen: 2, eraLabel: "第 2 代 · 守望拓业", phase: "拓业", patriarch: "卡西乌斯·亚尔维斯", spouse: "艾琳·月枝（月枝精灵游学者）", title: "西境星塔典仪官", lifespan: "复兴 156–234 年", deed: "迎娶月枝氏族远房游学者艾琳并秘密缔结「三百年守望之约」，将家族工坊扩建为兼营奥术罗盘与海图测绘的西境名门。", branches: ["长女莉亚娜一脉：远嫁诺斯加德破浪海商世家，至今在霜港仍有旧谊"] },
+          { gen: 3, eraLabel: "第 3 代 · 黄金盛世", phase: "鼎盛", patriarch: "伊索尔德·亚尔维斯", spouse: "马尔科姆（远洋船长）", title: "银帆商盟执事长", lifespan: "复兴 215–292 年", deed: "氏族首位女家主，亲绘《西境海图与暗潮手记》，鼎盛时坐拥十二艘远洋星帆船，资助过多座边境灯塔。", branches: ["次子索伦一脉：分家南迁索伦蒂斯经营香料与药剂行，形成南洋旁支"] },
+          { gen: 4, eraLabel: "第 4 代 · 边烽失堡", phase: "中衰", patriarch: "奥德里克·亚尔维斯", spouse: "薇拉（旧贵族遗孤）", title: "星落岬末代堡主", lifespan: "复兴 280–354 年", deed: "复兴332年拒绝向帝国铁冠军系交出古海图与星轨铜盘，遭联手排挤并因海难折损主力船队，被迫变卖祖堡退居银帆城。", branches: ["族叔加雷斯一脉：变卖田产后转投卡拉什边贸商队，销声匿迹数十年"] },
+          { gen: 5, eraLabel: "第 5 代 · 潜晦守火", phase: "潜晦", patriarch: "维克托·亚尔维斯", spouse: "克拉拉（银帆港医官）", title: "旧港档案修补师 / 隐退剑士", lifespan: "复兴 422–484 年（父辈）", deed: "隐去昔日贵族头衔，在银帆城默默收集散落的家谱与先祖残卷，临终前将残缺星轨浑天铜盘交托予你，叮嘱静待星潮再起。", branches: ["远房堂兄艾德温：仍在帝国南方商会任职，与你偶有匿名书信往来"] },
+          { gen: 6, eraLabel: "第 6 代 · 当世承继", phase: "当世", patriarch: "你（主角）", spouse: "—", title: "星陨氏族当代传人 · 执炬变革者", lifespan: "复兴 488 年起步入时代正史", deed: "承继三百五十载沉浮血脉与先祖残盘，于复兴488年脆弱和平中踏上阿斯塔利亚舞台，以一己之力改写诸国与家族命运。", branches: [] }
+        ],
+        updatedAt: Date.now()
+      },
+      npc_sylva: {
+        id: "house_npc_sylva",
+        ownerCharId: "npc_sylva",
+        houseName: "月枝精灵世家",
+        race: "高等精灵（长生古族）",
+        spanYears: 800,
+        startYear: 488,
+        foundedYearLabel: "复兴前 312 年",
+        ancestralSeat: "卢森提亚·世界树西麓银月林庭",
+        motto: "银枝虽折，月影长照众生",
+        crestDesc: "霜白底纹上绘一柄缠绕新月嫩枝的细剑，枝梢垂落七枚星露",
+        overview: "跨越八百载六代长生世系的卢森提亚古剑贵族。自二次位面交汇前便拱卫世界树外环，中世因蚀界禁术之争与同宗暗澜一脉决裂，又曾有游学支脉下嫁西境人类星陨氏族而播下同源血统；至复兴488年由希尔薇娅执剑破旧立新。",
+        heirlooms: [
+          { name: "霜月细剑「星折」", origin: "第1代林庭剑圣以世界树枯枝与星银锻成，遇蚀界雾气剑脊会泛起冷青微光。" }
+        ],
+        familySecret: "月枝主家秘阁封存着一份手抄血脉册，记载着当年远嫁星陨氏族的艾琳实为月枝观星嫡脉，其后人天生带有微弱的世界树亲和。",
+        linkedHouses: [
+          { targetCharId: "player", targetHouseName: "星陨·亚尔维斯氏族", relationType: "bloodline", fromGen: 4, label: "血统外传 · 带有月枝血脉的家族", detail: "第4代游学者艾琳·月枝远嫁人类星陨氏族，令星陨一脉至今流淌着月枝精灵的古星血统。" },
+          { targetCharId: "npc_morvath", targetHouseName: "暗澜流亡氏族", relationType: "offshoot", fromGen: 2, label: "同宗分裂 · 暗精灵支脉", detail: "第2代二次交汇时期，次子一脉因触碰蚀界禁术被逐出林庭，远遁外海演变为今日莫瓦尔所属的暗澜支脉。" }
+        ],
+        generations: [
+          { gen: 1, eraLabel: "第 1 代 · 林庭始祖", phase: "肇兴", patriarch: "奥瑞利安·月枝", spouse: "塞莱丝特（观星祭司）", title: "世界树西麓守林剑圣", lifespan: "复兴前 340 – 复兴前 82 年", deed: "在第二次位面交汇前夕建立银月林庭剑卫，率精灵游侠抵御南部亡灵渗透，奠定月枝氏族在王庭的军政清望。", branches: ["林庭祭司旁支：专司世界树花期与星象记录"] },
+          { gen: 2, eraLabel: "第 2 代 · 蚀界裂宗", phase: "裂变", patriarch: "西尔瓦努斯·月枝", spouse: "莉兰妮（银叶贵族）", title: "王庭护法剑主", lifespan: "复兴前 195 – 复兴 68 年", deed: "二次交汇惨烈收尾后，胞弟一脉主张借蚀界之力复兴王庭，西尔瓦努斯忍痛挥剑逐其出海，埋下数百年同宗血仇。", branches: ["逐出支脉（暗澜前身）：率残部退往暗澜群岛，渐与蚀界共鸣"] },
+          { gen: 3, eraLabel: "第 3 代 · 银月鼎盛", phase: "鼎盛", patriarch: "艾拉瑞亚·月枝", spouse: "范德林（奥术建筑师）", title: "王庭首席女议官", lifespan: "复兴 24 – 复兴 260 年", deed: "主持重修银帆港与世界树外环结界，推动精灵与外界商船有限通商，是月枝氏族威望最盛的一代。", branches: [] },
+          { gen: 4, eraLabel: "第 4 代 · 星海通婚", phase: "拓业", patriarch: "洛萨林·月枝", spouse: "米拉贝尔（白塔学者）", title: "王庭星象典籍官", lifespan: "复兴 132 – 复兴 368 年", deed: "纵容爱女艾琳离岛游学并下嫁西境人类星陨氏族，虽遭长老院申斥，却悄然在人类世界播下了月枝血脉与守望旧约。", branches: ["艾琳·月枝一脉：融入星陨·亚尔维斯氏族，血脉延续至今"] },
+          { gen: 5, eraLabel: "第 5 代 · 长老院暗礁", phase: "中衰", patriarch: "凯勒布林·月枝", spouse: "伊莉丝（林庭剑师）", title: "旧王庭左翼指挥官（父辈）", lifespan: "复兴 275 – 复兴 486 年", deed: "因反对保守派长老私通蚀界而被排挤出核心，临终前将霜月细剑「星折」与革新遗志交予独女希尔薇娅。", branches: [] },
+          { gen: 6, eraLabel: "第 6 代 · 当世执剑", phase: "当世", patriarch: "希尔薇娅·月枝", spouse: "—", title: "月枝当代家主 · 联邦执剑议长", lifespan: "复兴 488 年起执剑变法", deed: "斩断腐朽长老院枷锁，收养混血孤女莱拉打破血统门第，携手你开启多族裔联邦新纪元。", branches: ["义女莱拉一脉：承继月枝与苍银星庭双重学统"] }
+        ],
+        updatedAt: Date.now()
+      },
+      npc_valentin: {
+        id: "house_npc_valentin",
+        ownerCharId: "npc_valentin",
+        houseName: "铁冠军事世家",
+        race: "人类（帝国北境将门）",
+        spanYears: 500,
+        startYear: 488,
+        foundedYearLabel: "复兴前 12 年",
+        ancestralSeat: "奥古斯提姆帝国·西境铁冠要塞",
+        motto: "法统以铁铸，疆界以血守",
+        crestDesc: "玄黑铁盾中央嵌一顶带双翼剑棘的暗金铁冠",
+        overview: "自二次位面交汇末期以军功起家的帝国五大将门之一，五百年来七代皆掌西境重骑。忠于帝国法统与军纪，却也因铁腕扩张在第四代逼退星陨氏族、第五代追剿草原逃奴而与西境多方结下深怨。",
+        heirlooms: [
+          { name: "铁冠统帅黑钢权杖", origin: "复兴元年由初代帝国皇帝亲赐，历代铁冠家主凭此杖可先斩后奏节制西境诸营。" }
+        ],
+        familySecret: "第3代先祖曾在一份密折中警告皇帝：若帝国一味靠奴隶制与军事高压维系扩张，终会在第三次交汇前夕四面树敌——此折至今藏于铁冠要塞密室。",
+        linkedHouses: [
+          { targetCharId: "player", targetHouseName: "星陨·亚尔维斯氏族", relationType: "rival", fromGen: 4, label: "西境封锁旧怨", detail: "第4代家主在复兴332年带队封锁星落岬航道，迫使星陨氏族变卖祖堡远走银帆城。" },
+          { targetCharId: "npc_kaelen", targetHouseName: "铁鬃草原氏族", relationType: "rival", fromGen: 6, label: "边关追缉血仇", detail: "帝国西境骑兵团长期清剿越境兽族，令铁冠世家与铁鬃氏族积怨如山。" }
+        ],
+        generations: [
+          { gen: 1, eraLabel: "第 1 代 · 铁血封侯", phase: "肇兴", patriarch: "马库斯·铁冠", spouse: "海伦娜（皇室旁系）", title: "初代铁冠伯爵", lifespan: "复兴前 42 – 复兴 38 年", deed: "复兴前12年率重骑死守帝国西境山口挡住亡灵偏师，复兴元年获赐「铁冠」封号与世袭要塞。", branches: [] },
+          { gen: 2, eraLabel: "第 2 代 · 铸垒固边", phase: "拓业", patriarch: "提比略·铁冠", spouse: "奥古斯塔（军械世家）", title: "西境总督", lifespan: "复兴 18 – 复兴 96 年", deed: "扩建黑水河防线与铁冠要塞，将重骑兵规写入帝国陆军操典。", branches: ["次子一脉：调任帝都禁卫军，成为皇室近臣"] },
+          { gen: 3, eraLabel: "第 3 代 · 鼎盛元帅", phase: "鼎盛", patriarch: "卢修斯·铁冠", spouse: "科妮莉亚（枢密院之女）", title: "帝国大元帅", lifespan: "复兴 120 – 复兴 204 年", deed: "北压草原、西慑海盗，声望一时无两，却暗中写下忧虑奴隶制反噬的密折封存密室。", branches: [] },
+          { gen: 4, eraLabel: "第 4 代 · 鹰派锁海", phase: "扩张", patriarch: "赛维鲁斯·铁冠", spouse: "莉薇娅（贵族商团）", title: "西境封锁总司令", lifespan: "复兴 288 – 复兴 366 年", deed: "力主对西境自由商港实施铁腕关税，复兴332年带兵施压星陨氏族交出古海图，自此与星陨一脉结下深怨。", branches: ["远房支脉：经商派转驻帝国南方行省，主张与银帆港通商"] },
+          { gen: 5, eraLabel: "第 5 代 · 边烽宿将", phase: "守成", patriarch: "康斯坦丁·铁冠", spouse: "瓦莱丽亚（铁壁女骑士）", title: "黑水河防务统帅（父辈）", lifespan: "复兴 412 – 复兴 480 年", deed: "严苛治军一生未尝败绩，却也在高压征奴与边关清剿中埋下兽族与流民的反叛火种。", branches: [] },
+          { gen: 6, eraLabel: "第 6 代 · 当世铁壁", phase: "当世", patriarch: "瓦伦丁·铁冠", spouse: "—", title: "铁冠当代家主 · 帝国西境大元帅", lifespan: "复兴 488 年起镇守西境", deed: "恪守军誉与帝国法统的务实铁腕宿将，面对新兴多族裔联邦与交汇阴云，正站在忠君与破局的十字路口。", branches: [] }
+        ],
+        updatedAt: Date.now()
+      }
+    };
+    base.playerGenealogy = base.houseGenealogies.player;
 
     // 5. IF 平行世界 & 未来世界视界（可干预推进、可打捞奇物进主世界、可收束/击碎！）
     base.branches.push(

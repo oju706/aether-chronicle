@@ -57,6 +57,39 @@ const vToL = vanPovAfter.find(r => r.otherId === "lusentia");
 assert(vToL && vToL.myView.includes("战略同盟") && vToL.theirView.includes("可靠盟友"), "外交操作自动写入双边国家视角");
 console.log(`[PASS] 2B. 国家单一视角外交簿（卢森提亚 ${lusPov.length} 国 / 奥古斯提姆 ${augPov.length} 国，双向视角 100% 精准翻转）`);
 
+// 2C. 诸族百年血谱系统与跨家族血脉树状联动（A家旗直看B家血统，B家反向自动可见A家母族！）
+const sylvaLinks = E.getHouseTreeLinks(demo, "npc_sylva");
+const playerLinks = E.getHouseTreeLinks(demo, "player");
+assert(sylvaLinks.some(l => l.targetCharId === "player" && l.relationType === "bloodline"), "月枝家旗下直接看到流淌月枝血统的星陨氏族（主角家族）");
+assert(playerLinks.some(l => l.targetCharId === "npc_sylva" && l.relationType === "bloodline"), "星陨氏族（主角家族）反向也能看到母系同源血统的月枝氏族");
+// 测试未建谱的第三家族（如莫瓦尔暗澜支脉）也能反向自动看到母族月枝的分家渊源！
+const morvathLinks = E.getHouseTreeLinks(demo, "npc_morvath");
+assert(morvathLinks.some(l => l.targetCharId === "npc_sylva" && l.direction === "incoming"), "未单独立谱的暗澜支脉也能自动反向呈现分出自月枝氏族");
+// 测试 500 年跨二次交汇本地生成与手动新增跨族联结
+const gen500 = E.generateHouseGenealogyLocally(demo, "npc_kaelen", { spanYears: 500, houseName: "铁鬃草原氏族" });
+assert(gen500.foundedYearLabel.includes("复兴前") && gen500.generations.length >= 6, "500年跨度正确追溯到复兴前第二次交汇时代");
+E.applyHouseGenealogy(demo, "npc_kaelen", gen500);
+E.linkHousesBloodline(demo, "player", "npc_kaelen", "oath", 3, "草原星誓旧约", "第三代船队曾护送草原商队度过寒冬");
+assert(E.getHouseTreeLinks(demo, "npc_kaelen").some(l => l.targetCharId === "player" && l.relationType === "oath"), "手动新增跨族联结自动双向生效");
+console.log(`[PASS] 2C. 诸族百年血谱与跨家族血脉树联动（月枝→星陨/暗澜、500年复兴前追溯与双向树状跳转全通过）`);
+
+// 2D. 每次 AI 调用必带诸国完整设定与领导人卷宗 + 防跨国错配领导人护栏
+const polDossier = E.buildPolityLoreDossier(demo, { detailed: true });
+assert(polDossier.includes("现任领导人") && polDossier.includes("希尔薇娅·月枝") && polDossier.includes("原典政权设定"), "诸国完整设定卷宗含领导人与原典设定");
+const archP = E.buildArchivePrompts(demo, E.archiveSources({}, "测试正文", "", "", "", ""), { turnDrama: true });
+const genP = E.buildHouseGenealogyPrompts(demo, "player", { spanYears: 350 }, "");
+assert(archP.userPrompt.includes("当前诸国完整设定与现任领导人卷宗") && archP.systemPrompt.includes("国家设定与领导人准确性铁律"), "每轮同步提示词必带诸国设定与防错配领导人铁律");
+assert(genP.userPrompt.includes("当前诸国完整设定与现任领导人卷宗") && genP.userPrompt.includes("月枝精灵世家"), "百年血谱提示词必带诸国设定与已有大家族联动信息");
+// 测试防跨国错配护栏：故意把属于帝国的瓦伦丁塞给联邦，且未改制，应被自动拦截！
+const beforeLusLeaders = demo.polities.find(p => p.id === "lusentia").leaders.map(l => l.name);
+E.applyChroniclerExtract(demo, {
+  changesOnly: true,
+  polityChanges: [{ id: "lusentia", leaders: [{ name: "瓦伦丁·铁冠", title: "误写元帅" }] }]
+}, "防错配红队测试");
+const afterLusLeaders = demo.polities.find(p => p.id === "lusentia").leaders.map(l => l.name);
+assert(afterLusLeaders.join(",") === beforeLusLeaders.join(",") && !afterLusLeaders.includes("瓦伦丁·铁冠"), "防错配护栏成功拦截把别国角色写成该国领导人的错误");
+console.log(`[PASS] 2D. 全量 AI 提示词必带诸国完整设定卷宗 + 防跨国错配国家领导人护栏验证通过`);
+
 // 3. 每次更新同步自动续写每个国家的历史沿革（nationLogs + 诸国风云全覆盖 + 外交/任务线联动）
 const beforeLens = Object.fromEntries(demo.polities.map(p => [p.id, (p.historyChain || []).length]));
 const rebuildRes = E.applyMidgameRebuild(demo, {
@@ -89,7 +122,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "3.7.2" && verJson.tag === "v3.7.2" && E.compareSemver("3.8.0", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "3.8.0" && verJson.tag === "v3.8.0" && E.compareSemver("3.9.0", verJson.version) > 0, "version.json 与 Tag 正常");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
 assert(demo.syncLogs[0].summary.includes("7 条国史") && demo.syncLogs.length === 3, "API 调用更新日志正常记录");
 console.log("[PASS] 5. 自动热更新外壳 + version.json + API 调用更新记录全通关");

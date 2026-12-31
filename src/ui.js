@@ -215,6 +215,24 @@ const AETHER_UI_MODULE = (() => {
     .mini-timeline { display:flex; flex-direction:column; gap:8px; padding-left:14px; border-left:2px solid var(--gold) }
     .mini-tl-item { position:relative; padding:7px 10px; border:1px solid var(--line); background:var(--base); font-size:13px; line-height:1.6; color:var(--soft) }
     .mini-tl-item:before { content:""; position:absolute; left:-20px; top:13px; width:8px; height:8px; border-radius:50%; background:var(--gold) }
+    .gen-banner { padding:16px 18px; margin:8px 0 14px; border:1px solid var(--gold); border-top:3px solid var(--gold); background:linear-gradient(112deg,var(--glint),transparent 65%),var(--stage); display:flex; flex-direction:column; gap:8px }
+    .gen-banner h3 { margin:0; font:600 20px/1.35 var(--serif); color:var(--gold) }
+    .gen-motto { font:italic 14px/1.6 var(--serif); color:var(--ink); padding-left:10px; border-left:2px solid var(--gold) }
+    .gen-links-box { padding:12px 14px; margin:0 0 16px; border:1px solid var(--line); background:var(--base) }
+    .gen-links-root { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border:1px solid var(--gold); background:var(--stage); font:600 13px/1.3 var(--serif); color:var(--gold); margin-bottom:8px }
+    .gen-links-tree { display:flex; flex-direction:column; gap:8px; margin-left:12px; padding-left:14px; border-left:2px solid var(--gold) }
+    .gen-link-branch { position:relative; padding:10px 12px; border:1px solid var(--line); border-left-width:3px; background:var(--stage); display:flex; flex-direction:column; gap:5px }
+    .gen-link-branch:before { content:""; position:absolute; left:-16px; top:16px; width:14px; border-top:2px solid var(--gold) }
+    .gen-link-branch.gold { border-left-color:var(--gold) } .gen-link-branch.jade { border-left-color:var(--jade) } .gen-link-branch.violet { border-left-color:var(--violet) } .gen-link-branch.blue { border-left-color:#60a5fa } .gen-link-branch.red { border-left-color:var(--red) }
+    .gen-tag { display:inline-flex; align-items:center; padding:2px 7px; font-size:11px; border:1px solid var(--line); background:var(--base); color:var(--gold) }
+    .gen-tag.jade { color:var(--jade); border-color:var(--jade) } .gen-tag.violet { color:var(--violet); border-color:var(--violet) } .gen-tag.red { color:var(--red); border-color:var(--red) } .gen-tag.blue { color:#60a5fa; border-color:#60a5fa }
+    .gen-tree { display:flex; flex-direction:column; gap:10px; padding-left:18px; margin:10px 0 14px; border-left:2px solid var(--gold) }
+    .gen-node { position:relative; padding:12px 14px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:5px }
+    .gen-node:before { content:""; position:absolute; left:-25px; top:16px; width:11px; height:11px; transform:rotate(45deg); background:var(--base); border:1.5px solid var(--gold) }
+    .gen-node.current { border-color:var(--gold); box-shadow:inset 3px 0 var(--gold); background:linear-gradient(110deg,var(--glint),transparent 70%),var(--stage) }
+    .gen-node.current:before { background:var(--gold) }
+    .gen-branch { font-size:12px; color:var(--soft); padding:4px 8px; margin-left:8px; border-left:2px dashed var(--line); background:var(--base); line-height:1.55 }
+    .gen-cross-jump { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 10px; margin-top:4px; border:1px solid var(--line); border-left:3px solid var(--violet); background:var(--base); font-size:12px; color:var(--ink) }
     .wt-fork-banner { display:flex; align-items:center; gap:8px; margin:8px 0 8px 4px; font-size:12px; color:var(--violet); font-weight:600 }
     .wt-fork-banner.future { color:var(--jade) } .wt-fork-banner.au { color:var(--gold) }
     .wt-origin { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border:1px solid var(--line); background:var(--base); font-size:11px; color:var(--violet); margin-bottom:4px; align-self:flex-start }
@@ -455,12 +473,13 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.7.2";
+    const CURRENT_VERSION = "3.8.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
       scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoTurns:0, autoFailStreak:0, lastSyncNote:"",
       ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, autoBooted:false, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
+      genCharId:"player", genSpan:350, genHouseInput:"", genHintInput:"",
       updateInfo:null, updateChecked:false,
       shujuku:{ detected:false, tableCount:0, rowCount:0, via:"" },
       worldbook:{ bookCount:0, entryCount:0 }
@@ -810,11 +829,102 @@ const AETHER_UI_MODULE = (() => {
           </div>` : ""}
         </article>`).join("")}</div>` : '<p class="empty">该角色暂无记录的关系，点击上方「AI 细化角色视角关系」或「添加新关系」即可立刻补充！</p>');
 
+      const allHouses = E.getAllHouseGenealogies(w);
+      const genCandidates = [
+        w.characters?.player || { id: "player", name: "你（主角）", race: "人类" },
+        ...V.rankCharacters(w).filter(c => c.id !== "player").slice(0, 10)
+      ];
+      if (!genCandidates.some(c => c.id === ui.genCharId)) ui.genCharId = "player";
+      const genOwner = genCandidates.find(c => c.id === ui.genCharId) || genCandidates[0];
+      const activeHouse = allHouses[genOwner.id] || null;
+      const houseLinks = E.getHouseTreeLinks(w, genOwner.id);
+      const startYearNow = E.getCampaignStartYear(w);
+      const spanOpts = [[200,"200年 · 凡人5代"],[350,"350年 · 复兴世家（推荐）"],[500,"500年 · 跨二次交汇"],[1000,"1000年 · 长生古族"]];
+      const bloodlineSection = heading("诸族百年血谱系统（家旗 × 跨家族血脉树联动）","book",`<span class="inline">${act("gen-house-bloodline", activeHouse ? "按所选跨度重修" : "AI 生成百年血谱","stars",genOwner.id,"btn primary")}${activeHouse ? act("refine-house-bloodline","AI 细化世系与联姻","quill",genOwner.id,"btn") : ""}${act("open-link-house","串联跨族血脉","fork",genOwner.id,"link")}</span>`) +
+        `<p class="hint">整部复兴纪元共 ${esc(startYearNow)} 年（复兴前 230 年为第二次位面交汇）。可为主角与每位重要角色编修数百年的完整家谱，且不同家族之间支持树状血脉联动——在 A 家族旗下可直接看到带有本族血统、联姻或分家的 B 家族并一键跳转！</p>
+        <div class="char-pills">
+          ${genCandidates.map(c => {
+            const h = allHouses[c.id];
+            const linkCnt = E.getHouseTreeLinks(w, c.id).length;
+            const lbl = c.id === "player" ? `我的家族${h ? " · " + h.houseName.slice(0, 6) : ""}` : `${c.name}${h ? " · " + h.houseName.slice(0, 5) : ""}`;
+            return `<button class="char-pill ${ui.genCharId === c.id ? "selected" : ""}" data-act="select-gen-char" data-id="${esc(c.id)}">${esc(lbl)}${h ? ` (${h.spanYears}年${linkCnt ? "·" + linkCnt + "联" : ""})` : ""}</button>`;
+          }).join("")}
+        </div>
+        <div class="char-pills" style="margin-top:6px">
+          ${spanOpts.map(([yrs, lbl]) => `<button class="char-pill ${ui.genSpan === yrs ? "selected" : ""}" data-act="select-gen-span" data-id="${yrs}">${esc(lbl)}</button>`).join("")}
+        </div>
+        <details style="margin:6px 0 12px"><summary style="min-height:40px;font-size:13px;padding-block:4px">自定义氏族名与出身风味（可选 · 留空则由 AI 自动贴合人设生成）${icon("down")}</summary>
+          <div class="two" style="margin-top:8px">
+            ${field("genHouse","家族/氏族全称",ui.genHouseInput || activeHouse?.houseName || genOwner.house || "","例如：星陨氏族 / 霜狼骑士世家")}
+            ${field("genHint","出身风味或血脉偏好",ui.genHintInput,"例如：没落边疆骑士、远洋商贾、含精灵远祖血统")}
+          </div>
+        </details>` +
+        (activeHouse ? `
+          <div class="gen-banner">
+            <div class="row">
+              <div>
+                <span class="rubric">${esc(genOwner.id === "player" ? "主角氏族家旗" : `${genOwner.name} 所属氏族家旗`)} · 跨度 ${esc(activeHouse.spanYears)} 年 · 肇始于 ${esc(activeHouse.foundedYearLabel)}</span>
+                <h3>${esc(activeHouse.houseName)}</h3>
+              </div>
+              ${act("cue-house","让下幕提及家史","echo",genOwner.id,"link")}
+            </div>
+            <small>种族：${esc(activeHouse.race)} · 祖地：${esc(activeHouse.ancestralSeat)}</small>
+            ${activeHouse.crestDesc ? `<small>族徽纹样：${esc(activeHouse.crestDesc)}</small>` : ""}
+            ${activeHouse.motto ? `<div class="gen-motto">家训：「${esc(activeHouse.motto)}」</div>` : ""}
+            <p style="font-size:14px;line-height:1.75">${esc(activeHouse.overview)}</p>
+          </div>
+          <div class="gen-links-box">
+            <div class="row" style="margin-bottom:8px">
+              <span class="gen-links-root">${icon("crown",14)} ${esc(activeHouse.houseName)} · 跨家族血脉树状联动（${houseLinks.length} 脉）</span>
+              ${act("open-link-house","新增跨族血脉连结","add",genOwner.id,"link")}
+            </div>
+            ${houseLinks.length ? `<div class="gen-links-tree">${houseLinks.map(lk => `<div class="gen-link-branch ${esc(lk.tone)}">
+              <div class="row">
+                <div>
+                  <span class="gen-tag ${esc(lk.tone)}">${esc(lk.typeLabel)}${lk.fromGen ? ` · 第 ${lk.fromGen} 代传出` : (lk.sourceGen ? ` · 承自对方第 ${lk.sourceGen} 代` : "")}</span>
+                  <b class="serif" style="margin-left:6px;font-size:15px">${esc(lk.targetHouseName)}</b>
+                  ${lk.targetCharName ? `<small style="margin-left:6px;color:var(--soft)">（${esc(lk.targetCharName)}）</small>` : ""}
+                </div>
+                ${lk.targetCharId ? `<button class="link" style="min-height:auto;padding:2px 0;font-size:13px" data-act="select-gen-char" data-id="${esc(lk.targetCharId)}">${lk.hasGenealogy ? "跃迁看该族血谱 ›" : "切至该族编修血谱 ›"}</button>` : ""}
+              </div>
+              <small style="color:var(--ink)">${esc(lk.label)}${lk.detail ? " — " + esc(lk.detail) : ""}</small>
+            </div>`).join("")}</div>` : `<small>暂未记录与其他家族的血统/联姻/分家联动；点击「AI 细化世系与联姻」或「新增跨族血脉连结」即可把不同家族织成血脉大树！</small>`}
+          </div>
+          <div class="gen-tree">
+            ${(activeHouse.generations || []).map((g, idx, arr) => {
+              const isCur = idx === arr.length - 1 || g.phase === "当世";
+              const genLinks = houseLinks.filter(lk => lk.direction === "outgoing" && lk.fromGen === g.gen);
+              return `<article class="gen-node ${isCur ? "current" : ""}">
+                <div class="row">
+                  <span class="rubric" style="color:${isCur ? "var(--gold)" : "var(--soft)"}">${esc(g.eraLabel)}${g.lifespan ? " · " + esc(g.lifespan) : ""}</span>
+                  <span class="gen-tag">${esc(g.phase || "传承")}</span>
+                </div>
+                <div style="font:600 16px/1.4 var(--serif);color:var(--ink)">${esc(g.patriarch)}${g.spouse && g.spouse !== "—" ? ` <small style="font-weight:400;color:var(--soft)">× 配偶：${esc(g.spouse)}</small>` : ""}</div>
+                <small style="color:var(--gold)">${esc(g.title)}</small>
+                <p style="font-size:13.5px;line-height:1.7;margin:2px 0">${esc(g.deed)}</p>
+                ${(g.branches || []).map(br => `<div class="gen-branch">↳ 旁系支脉：${esc(br)}</div>`).join("")}
+                ${genLinks.map(lk => `<div class="gen-cross-jump">
+                  <span>↳ <b>跨族血脉分叉（${esc(lk.typeLabel)}）</b>：流向【${esc(lk.targetHouseName)}】· ${esc(lk.label)}</span>
+                  ${lk.targetCharId ? `<button class="link" style="min-height:auto;padding:0;font-size:12px" data-act="select-gen-char" data-id="${esc(lk.targetCharId)}">查看该族血谱 ›</button>` : ""}
+                </div>`).join("")}
+              </article>`;
+            }).join("")}
+          </div>
+          ${(activeHouse.heirlooms?.length || activeHouse.familySecret) ? `<div class="two" style="margin-bottom:14px">
+            ${activeHouse.heirlooms?.length ? `<div class="inset"><b>传世信物 / 秘典</b>\n${activeHouse.heirlooms.map(h => `• ${h.name}：${h.origin}`).join("\n")}</div>` : ""}
+            ${activeHouse.familySecret ? `<div class="dip-secret"><b>跨越百年的家族隐秘：</b>${esc(activeHouse.familySecret)}</div>` : ""}
+          </div>` : ""}
+        ` : `<div class="empty">
+          <p>「${esc(genOwner.id === "player" ? "你的家族" : genOwner.name)}」尚未编修百年血谱。</p>
+          <p style="font-size:13px;margin:6px 0 12px">选好上方跨度（凡人推荐 200–350 年，跨二次交汇选 500 年，长生古族选 1000 年），点下方按钮即可由 AI 结合世界书与现有大家族自动编修完整世代家谱与跨族血脉联动！</p>
+          ${act("gen-house-bloodline","立即为「" + (genOwner.id === "player" ? "我" : genOwner.name) + "」编修 " + ui.genSpan + " 年血谱","stars",genOwner.id,"btn primary")}
+        </div>`);
+
       const characters = V.rankCharacters(w);
       const visibleChars = ui.showAllKin || characters.length <= 12 ? characters : characters.slice(0, 12);
       const useVertical = ui.kinView === "tree" || (ui.kinView === "auto" && ui.narrow);
       const kinExtra = `<span class="inline">
-        ${act("gen-family-history","AI 补全开局前家庭历史","book","","btn primary")}
+        ${act("gen-family-history","AI 批量补全开局前家史","book","","btn")}
         ${act("enrich-kin","AI 补全家族与归属","stars","","link")}
         ${act("kin-mode", useVertical ? "切换星盘图谱" : "切换竖排族谱", "eye", "", "link")}
         ${characters.length > 12 ? act("toggle-kin", ui.showAllKin ? `只看核心 12/${characters.length}` : `展开全部 ${characters.length}`, "fork", "", "link") : ""}
@@ -834,7 +944,7 @@ const AETHER_UI_MODULE = (() => {
           }).join("")}</div>`}
           ${!ui.showAllKin && characters.length > 12 ? act("toggle-kin", `展开其余 ${characters.length - 12} 位人物`, "down") : ""}` : '<p class="empty">自动同步或点击「AI 补全家族与归属」后，完整宗族谱系将呈现于此。</p>');
 
-      return ucSection + relSection + treeSection;
+      return ucSection + relSection + bloodlineSection + treeSection;
     }
 
     function pair(a,b,subA = "",subB = "",label = "平行线",extra = "") {
@@ -1266,6 +1376,7 @@ const AETHER_UI_MODULE = (() => {
           field("name","国号",p?.name,"填写势力名称","text",req),
           field("regime","政体",p?.regime,"如议会联邦"),
           field("status","现状",p?.status,"用一句话描述"),
+          field("leaders","现任领导人（每行一位：姓名|头衔|派系；填写后将锁定防 AI 错改）",(p?.leaders || []).map(l => [l.name, l.title, l.faction].filter(Boolean).join("|")).join("\n"),"例如：\n希尔薇娅·月枝|联邦执剑议长|多族裔革新议会","textarea"),
           field("locations","辖地",p?.locations.join("、"),"用顿号分隔城镇和别名"),
           field("facet","街头风貌",p?.ambientFacets?.[0],"居民、旗帜、货币或新法令","textarea")
         ].join(""),submitName)];
@@ -1371,6 +1482,13 @@ const AETHER_UI_MODULE = (() => {
             ${mvuBox}
             ${pair(c.initialSetting,c.currentHistoricalTitle,"初始人设","历史称号","今日")}
             <p>${esc(c.historicalSummary || c.titleEvolution?.join(" → "))}</p>
+            ${heading("百年家族血谱与跨族血脉","crown",act("jump-genealogy", E.getAllHouseGenealogies(w)[id] ? "展开完整百年血谱 ›" : "为 TA 编修百年血谱 ›", "book", id, "link"),"h3")}
+            ${(() => {
+              const hg = E.getAllHouseGenealogies(w)[id];
+              const hLinks = E.getHouseTreeLinks(w, id);
+              if (!hg && !hLinks.length) return `<small>尚未为该角色编修百年家族血谱，点右上角可一键生成数百年世系并串联其他家族血脉树。</small>`;
+              return `<div class="inset">${hg ? `<b>${esc(hg.houseName)}</b>（${esc(hg.spanYears)}年 · ${esc(hg.foundedYearLabel)} · ${esc(hg.ancestralSeat)}）\n${hg.motto ? `家训：「${esc(hg.motto)}」\n` : ""}${esc(hg.overview || "")}` : ""}${hLinks.length ? `\n跨族血脉联动：${hLinks.map(l => `${l.typeLabel}→${l.targetHouseName}(${l.label})`).join("；")}` : ""}</div>`;
+            })()}
             ${heading("开局前家庭历史（基于开局年份设定）","book",act("gen-family-history", c.familyHistory ? "AI 重新生成家史" : "AI 生成开局前家庭历史", "stars", id, "link"),"h3")}
             ${c.familyHistory ? `<div class="mvu-card" style="border-left-color:var(--gold)">
               <span class="rubric">开局基准：复兴 ${esc(c.familyHistory.startYear || E.getCampaignStartYear(w))} 年前</span>
@@ -1397,6 +1515,20 @@ const AETHER_UI_MODULE = (() => {
           +field("house","所属家族/氏族（选填）","","如月枝氏族、铁冠军阀世家")
           +select("polity","所属国家/势力（选填）",[["","不指定"], ...w.polities.map(pol => [pol.id, pol.name])], "")
           +field("title","人物身份/称号（选填）"),"写入世系")];
+        case "link-house": {
+          const allChars = [w.characters?.player || { id: "player", name: "你（主角）" }, ...V.rankCharacters(w).filter(x => x.id !== "player")];
+          const fromId = id || ui.genCharId || "player";
+          const targetOpts = allChars.filter(x => x.id !== fromId).map(x => [x.id, `${x.id === "player" ? "我的家族（主角）" : x.name}${x.house ? " · " + x.house : ""}`]);
+          const linkOpts = Object.entries(E.HOUSE_LINK_TYPES).map(([k, v]) => [k, v.label]);
+          return ["新增跨家族血脉树联动", form("link-house",
+            select("fromHouse", "起点家族（本族家旗）", allChars.map(x => [x.id, `${x.id === "player" ? "我的家族（主角）" : x.name}${x.house ? " · " + x.house : ""}`]), fromId)
+            + select("toHouse", "关联家族（分叉指向的 B 家族）", targetOpts.length ? targetOpts : [["player", "我的家族"]], targetOpts[0]?.[0] || "player")
+            + select("relType", "跨族血脉/渊源类型", linkOpts, "bloodline")
+            + field("fromGen", "自本族第几代分叉/联姻", "2", "例如 2（代表第 2 代）", "number")
+            + field("linkLabel", "简短关系标签", "", "例如：母系同源血统 / 宗族分裂 / 远嫁分枝")
+            + field("linkDetail", "历史渊源说明", "", "简述两家当年如何产生血脉、联姻或分家连结（留空则自动补全）", "textarea"),
+            "写入跨族血脉树")];
+        }
         case "reset":
         case "replace":
         case "purge-all": {
@@ -1534,7 +1666,7 @@ const AETHER_UI_MODULE = (() => {
       session++; task++;
       ui.tab = "overview"; ui.sheet = null; ui.busy = ""; ui.branch = ""; ui.view.clear();
       ui.more = 10; ui.planes = false; ui.scroll = {}; ui.cueInFlight = ""; ui.pasted = ""; ui.recentStat = {};
-      ui.showAllKin = false; ui.autoTurns = 0; ui.ifCharId = "__auto__"; ui.ifIdeaSalt = 0; ui.aiIfIdeas = null; ui.autoBooted = false; ui.storyPolityFilter = "__all__"; ui.relFilterChar = "__auto__"; ui.dipFilterPolity = "__auto__";
+      ui.showAllKin = false; ui.autoTurns = 0; ui.ifCharId = "__auto__"; ui.ifIdeaSalt = 0; ui.aiIfIdeas = null; ui.autoBooted = false; ui.storyPolityFilter = "__all__"; ui.relFilterChar = "__auto__"; ui.dipFilterPolity = "__auto__"; ui.genCharId = "player"; ui.genHouseInput = ""; ui.genHintInput = "";
       pendingSync = false;
       clearTimeout(syncDelay);
       clearTimeout(autoTimer);
@@ -1992,6 +2124,41 @@ const AETHER_UI_MODULE = (() => {
         saveChange(res.summary);
       });
     }
+    function runGenHouseGenealogy(charId = "player", refine = false) {
+      const w = world();
+      const cid = charId || ui.genCharId || "player";
+      const ch = w.characters?.[cid] || { id: cid, name: cid === "player" ? "你（主角）" : cid, race: "人类" };
+      const opts = {
+        spanYears: ui.genSpan || 350,
+        houseName: ui.genHouseInput || "",
+        originHint: ui.genHintInput || "",
+        race: ch.race || "",
+        refine
+      };
+      const labelName = cid === "player" ? "主角氏族" : ch.name;
+      return run(`正在为「${labelName}」${refine ? "深度细化百年血谱与跨族联姻" : `编修 ${opts.spanYears} 年家族血谱`}…`, async active => {
+        let data = E.generateHouseGenealogyLocally(w, cid, opts);
+        let note = `已为「${labelName}」生成 ${opts.spanYears} 年家族血谱（${data.generations.length} 代）`;
+        if (apiReady()) {
+          try {
+            const wbText = (!sandbox() && bridge.readActiveWorldbooks) ? ((await bridge.readActiveWorldbooks(5000))?.text || "") : "";
+            const p = E.buildHouseGenealogyPrompts(w, cid, opts, wbText);
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            if (!active()) return;
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && Array.isArray(parsed.generations) && parsed.generations.length) {
+              data = parsed;
+              note = `AI 已为「${labelName}」${refine ? "细化" : "编修"} ${parsed.spanYears || opts.spanYears} 年血谱（${parsed.generations.length} 代${parsed.linkedHouses?.length ? ` · 联动 ${parsed.linkedHouses.length} 个家族` : ""}）`;
+            }
+          } catch (_) { note += "（本地引擎补全）"; }
+        }
+        if (!active()) return;
+        E.applyHouseGenealogy(w, cid, data, opts);
+        ui.genCharId = cid;
+        saveChange(note);
+      });
+    }
+
     function runGenFamilyHistory(charId = "") {
       const w = world();
       const targetIds = charId ? [charId] : Object.keys(w.characters || {}).filter(id => id !== "player" && !w.characters[id]?.familyHistory).slice(0, 6);
@@ -2103,6 +2270,15 @@ const AETHER_UI_MODULE = (() => {
           if (!name) return toast("请填写国号。");
           if (w.polities.some(p => p.name === name && p.id !== id)) return toast("这个国号已存在。");
           const old = byId(w.polities,id);
+          const rawLeaders = val("leaders");
+          const parsedLeaders = rawLeaders
+            ? rawLeaders.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 5).map(line => {
+                const [ln, lt, lf] = line.split(/[|｜]/).map(s => s.trim());
+                if (!ln) return null;
+                const linked = Object.values(w.characters || {}).find(c => c.name === ln || (ln.length >= 2 && c.name.includes(ln)));
+                return { name: ln, title: lt || "执政者", faction: lf || "", characterId: linked?.id || "", note: "" };
+              }).filter(Boolean)
+            : null;
           const info = {name, regime:val("regime"), status:val("status"), locations:val("locations"), ambientFacet:val("facet")};
           if (old) {
             const before = old.name;
@@ -2114,12 +2290,20 @@ const AETHER_UI_MODULE = (() => {
                 namingRule:`现国号为${name}，施行${regime}。`,ambientFacet:info.ambientFacet}]
             },"手动改制");
             old.summary = info.status || old.namingRule;
+            if (parsedLeaders && parsedLeaders.length) {
+              old.leaders = parsedLeaders;
+              old.leadersLocked = true;
+            }
           } else {
             const pol = E.addCustomPolity(w,info);
+            if (parsedLeaders && parsedLeaders.length) {
+              pol.leaders = parsedLeaders;
+              pol.leadersLocked = true;
+            }
             const rec = E.applyChroniclerExtract(w,{ title:name + "立国", officialView:pol.namingRule, divergenceDelta:0 },"创立势力");
             rec.event.polityIds = [pol.id];
           }
-          return saveChange(name + "已载入正史");
+          return saveChange(name + (parsedLeaders?.length ? "已更新并锁定领导人" : "已载入正史"));
         }
         case "record": {
           if (!val("title") || !val("official")) return toast("请填写事件标题和发生了什么。");
@@ -2137,6 +2321,14 @@ const AETHER_UI_MODULE = (() => {
           if (val("house")) other.house = val("house");
           if (val("polity")) other.polityId = val("polity");
           return saveChange("已写入世系",{kind:"person",id:other.id});
+        }
+        case "link-house": {
+          const fromId = val("fromHouse"), toId = val("toHouse");
+          if (!fromId || !toId || fromId === toId) return toast("请选择两个不同的家族进行血脉树联动。");
+          const res = E.linkHousesBloodline(w, fromId, toId, val("relType"), Number(val("fromGen")) || 2, val("linkLabel"), val("linkDetail"));
+          if (!res) return toast("写入跨族联动失败。");
+          ui.genCharId = fromId;
+          return saveChange(`已建立跨家族血脉联动：指向「${res.targetHouseName}」`);
         }
         case "rumor": {
           const e = byId(w.chronicle,val("event"));
@@ -2238,6 +2430,29 @@ const AETHER_UI_MODULE = (() => {
         case "filter-dip-polity":
           ui.dipFilterPolity = id || "__auto__";
           return render();
+        case "select-gen-char":
+          ui.genCharId = id || "player";
+          ui.genHouseInput = "";
+          ui.genHintInput = "";
+          return render();
+        case "select-gen-span":
+          ui.genSpan = Number(id) || 350;
+          return render();
+        case "gen-house-bloodline": return runGenHouseGenealogy(id || ui.genCharId, false);
+        case "refine-house-bloodline": return runGenHouseGenealogy(id || ui.genCharId, true);
+        case "open-link-house": return showSheet("link-house", id || ui.genCharId || "player");
+        case "jump-genealogy":
+          ui.genCharId = id || "player";
+          ui.tab = "people";
+          ui.sheet = null;
+          return render();
+        case "cue-house": {
+          const hg = E.getAllHouseGenealogies(w)[id || ui.genCharId];
+          if (!hg) return;
+          const links = E.getHouseTreeLinks(w, id || ui.genCharId).slice(0, 2).map(l => `${l.typeLabel}「${l.targetHouseName}」`).join("、");
+          w.directorCues.push({ id: E.uid("cue"), text: `请在下一轮剧情中自然带出一句与「${hg.houseName}」（祖地${hg.ancestralSeat}${hg.motto ? "，家训：" + hg.motto : ""}${links ? "，跨族血脉关联：" + links : ""}）相关的往事、信物或旁人议论。`, createdAt: Date.now() });
+          return saveChange(`已放好「${hg.houseName}」的纸条，下幕剧情将自然提起`);
+        }
         case "gen-nation-story": return runGenNationStory(id);
         case "gen-family-history": return runGenFamilyHistory(id);
         case "deep-relations": return runDeepRelations();
@@ -2535,6 +2750,8 @@ const AETHER_UI_MODULE = (() => {
     function handleInput(event) {
       const field = event.target;
       if (field.name === "paste") ui.pasted = field.value;
+      if (field.name === "genHouse") ui.genHouseInput = field.value;
+      if (field.name === "genHint") ui.genHintInput = field.value;
       if (field.name === "budget" || field.name === "budgetNum") {
         settings.tokenBudget = Math.trunc(E.clamp(Number(field.value), 0, E.MAX_TOKEN_BUDGET || 12000));
         if (field.name === "budget" && q('[name="budgetNum"]')) q('[name="budgetNum"]').value = String(settings.tokenBudget);
