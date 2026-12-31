@@ -43,6 +43,20 @@ const sToPlayer = sylvaPov.find(r => r.otherId === "player");
 assert(sToPlayer && sToPlayer.myView.includes("毕生挚爱"), "希尔薇娅作为 toId 时也能精准反转取出她眼中的主角");
 console.log(`[PASS] 2. 角色单一视角关系透视器（希尔薇娅 ${sylvaPov.length} 人 / 莫瓦尔 ${morvathPov.length} 人，双向视角 100% 精准翻转）`);
 
+// 2B. 按国家第一视角提取对外关系（双向视角 100% 精准翻转！）
+const lusPov = E.getPolityPerspectiveRelations(demo, "lusentia");
+const augPov = E.getPolityPerspectiveRelations(demo, "augustum");
+assert(lusPov.length >= 3, `卢森提亚视角应有 3+ 个关联国家，实测=${lusPov.length}`);
+const lToA = lusPov.find(r => r.otherId === "augustum");
+const aToL = augPov.find(r => r.otherId === "lusentia");
+assert(lToA && lToA.myView.includes("头号军政威胁") && lToA.theirView.includes("危险异端"), "卢森提亚视角下 myView/theirView 方向 100% 精准");
+assert(aToL && aToL.myView.includes("危险异端") && aToL.theirView.includes("头号军政威胁"), "切换到奥古斯提姆视角后 myView/theirView 自动翻转精准对应");
+E.applyDiplomacyAction(demo, "vannia", "lusentia", "ally", "圣光联邦密约");
+const vanPovAfter = E.getPolityPerspectiveRelations(demo, "vannia");
+const vToL = vanPovAfter.find(r => r.otherId === "lusentia");
+assert(vToL && vToL.myView.includes("战略同盟") && vToL.theirView.includes("可靠盟友"), "外交操作自动写入双边国家视角");
+console.log(`[PASS] 2B. 国家单一视角外交簿（卢森提亚 ${lusPov.length} 国 / 奥古斯提姆 ${augPov.length} 国，双向视角 100% 精准翻转）`);
+
 // 3. 每次更新同步自动续写每个国家的历史沿革（nationLogs + 诸国风云全覆盖 + 外交/任务线联动）
 const beforeLens = Object.fromEntries(demo.polities.map(p => [p.id, (p.historyChain || []).length]));
 const rebuildRes = E.applyMidgameRebuild(demo, {
@@ -75,7 +89,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "3.7.1" && verJson.tag === "v3.7.1" && E.compareSemver("3.8.0", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "3.7.2" && verJson.tag === "v3.7.2" && E.compareSemver("3.8.0", verJson.version) > 0, "version.json 与 Tag 正常");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
 assert(demo.syncLogs[0].summary.includes("7 条国史") && demo.syncLogs.length === 3, "API 调用更新日志正常记录");
 console.log("[PASS] 5. 自动热更新外壳 + version.json + API 调用更新记录全通关");

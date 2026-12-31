@@ -455,12 +455,12 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.7.1";
+    const CURRENT_VERSION = "3.7.2";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
       scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoTurns:0, autoFailStreak:0, lastSyncNote:"",
-      ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, autoBooted:false, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__",
+      ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, autoBooted:false, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
       updateInfo:null, updateChecked:false,
       shujuku:{ detected:false, tableCount:0, rowCount:0, via:"" },
       worldbook:{ bookCount:0, entryCount:0 }
@@ -665,27 +665,52 @@ const AETHER_UI_MODULE = (() => {
         </div></div></section>`;
 
       const icons = { ally:"shield", embargo:"ban", war:"swords", vassal:"crown", neutral:"seal" };
-      const dipOrder = { war: 0, embargo: 1, ally: 2, vassal: 3, neutral: 4 };
-      const sortedDips = (w.diplomacy || []).slice().sort((a, b) => (dipOrder[a.status] ?? 9) - (dipOrder[b.status] ?? 9));
-      const dipRich = heading("诸国外交态势（公开姿态 × 暗中盘算）","swords",act("politics-turn","推演新一季诸国风云","sync","","btn primary")) +
-        `<p class="hint">按冲突烈度分色展示各国真实关系（红=交战/禁运、青=同盟、灰=观望），不仅看表面条约，更一眼看穿各国私下盘算；点击「推演新一季诸国风云」让诸国自主博弈。</p>` +
-        `<div class="dip-rich-grid">${sortedDips.map(d => {
-          const a = byId(w.polities, d.fromId), b = byId(w.polities, d.toId);
-          if (!a || !b) return "";
-          const tVal = Number.isFinite(Number(d.tension)) ? Number(d.tension) : (d.status === "ally" ? 65 : d.status === "war" ? -90 : d.status === "embargo" ? -55 : 0);
-          const barPct = E.clamp(Math.round((tVal + 100) / 2), 4, 98);
+      const polList = w.polities || [];
+      if (ui.dipFilterPolity === "__auto__" || !byId(polList, ui.dipFilterPolity)) {
+        const rankedPol = polList.slice().sort((a, b) => E.getPolityPerspectiveRelations(w, b.id).length - E.getPolityPerspectiveRelations(w, a.id).length);
+        ui.dipFilterPolity = rankedPol[0]?.id || polList[0]?.id || "";
+      }
+      const povPol = byId(polList, ui.dipFilterPolity) || polList[0] || null;
+      const povDips = povPol ? E.getPolityPerspectiveRelations(w, povPol.id) : [];
+      const linkedPolIds = new Set(povDips.map(d => d.otherId));
+      const quietPols = povPol ? polList.filter(p => p.id !== povPol.id && !linkedPolIds.has(p.id)) : [];
+      const povLead = povPol?.leaders?.[0] ? `${povPol.leaders[0].name}（${povPol.leaders[0].title}）` : "";
+      const dipRich = heading("国家视角外交簿（选哪国就看该国眼中的诸国）","swords",act("politics-turn","推演新一季诸国风云","sync","","btn primary")) +
+        `<p class="hint">先点选一个国家，下方只以「该国单一视角」呈现它对其他国家的真实态度与对方回看；点击任意对象可一键切到对方视角对照，手机与电脑一目了然。</p>
+        <div class="char-pills">
+          ${polList.map(p => {
+            const cnt = E.getPolityPerspectiveRelations(w, p.id).length;
+            return `<button class="char-pill ${ui.dipFilterPolity === p.id ? "selected" : ""}" data-act="filter-dip-polity" data-id="${esc(p.id)}">${esc(p.name.slice(0, 8))}${cnt ? ` · ${cnt}` : ""}</button>`;
+          }).join("")}
+        </div>` +
+        (povPol ? `<div class="pov-banner">
+          <div><b>【${esc(povPol.name)}】的视角 · 本国眼中的 ${povDips.length} 个建交/对峙国家</b><br><small>${esc([povPol.regime, povLead && ("领导人：" + povLead), povPol.status].filter(Boolean).join(" · "))}</small></div>
+          ${act("polity","进入" + povPol.name.slice(0, 6) + "国政与外交面板","swords",povPol.id,"link")}
+        </div>` : "") +
+        `<div class="dip-rich-grid">${povDips.map(d => {
+          const barPct = E.clamp(Math.round((d.tension + 100) / 2), 4, 98);
           return `<article class="dip-card ${esc(d.status)}">
             <div class="dip-card-head">
-              <span class="dip-card-pair">${esc(a.name)} <span class="muted">⟷</span> ${esc(b.name)}</span>
+              <button class="link" style="min-height:auto;padding:0;font:600 16px/1.35 var(--serif);color:var(--ink)" data-act="filter-dip-polity" data-id="${esc(d.otherId)}" title="切换到该国视角">${esc(d.otherName)} <small style="color:var(--gold)">切换该国视角 ›</small></button>
               <span class="badge ${esc(d.status)}">${icon(icons[d.status],15)}${esc(D.DIPLOMACY[d.status] || d.status)} · ${esc(d.label)}</span>
             </div>
-            <span class="stat">两国关系温度<span class="meter"><i style="width:${barPct}%"></i></span><span class="num">${tVal > 0 ? "+" + tVal : tVal}</span></span>
-            ${d.publicStance ? `<div class="dip-sub"><b>公开姿态：</b>${esc(d.publicStance)}</div>` : ""}
-            ${d.secretAgenda ? `<div class="dip-secret"><b>私下盘算：</b>${esc(d.secretAgenda)}</div>` : ""}
-            ${d.historyNote ? `<small>历史渊源：${esc(d.historyNote)}</small>` : ""}
-            <div class="inline" style="margin-top:auto">${act("polity","进入" + a.name.slice(0,6) + "外交面板","swords",a.id,"link")}${act("polity","查看" + b.name.slice(0,6),"next",b.id,"link")}</div>
+            <small>${esc([d.otherRegime, d.otherLeader && ("领导人：" + d.otherLeader)].filter(Boolean).join(" · "))}</small>
+            <span class="stat">两国关系温度<span class="meter"><i style="width:${barPct}%"></i></span><span class="num">${d.tension > 0 ? "+" + d.tension : d.tension}</span></span>
+            <div class="pov-quote"><b style="color:var(--gold)">${esc(povPol.name)} 眼中的 ${esc(d.otherName)}：</b>${esc(d.myView)}</div>
+            ${d.theirView ? `<div class="pov-reply"><b>而 ${esc(d.otherName)} 眼中的 ${esc(povPol.name)}：</b>${esc(d.theirView)}</div>` : ""}
+            ${(d.publicStance || d.secretAgenda || d.historyNote) ? `<details style="margin-top:2px"><summary style="min-height:36px;font-size:13px;padding-block:4px">查看公开姿态、私下盘算与历史渊源${icon("down")}</summary>
+              <div class="stack" style="gap:6px;margin-top:6px">
+                ${d.publicStance ? `<div class="dip-sub"><b>公开姿态：</b>${esc(d.publicStance)}</div>` : ""}
+                ${d.secretAgenda ? `<div class="dip-secret"><b>私下盘算：</b>${esc(d.secretAgenda)}</div>` : ""}
+                ${d.historyNote ? `<small>历史渊源：${esc(d.historyNote)}</small>` : ""}
+              </div>
+            </details>` : ""}
+            <div class="inline" style="margin-top:auto">${act("filter-dip-polity","切到" + d.otherName.slice(0,6) + "视角","eye",d.otherId,"link")}${act("polity","查看" + d.otherName.slice(0,6) + "详情","next",d.otherId,"link")}</div>
           </article>`;
-        }).join("") || '<p class="empty">诸国暂未缔结公开条约，点击上方「推演新一季诸国风云」让大陆活起来。</p>'}</div>`;
+        }).join("") || '<p class="empty">该国暂未与其他国家缔结公开条约或直接对峙；可点击上方「推演新一季诸国风云」或进入该国面板主动缔盟/禁运/宣战。</p>'}</div>` +
+        (quietPols.length ? `<details style="margin-top:10px"><summary style="min-height:38px;font-size:13px">其余 ${quietPols.length} 个暂未建交 / 冷眼观望的国家（点击可切换视角）${icon("down")}</summary>
+          <div class="char-pills" style="margin-top:8px">${quietPols.map(qp => `<button class="char-pill" data-act="filter-dip-polity" data-id="${esc(qp.id)}">${esc(qp.name)} · 暂未建交</button>`).join("")}</div>
+        </details>` : "");
 
       const stories = Array.isArray(w.nationStories) ? w.nationStories : [];
       const filteredStories = ui.storyPolityFilter === "__all__" ? stories : stories.filter(s => s.polityId === ui.storyPolityFilter);
@@ -1215,6 +1240,10 @@ const AETHER_UI_MODULE = (() => {
             ${heading("家国故事集（本国 × 个人）","book",act("gen-nation-story","生成一篇本国故事","stars",p.id,"link"),"h3")}
             ${pStories.length ? pStories.map(st => `<div class="inset"><b>《${esc(st.title)}》· ${esc(st.roleTag)}</b>\n${esc(st.story)}</div>`).join("") : "<small>暂无本国家国故事，点右上角立刻生成。</small>"}
             ${act("edit","改名改制","quill",p.id)}
+            ${heading("本国视角下的对外关系","eye","","h3")}
+            ${E.getPolityPerspectiveRelations(w, p.id).map(r => `<div class="pov-quote" style="margin-bottom:4px">
+              <b>对 ${esc(r.otherName)}</b>（${esc(D.DIPLOMACY[r.status] || r.status)} · ${esc(r.label)} · 温度 ${r.tension > 0 ? "+" + r.tension : r.tension}）：${esc(r.myView)}${r.theirView ? `<br><span style="color:var(--soft)">对方回看：${esc(r.theirView)}</span>` : ""}
+            </div>`).join("") || "<small>暂未与其他国家缔结公开条约或直接对峙，可在下方直接发起外交行动。</small>"}
             ${others.length ? heading("国政外交与冲突","swords","","h3") + select("target","目标势力",others.map(o=>[o.id,o.name]),target.id) +
             `<div class="two">${[["ally","缔结同盟","shield"],["trade","跨海商约","book"],["spy","暗线策反","eye"],["embargo","实施禁运","ban"],["merge","合并联邦","crown"],["war","全面宣战","swords"]].map(([k,t,s])=>act("diplomacy",t,s,k,k==="war" ? "btn danger" : "btn")).join("")}</div>
               ${act("conflict","推演两势力决战冲突","swords",p.id,"btn primary")}` : ""}
@@ -1505,7 +1534,7 @@ const AETHER_UI_MODULE = (() => {
       session++; task++;
       ui.tab = "overview"; ui.sheet = null; ui.busy = ""; ui.branch = ""; ui.view.clear();
       ui.more = 10; ui.planes = false; ui.scroll = {}; ui.cueInFlight = ""; ui.pasted = ""; ui.recentStat = {};
-      ui.showAllKin = false; ui.autoTurns = 0; ui.ifCharId = "__auto__"; ui.ifIdeaSalt = 0; ui.aiIfIdeas = null; ui.autoBooted = false; ui.storyPolityFilter = "__all__";
+      ui.showAllKin = false; ui.autoTurns = 0; ui.ifCharId = "__auto__"; ui.ifIdeaSalt = 0; ui.aiIfIdeas = null; ui.autoBooted = false; ui.storyPolityFilter = "__all__"; ui.relFilterChar = "__auto__"; ui.dipFilterPolity = "__auto__";
       pendingSync = false;
       clearTimeout(syncDelay);
       clearTimeout(autoTimer);
@@ -2205,6 +2234,9 @@ const AETHER_UI_MODULE = (() => {
           return render();
         case "filter-rel-char":
           ui.relFilterChar = id || "__all__";
+          return render();
+        case "filter-dip-polity":
+          ui.dipFilterPolity = id || "__auto__";
           return render();
         case "gen-nation-story": return runGenNationStory(id);
         case "gen-family-history": return runGenFamilyHistory(id);

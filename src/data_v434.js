@@ -465,10 +465,10 @@ const AETHER_DATA_MODULE = (() => {
       planes: JSON.parse(JSON.stringify(INITIAL_PLANES)),
       polities: JSON.parse(JSON.stringify(INITIAL_POLITIES)),
       diplomacy: [
-        { id: "dip_1", fromId: "augustum", toId: "karash", status: "embargo", label: "奴隶与边境摩擦" },
-        { id: "dip_2", fromId: "vannia", toId: "karash", status: "ally", label: "昔日抗战旧盟" },
-        { id: "dip_3", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "远洋商路互市" },
-        { id: "dip_4", fromId: "lusentia", toId: "augustum", status: "neutral", label: "冷眼相望" }
+        { id: "dip_1", fromId: "augustum", toId: "karash", status: "embargo", label: "奴隶与边境摩擦", tension: -58, publicStance: "帝国以边境治安为由限制对草原铁器与粮盐流通，兽族大帐则谴责帝国纵容奴隶贩子。", secretAgenda: "帝国西境贵族仍依赖廉价兽族奴工，而草原各部暗中寻求绕开帝国的新商路。", fromView: "视草原各部为必须以军威与贸易锁喉压制的潜在骑兵威胁，既警惕其铁骑南下，又盘算继续攫取边贸红利。", toView: "痛恨帝国纵容奴隶商团掠夺族人并以禁运卡脖，一边加强边线巡骑戒备，一边物色能打破帝国封锁的外部盟友。", historyNote: "自二次交汇大战后，双方因奴隶贸易与草场划界积怨日深。" },
+        { id: "dip_2", fromId: "vannia", toId: "karash", status: "ally", label: "昔日抗战旧盟", tension: 56, publicStance: "共同铭记二次位面交汇并肩封印亡灵通道的旧谊，维持圣使与草原大帐的定期互访。", secretAgenda: "圣国希望草原巡天巨兽在第三次交汇来临时再度充当南方前锋，草原各部则借圣光背书制衡帝国。", fromView: "珍视草原战士在抵御亡灵潮时的英勇与忠诚，愿以圣光庇佑与调停威望维系这条抗交汇防线。", toView: "敬重翼民圣国在古战场上的并肩之谊，也借圣国的中立威望与补给渠道牵制帝国的步步紧逼。", historyNote: "复兴前由翼民圣光军团与兽族巡天巨兽联手缔结的血火同盟。" },
+        { id: "dip_3", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "远洋商路互市", tension: 40, publicStance: "南境自由港向群岛船队开放中转泊位，维持外海香料、秘药与奇货贸易。", secretAgenda: "索伦蒂斯商会靠灰产赚得盆满钵满，群岛势力则借商船网络把触角伸向大陆腹地。", fromView: "将群岛视作利润惊人的外海奇货来源，只要不直接烧到自由港码头，便乐得在灰色航道上各取所需。", toView: "把索伦蒂斯自由港当作物资补给、销赃与刺探大陆情报的最佳跳板，既合作通商又提防商会随时翻脸。", historyNote: "数百年远洋贸易形成的亦商亦盗默契。" },
+        { id: "dip_4", fromId: "lusentia", toId: "augustum", status: "neutral", label: "冷眼相望", tension: -18, publicStance: "互派礼节性使节维持表面和平，但对彼此在西境与外海的动向高度戒备。", secretAgenda: "帝国觊觎精灵古老奥术遗产并静观王庭内耗，王庭保守派则鄙夷人类帝国的短视与扩张野心。", fromView: "视奥古斯提姆为野心勃勃、迟早西进的陆权巨兽，虽在礼节上维持克制，实则时刻提防帝国趁虚而入。", toView: "认为古老精灵王庭已步入黄昏，表面敬重其昔日荣光，暗地里却把西境半岛当作未来的扩张与吞并目标。", historyNote: "复兴纪元以来大陆东西两大旧秩序的长期冷对峙。" }
       ],
       chronicle: JSON.parse(JSON.stringify(OFFICIAL_PREHISTORY)),
       characters: {}, // key -> CharacterHistoryRecord
@@ -620,11 +620,11 @@ const AETHER_DATA_MODULE = (() => {
     aug.historyChain.push("复兴492年：宣布对联邦实施部分战略禁运");
 
     base.diplomacy = [
-      { id: "dip_d1", fromId: "lusentia", toId: "norsgard", status: "ally", label: "星海联邦商约", tension: 78, publicStance: "互免海港关税，共建跨海星辉航道与联防哨塔", secretAgenda: "诺斯加德商团希望借联邦奥术工业反制帝国垄断，顺势掌握北方海权", historyNote: "复兴491年由弗蕾雅·破浪与希尔薇娅共同签署，扭转了半岛孤立局面。" },
-      { id: "dip_d2", fromId: "lusentia", toId: "augustum", status: "embargo", label: "帝国西境禁运对峙", tension: -68, publicStance: "帝国封锁陆路商关并斥联邦为乱党，联邦则对等查扣帝国违禁船货", secretAgenda: "帝国西境元帅瓦伦丁正评估闪电突袭的胜算，而帝国南方开明商派却在私下与银帆港走私通商", historyNote: "自复兴490年精灵王庭改制为多族裔联邦以来，帝国贵族视之为动摇君权的心腹大患。" },
-      { id: "dip_d3", fromId: "lusentia", toId: "karash", status: "ally", label: "废奴自由民协约", tension: 66, publicStance: "承认兽族自由民在联邦享有平等公民权，联合打击边境奴隶贩子", secretAgenda: "卡拉什草原各部藉此获得稳定粮铁补给，减轻对奥古斯提姆帝国的经济依赖", historyNote: "凯伦·铁鬃在银帆城立下战功后，亲手促成联邦与草原大帐互派常驻使节。" },
-      { id: "dip_d4", fromId: "vannia", toId: "augustum", status: "neutral", label: "圣光审慎观望", tension: 12, publicStance: "名义上维持神权中立，敦促各方克制以备战第三次位面交汇", secretAgenda: "梵尼亚圣殿高层暗中派遣观星使同时接触联邦与帝国，评估谁更能扛住亡灵潮", historyNote: "圣国自二次交汇大战后便极度警惕凡人帝国内斗消耗世界防线。" },
-      { id: "dip_d5", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "南洋香料航路", tension: 42, publicStance: "开放南境自由商港，默认群岛船队在公海自由贸易", secretAgenda: "暗澜流亡主祭莫瓦尔正借南洋商船的掩护，向大陆腹地暗中渗透蚀界遗物", historyNote: "索伦蒂斯商会长期依赖群岛奇货，对海盗与暗精灵的灰产睁一只眼闭一只眼。" }
+      { id: "dip_d1", fromId: "lusentia", toId: "norsgard", status: "ally", label: "星海联邦商约", tension: 78, publicStance: "互免海港关税，共建跨海星辉航道与联防哨塔", secretAgenda: "诺斯加德商团希望借联邦奥术工业反制帝国垄断，顺势掌握北方海权", fromView: "将诺斯加德视作打破帝国陆路封锁的关键海上生命线，愿以奥术工业与自由港股权换取北方商道与联防后盾。", toView: "看中联邦的新锐奥术工业与关税红利，愿借结盟共同反制奥古斯提姆的商路垄断，顺势确立北方海权主导地位。", historyNote: "复兴491年由弗蕾雅·破浪与希尔薇娅共同签署，扭转了半岛孤立局面。" },
+      { id: "dip_d2", fromId: "lusentia", toId: "augustum", status: "embargo", label: "帝国西境禁运对峙", tension: -68, publicStance: "帝国封锁陆路商关并斥联邦为乱党，联邦则对等查扣帝国违禁船货", secretAgenda: "帝国西境元帅瓦伦丁正评估闪电突袭的胜算，而帝国南方开明商派却在私下与银帆港走私通商", fromView: "视帝国为当前头号军政威胁，一边严防西境铁骑压境与经济锁喉，一边暗中拉拢帝国南方开明商派瓦解封锁。", toView: "把多族裔联邦视作动摇帝国法统的危险异端，既忌惮其奥术动员力与废奴思潮扩散，又盘算以禁运拖垮后择机闪电击溃。", historyNote: "自复兴490年精灵王庭改制为多族裔联邦以来，帝国贵族视之为动摇君权的心腹大患。" },
+      { id: "dip_d3", fromId: "lusentia", toId: "karash", status: "ally", label: "废奴自由民协约", tension: 66, publicStance: "承认兽族自由民在联邦享有平等公民权，联合打击边境奴隶贩子", secretAgenda: "卡拉什草原各部藉此获得稳定粮铁补给，减轻对奥古斯提姆帝国的经济依赖", fromView: "将草原大帐视作牵制帝国侧翼的天然陆上盟友，通过废奴协约与粮铁互换换取可靠的边防协同与骑兵威慑。", toView: "感激联邦给予兽族自由民平等地位并重创奴隶贩子，借银帆港稳定的粮铁补给逐步摆脱对帝国的依附。", historyNote: "凯伦·铁鬃在银帆城立下战功后，亲手促成联邦与草原大帐互派常驻使节。" },
+      { id: "dip_d4", fromId: "vannia", toId: "augustum", status: "neutral", label: "圣光审慎观望", tension: 12, publicStance: "名义上维持神权中立，敦促各方克制以备战第三次位面交汇", secretAgenda: "梵尼亚圣殿高层暗中派遣观星使同时接触联邦与帝国，评估谁更能扛住亡灵潮", fromView: "承认帝国拥有最庞大的常备军力，但担忧其傲慢扩张与内耗会削弱大陆整体防线，故保持审慎中立并暗中押注多方。", toView: "敬畏梵尼亚的圣光威望与观星预言，不愿在东西两线树敌，极力游说圣殿站在正统帝国一边而非姑息联邦新政。", historyNote: "圣国自二次交汇大战后便极度警惕凡人帝国内斗消耗世界防线。" },
+      { id: "dip_d5", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "南洋香料航路", tension: 42, publicStance: "开放南境自由商港，默认群岛船队在公海自由贸易", secretAgenda: "暗澜流亡主祭莫瓦尔正借南洋商船的掩护，向大陆腹地暗中渗透蚀界遗物", fromView: "把群岛船队当作垄断外海奇货与巨额关税的摇钱树，对暗精灵的灰产睁一只眼闭一只眼，只求维持南洋航道畅通。", toView: "把索伦蒂斯商港视作最易收买的渗透缺口，一面用高利润奇货喂饱商会，一面借其商队把蚀界遗物悄悄送入大陆腹地。", historyNote: "索伦蒂斯商会长期依赖群岛奇货，对海盗与暗精灵的灰产睁一只眼闭一只眼。" }
     ];
 
     // 2. 新增主角开辟的神国位面 + 更新位面交汇度

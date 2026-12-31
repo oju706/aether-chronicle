@@ -68,12 +68,12 @@ fs.writeFileSync(jsPath, bundledJs, "utf8");
 fs.writeFileSync(path.join(dir, "dist", "aether-chronicle.js"), bundledJs, "utf8");
 fs.writeFileSync(path.join(dir, "aether-chronicle-latest.js"), bundledJs, "utf8");
 const REPO = "oju706/aether-chronicle";
-const TAG = "v3.7.1";
+const TAG = "v3.7.2";
 fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
-  version: "3.7.1",
+  version: "3.7.2",
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: "v3.7.1：精简 API 配置区提示语（去除特定厂商/中转站字样，统一改为填写任意 API 地址与 Key），优化云端热更新外壳在酒馆脚本作用域中的挂载稳定性。",
+  notes: "v3.7.2：新增「国家视角外交簿」（按单一国家视角看本国眼中的诸国与对方回看，点击任意国家一键切换视角对照），同步支持国家抽屉本国视角关系与中性 API 配置提示。",
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json`
 }, null, 2), "utf8");

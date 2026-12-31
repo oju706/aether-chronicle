@@ -474,10 +474,10 @@ const AETHER_DATA_MODULE = (() => {
       planes: JSON.parse(JSON.stringify(INITIAL_PLANES)),
       polities: JSON.parse(JSON.stringify(INITIAL_POLITIES)),
       diplomacy: [
-        { id: "dip_1", fromId: "augustum", toId: "karash", status: "embargo", label: "奴隶与边境摩擦" },
-        { id: "dip_2", fromId: "vannia", toId: "karash", status: "ally", label: "昔日抗战旧盟" },
-        { id: "dip_3", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "远洋商路互市" },
-        { id: "dip_4", fromId: "lusentia", toId: "augustum", status: "neutral", label: "冷眼相望" }
+        { id: "dip_1", fromId: "augustum", toId: "karash", status: "embargo", label: "奴隶与边境摩擦", tension: -58, publicStance: "帝国以边境治安为由限制对草原铁器与粮盐流通，兽族大帐则谴责帝国纵容奴隶贩子。", secretAgenda: "帝国西境贵族仍依赖廉价兽族奴工，而草原各部暗中寻求绕开帝国的新商路。", fromView: "视草原各部为必须以军威与贸易锁喉压制的潜在骑兵威胁，既警惕其铁骑南下，又盘算继续攫取边贸红利。", toView: "痛恨帝国纵容奴隶商团掠夺族人并以禁运卡脖，一边加强边线巡骑戒备，一边物色能打破帝国封锁的外部盟友。", historyNote: "自二次交汇大战后，双方因奴隶贸易与草场划界积怨日深。" },
+        { id: "dip_2", fromId: "vannia", toId: "karash", status: "ally", label: "昔日抗战旧盟", tension: 56, publicStance: "共同铭记二次位面交汇并肩封印亡灵通道的旧谊，维持圣使与草原大帐的定期互访。", secretAgenda: "圣国希望草原巡天巨兽在第三次交汇来临时再度充当南方前锋，草原各部则借圣光背书制衡帝国。", fromView: "珍视草原战士在抵御亡灵潮时的英勇与忠诚，愿以圣光庇佑与调停威望维系这条抗交汇防线。", toView: "敬重翼民圣国在古战场上的并肩之谊，也借圣国的中立威望与补给渠道牵制帝国的步步紧逼。", historyNote: "复兴前由翼民圣光军团与兽族巡天巨兽联手缔结的血火同盟。" },
+        { id: "dip_3", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "远洋商路互市", tension: 40, publicStance: "南境自由港向群岛船队开放中转泊位，维持外海香料、秘药与奇货贸易。", secretAgenda: "索伦蒂斯商会靠灰产赚得盆满钵满，群岛势力则借商船网络把触角伸向大陆腹地。", fromView: "将群岛视作利润惊人的外海奇货来源，只要不直接烧到自由港码头，便乐得在灰色航道上各取所需。", toView: "把索伦蒂斯自由港当作物资补给、销赃与刺探大陆情报的最佳跳板，既合作通商又提防商会随时翻脸。", historyNote: "数百年远洋贸易形成的亦商亦盗默契。" },
+        { id: "dip_4", fromId: "lusentia", toId: "augustum", status: "neutral", label: "冷眼相望", tension: -18, publicStance: "互派礼节性使节维持表面和平，但对彼此在西境与外海的动向高度戒备。", secretAgenda: "帝国觊觎精灵古老奥术遗产并静观王庭内耗，王庭保守派则鄙夷人类帝国的短视与扩张野心。", fromView: "视奥古斯提姆为野心勃勃、迟早西进的陆权巨兽，虽在礼节上维持克制，实则时刻提防帝国趁虚而入。", toView: "认为古老精灵王庭已步入黄昏，表面敬重其昔日荣光，暗地里却把西境半岛当作未来的扩张与吞并目标。", historyNote: "复兴纪元以来大陆东西两大旧秩序的长期冷对峙。" }
       ],
       chronicle: JSON.parse(JSON.stringify(OFFICIAL_PREHISTORY)),
       characters: {}, // key -> CharacterHistoryRecord
@@ -629,11 +629,11 @@ const AETHER_DATA_MODULE = (() => {
     aug.historyChain.push("复兴492年：宣布对联邦实施部分战略禁运");
 
     base.diplomacy = [
-      { id: "dip_d1", fromId: "lusentia", toId: "norsgard", status: "ally", label: "星海联邦商约", tension: 78, publicStance: "互免海港关税，共建跨海星辉航道与联防哨塔", secretAgenda: "诺斯加德商团希望借联邦奥术工业反制帝国垄断，顺势掌握北方海权", historyNote: "复兴491年由弗蕾雅·破浪与希尔薇娅共同签署，扭转了半岛孤立局面。" },
-      { id: "dip_d2", fromId: "lusentia", toId: "augustum", status: "embargo", label: "帝国西境禁运对峙", tension: -68, publicStance: "帝国封锁陆路商关并斥联邦为乱党，联邦则对等查扣帝国违禁船货", secretAgenda: "帝国西境元帅瓦伦丁正评估闪电突袭的胜算，而帝国南方开明商派却在私下与银帆港走私通商", historyNote: "自复兴490年精灵王庭改制为多族裔联邦以来，帝国贵族视之为动摇君权的心腹大患。" },
-      { id: "dip_d3", fromId: "lusentia", toId: "karash", status: "ally", label: "废奴自由民协约", tension: 66, publicStance: "承认兽族自由民在联邦享有平等公民权，联合打击边境奴隶贩子", secretAgenda: "卡拉什草原各部藉此获得稳定粮铁补给，减轻对奥古斯提姆帝国的经济依赖", historyNote: "凯伦·铁鬃在银帆城立下战功后，亲手促成联邦与草原大帐互派常驻使节。" },
-      { id: "dip_d4", fromId: "vannia", toId: "augustum", status: "neutral", label: "圣光审慎观望", tension: 12, publicStance: "名义上维持神权中立，敦促各方克制以备战第三次位面交汇", secretAgenda: "梵尼亚圣殿高层暗中派遣观星使同时接触联邦与帝国，评估谁更能扛住亡灵潮", historyNote: "圣国自二次交汇大战后便极度警惕凡人帝国内斗消耗世界防线。" },
-      { id: "dip_d5", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "南洋香料航路", tension: 42, publicStance: "开放南境自由商港，默认群岛船队在公海自由贸易", secretAgenda: "暗澜流亡主祭莫瓦尔正借南洋商船的掩护，向大陆腹地暗中渗透蚀界遗物", historyNote: "索伦蒂斯商会长期依赖群岛奇货，对海盗与暗精灵的灰产睁一只眼闭一只眼。" }
+      { id: "dip_d1", fromId: "lusentia", toId: "norsgard", status: "ally", label: "星海联邦商约", tension: 78, publicStance: "互免海港关税，共建跨海星辉航道与联防哨塔", secretAgenda: "诺斯加德商团希望借联邦奥术工业反制帝国垄断，顺势掌握北方海权", fromView: "将诺斯加德视作打破帝国陆路封锁的关键海上生命线，愿以奥术工业与自由港股权换取北方商道与联防后盾。", toView: "看中联邦的新锐奥术工业与关税红利，愿借结盟共同反制奥古斯提姆的商路垄断，顺势确立北方海权主导地位。", historyNote: "复兴491年由弗蕾雅·破浪与希尔薇娅共同签署，扭转了半岛孤立局面。" },
+      { id: "dip_d2", fromId: "lusentia", toId: "augustum", status: "embargo", label: "帝国西境禁运对峙", tension: -68, publicStance: "帝国封锁陆路商关并斥联邦为乱党，联邦则对等查扣帝国违禁船货", secretAgenda: "帝国西境元帅瓦伦丁正评估闪电突袭的胜算，而帝国南方开明商派却在私下与银帆港走私通商", fromView: "视帝国为当前头号军政威胁，一边严防西境铁骑压境与经济锁喉，一边暗中拉拢帝国南方开明商派瓦解封锁。", toView: "把多族裔联邦视作动摇帝国法统的危险异端，既忌惮其奥术动员力与废奴思潮扩散，又盘算以禁运拖垮后择机闪电击溃。", historyNote: "自复兴490年精灵王庭改制为多族裔联邦以来，帝国贵族视之为动摇君权的心腹大患。" },
+      { id: "dip_d3", fromId: "lusentia", toId: "karash", status: "ally", label: "废奴自由民协约", tension: 66, publicStance: "承认兽族自由民在联邦享有平等公民权，联合打击边境奴隶贩子", secretAgenda: "卡拉什草原各部藉此获得稳定粮铁补给，减轻对奥古斯提姆帝国的经济依赖", fromView: "将草原大帐视作牵制帝国侧翼的天然陆上盟友，通过废奴协约与粮铁互换换取可靠的边防协同与骑兵威慑。", toView: "感激联邦给予兽族自由民平等地位并重创奴隶贩子，借银帆港稳定的粮铁补给逐步摆脱对帝国的依附。", historyNote: "凯伦·铁鬃在银帆城立下战功后，亲手促成联邦与草原大帐互派常驻使节。" },
+      { id: "dip_d4", fromId: "vannia", toId: "augustum", status: "neutral", label: "圣光审慎观望", tension: 12, publicStance: "名义上维持神权中立，敦促各方克制以备战第三次位面交汇", secretAgenda: "梵尼亚圣殿高层暗中派遣观星使同时接触联邦与帝国，评估谁更能扛住亡灵潮", fromView: "承认帝国拥有最庞大的常备军力，但担忧其傲慢扩张与内耗会削弱大陆整体防线，故保持审慎中立并暗中押注多方。", toView: "敬畏梵尼亚的圣光威望与观星预言，不愿在东西两线树敌，极力游说圣殿站在正统帝国一边而非姑息联邦新政。", historyNote: "圣国自二次交汇大战后便极度警惕凡人帝国内斗消耗世界防线。" },
+      { id: "dip_d5", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "南洋香料航路", tension: 42, publicStance: "开放南境自由商港，默认群岛船队在公海自由贸易", secretAgenda: "暗澜流亡主祭莫瓦尔正借南洋商船的掩护，向大陆腹地暗中渗透蚀界遗物", fromView: "把群岛船队当作垄断外海奇货与巨额关税的摇钱树，对暗精灵的灰产睁一只眼闭一只眼，只求维持南洋航道畅通。", toView: "把索伦蒂斯商港视作最易收买的渗透缺口，一面用高利润奇货喂饱商会，一面借其商队把蚀界遗物悄悄送入大陆腹地。", historyNote: "索伦蒂斯商会长期依赖群岛奇货，对海盗与暗精灵的灰产睁一只眼闭一只眼。" }
     ];
 
     // 2. 新增主角开辟的神国位面 + 更新位面交汇度
@@ -1781,9 +1781,12 @@ const AETHER_ENGINE_MODULE = (() => {
       if (!ties.length) return "";
       const statusMap = { ally: "同盟", embargo: "禁运", war: "交战", vassal: "共治/附属", neutral: "中立" };
       return ties.map(d => {
-        const other = (world.polities || []).find(x => x.id === (d.fromId === polId ? d.toId : d.fromId));
+        const isFrom = d.fromId === polId;
+        const other = (world.polities || []).find(x => x.id === (isFrom ? d.toId : d.fromId));
         if (!other) return "";
         const base = `${statusMap[d.status] || d.label}:${other.name}(${d.label})`;
+        const pov = isFrom ? d.fromView : d.toView;
+        if (detailed && pov) return `${base}[本国视角:${pov.slice(0, 42)}]`;
         return detailed && d.secretAgenda ? `${base}[暗流:${d.secretAgenda.slice(0, 36)}]` : base;
       }).filter(Boolean).join("；");
     };
@@ -3602,14 +3605,14 @@ const AETHER_ENGINE_MODULE = (() => {
     world.diplomacy = world.diplomacy || [];
 
     const statusMeta = {
-      ally: { name: "缔结同盟", delta: 6, dipStatus: "ally", facetA: `与「${b.name}」正式结盟，双方商队与使节往来频繁。`, facetB: `与「${a.name}」缔结同盟，街巷议论新盟约带来的商机。` },
-      trade: { name: "签署跨海商约与互市", delta: 4, dipStatus: "ally", facetA: `与「${b.name}」互免关税，港口堆满来自对方行省的奇货。`, facetB: `与「${a.name}」互通商路，两地商行联手压低了紧俏物资市价。` },
-      spy: { name: "发起暗线策反与渗透", delta: 7, dipStatus: "embargo", facetA: `暗中向「${b.name}」派出密探与煽动者，对方边境人心浮动。`, facetB: `境内频现来历不明的密使与谣言，情报司怀疑与「${a.name}」有关。` },
-      embargo: { name: "宣布局部禁运与冷战", delta: 5, dipStatus: "embargo", facetA: `宣布对「${b.name}」实施禁运，边境关卡盘查趋严、物价波动。`, facetB: `遭「${a.name}」贸易禁运，民间商人与走私船暗流涌动。` },
-      war: { name: "爆发全面战争", delta: 12, dipStatus: "war", facetA: `与「${b.name}」进入战时状态，城内张贴征兵令与战报告示。`, facetB: `与「${a.name}」全面交战，前线军情与物资配给牵动全城。` },
-      merge: { name: "合并组建新联邦/共治体", delta: 16, dipStatus: "vassal", facetA: `与「${b.name}」打破旧界合并为共同体，双徽旗帜并悬城头。`, facetB: `已并入「${a.name}」共治体系，旧朝边界逐步消融。` },
-      neutral: { name: "恢复中立与停火", delta: 3, dipStatus: "neutral", facetA: `与「${b.name}」达成停火协议，边境渐归平静。`, facetB: `与「${a.name}」停止敌对，商旅重新试探通行。` }
-    }[nextStatus] || { name: "外交调整", delta: 3, dipStatus: "neutral", facetA: "", facetB: "" };
+      ally: { name: "缔结同盟", delta: 6, dipStatus: "ally", tension: 72, fromView: `将「${b.name}」视作战略同盟与重要外援，愿以互信与防务协同换取长远稳定。`, toView: `将「${a.name}」视作可靠盟友，正借盟约强化自身地缘筹码与边贸安全。`, publicStance: `双方互派常驻使节，宣布建立正式同盟与联防机制。`, secretAgenda: `两国朝野虽共谋互利，却也在暗中权衡盟约主导权与各自的核心利益底线。`, facetA: `与「${b.name}」正式结盟，双方商队与使节往来频繁。`, facetB: `与「${a.name}」缔结同盟，街巷议论新盟约带来的商机。` },
+      trade: { name: "签署跨海商约与互市", delta: 4, dipStatus: "ally", tension: 58, fromView: `看重「${b.name}」的市场与物资互补，借互免关税拉动本国财税与港口繁荣。`, toView: `欢迎「${a.name}」的商船与奇货，但也密切留意本土商行是否会被对方挤占份额。`, publicStance: `双向削减港口关税，保障对方商队在境内合法通行与贸易。`, secretAgenda: `两国商团正借自由通商渠道顺带打探彼此的军备与物价虚实。`, facetA: `与「${b.name}」互免关税，港口堆满来自对方行省的奇货。`, facetB: `与「${a.name}」互通商路，两地商行联手压低了紧俏物资市价。` },
+      spy: { name: "发起暗线策反与渗透", delta: 7, dipStatus: "embargo", tension: -62, fromView: `认为正面硬撼成本过高，决意以密探与分化手段从内部动摇「${b.name}」根基。`, toView: `察觉境内异动与谣言四起，高度怀疑「${a.name}」在背后煽风点火，已收紧边防与暗桩清查。`, publicStance: `表面仍维持冷淡接触，但边境盘查骤然趋严、双边互信跌至冰点。`, secretAgenda: `双方情报司已在暗处展开激烈反间谍与策反拉锯战。`, facetA: `暗中向「${b.name}」派出密探与煽动者，对方边境人心浮动。`, facetB: `境内频现来历不明的密使与谣言，情报司怀疑与「${a.name}」有关。` },
+      embargo: { name: "宣布局部禁运与冷战", delta: 5, dipStatus: "embargo", tension: -56, fromView: `决意以贸易封锁与经济施压迫使「${b.name}」让步，阻止关键战略物资流向对方。`, toView: `痛斥「${a.name}」的禁运霸权，一边筹谋对等反制，一边暗中开辟绕开封锁的走私与替代航线。`, publicStance: `正式封锁陆海商关并互指对方破坏秩序，双边公开贸易近乎停摆。`, secretAgenda: `民间走私船与灰市商团正借禁运暴利暗中穿行，两国内部主战派与商派分歧加剧。`, facetA: `宣布对「${b.name}」实施禁运，边境关卡盘查趋严、物价波动。`, facetB: `遭「${a.name}」贸易禁运，民间商人与走私船暗流涌动。` },
+      war: { name: "爆发全面战争", delta: 12, dipStatus: "war", tension: -92, fromView: `视「${b.name}」为不共戴天的头号死敌，已进入全面战时动员，誓以铁血分出胜负。`, toView: `将「${a.name}」列为最高战备仇敌，举国调兵遣将死守防线并伺机反扑。`, publicStance: `双方互下宣战布告、撤回全部使节，前线主力已进入全面交火状态。`, secretAgenda: `两军统帅都在评估奇袭补给线与拉拢第三方介入的窗口期。`, facetA: `与「${b.name}」进入战时状态，城内张贴征兵令与战报告示。`, facetB: `与「${a.name}」全面交战，前线军情与物资配给牵动全城。` },
+      merge: { name: "合并组建新联邦/共治体", delta: 16, dipStatus: "vassal", tension: 82, fromView: `将「${b.name}」纳入共同治理框架，着力整合双边法统、军政与航道资源。`, toView: `在并入「${a.name}」共治体系后，本土贵族与民众一边适应新制，一边争取地方自治话语权。`, publicStance: `宣布打破旧界合并为共治共同体，双徽旗帜并悬城头。`, secretAgenda: `旧朝遗老与新兴联治派围绕税权和官职分配仍在暗中博弈。`, facetA: `与「${b.name}」打破旧界合并为共同体，双徽旗帜并悬城头。`, facetB: `已并入「${a.name}」共治体系，旧朝边界逐步消融。` },
+      neutral: { name: "恢复中立与停火", delta: 3, dipStatus: "neutral", tension: 6, fromView: `暂缓与「${b.name}」的正面摩擦，选择休养生息并审慎观察对方后续动向。`, toView: `接受与「${a.name}」的停火休战，但仍未彻底放下戒心，边防暗哨保持常规值守。`, publicStance: `双方宣布停止敌对行动、恢复礼节性通使，商旅重新试探通行。`, secretAgenda: `表面言和之下，两国都在利用停火窗口重整军备与财库。`, facetA: `与「${b.name}」达成停火协议，边境渐归平静。`, facetB: `与「${a.name}」停止敌对，商旅重新试探通行。` }
+    }[nextStatus] || { name: "外交调整", delta: 3, dipStatus: "neutral", tension: 0, fromView: "", toView: "", publicStance: "", secretAgenda: "", facetA: "", facetB: "" };
 
     const label = String(customLabel || statusMeta.name).trim();
     const existing = world.diplomacy.find(d =>
@@ -3620,13 +3623,25 @@ const AETHER_ENGINE_MODULE = (() => {
       existing.toId = toId;
       existing.status = statusMeta.dipStatus;
       existing.label = label;
+      existing.tension = statusMeta.tension;
+      existing.fromView = statusMeta.fromView;
+      existing.toView = statusMeta.toView;
+      existing.publicStance = statusMeta.publicStance;
+      existing.secretAgenda = statusMeta.secretAgenda;
+      existing.historyNote = `${world.currentDateLabel || `复兴${world.currentYear || 488}年`}，双方正式${statusMeta.name}（${label}）。`;
     } else {
       world.diplomacy.push({
         id: uid("dip"),
         fromId,
         toId,
         status: statusMeta.dipStatus,
-        label
+        label,
+        tension: statusMeta.tension,
+        fromView: statusMeta.fromView,
+        toView: statusMeta.toView,
+        publicStance: statusMeta.publicStance,
+        secretAgenda: statusMeta.secretAgenda,
+        historyNote: `${world.currentDateLabel || `复兴${world.currentYear || 488}年`}，双方正式${statusMeta.name}（${label}）。`
       });
     }
 
@@ -4052,7 +4067,7 @@ const AETHER_ENGINE_MODULE = (() => {
       "你是《命定之诗》诸国地缘沙盘推演官。请基于当前诸国格局、执政人物客观性格/立场与现有外交关系，推演本季大陆上 3 起真实发生的【国家之间互动事件】（如特使密谈、商路争夺、边境摩擦、暗中军援、联姻试探、禁运反噬）。",
       OBJECTIVE_LORE_GUARD,
       "只输出严格合法纯 JSON（以 { 开头以 } 结尾）：",
-      '{"seasonTitle":"≤18字季报标题","summary":"≤70字总览","actions":[{"fromId":"政权A的id","toId":"政权B的id","kind":"summit|skirmish|smuggle|envoy|sanction","headline":"≤36字互动头条","effect":"≤28字局势影响","diplomacyStatus":"ally|embargo|war|neutral|keep"}]}'
+      '{"seasonTitle":"≤18字季报标题","summary":"≤70字总览","actions":[{"fromId":"政权A的id","toId":"政权B的id","kind":"summit|skirmish|smuggle|envoy|sanction","headline":"≤36字互动头条","effect":"≤28字局势影响","diplomacyStatus":"ally|embargo|war|neutral|keep","fromView":"≤40字政权A视角如何看待政权B","toView":"≤40字政权B视角如何看待政权A"}]}'
     ].join("\n");
     const userPrompt = [
       `当前历法：${world.currentDateLabel} · ${world.currentEraName}`,
@@ -4111,6 +4126,49 @@ const AETHER_ENGINE_MODULE = (() => {
     }).filter(Boolean).sort((a, b) => (b.tension || 0) + (b.trust || 0) - ((a.tension || 0) + (a.trust || 0)));
   }
 
+  // 按指定国家视角整理「本国眼中的诸国关系」（与角色视角关系簿一致，告别一团乱线！）
+  function getPolityPerspectiveRelations(world, polityId) {
+    const self = (world.polities || []).find(p => p.id === polityId);
+    if (!self) return [];
+    const dipOrder = { war: 0, embargo: 1, ally: 2, vassal: 3, neutral: 4 };
+    const defaultTension = { ally: 65, vassal: 55, war: -90, embargo: -55, neutral: 0 };
+    const defaultView = (status, label, otherName) => ({
+      war: `与「${otherName}」正处全面交战状态（${label}），视对方为当前头号军事威胁。`,
+      embargo: `与「${otherName}」陷入禁运与冷对峙（${label}），双方互信低迷、高度戒备。`,
+      ally: `将「${otherName}」视作战略同盟伙伴（${label}），维持商贸与防务协作。`,
+      vassal: `与「${otherName}」处于联邦共治/从属框架内（${label}），紧密联动军政事务。`,
+      neutral: `对「${otherName}」保持审慎观望态度（${label}），暂未倒向冲突或结盟。`
+    }[status] || `与「${otherName}」保持「${label || "常规"}」外交往来。`);
+    const ties = (world.diplomacy || []).filter(d => d && (d.fromId === polityId || d.toId === polityId));
+    return ties.map(d => {
+      const isFrom = d.fromId === polityId;
+      const otherId = isFrom ? d.toId : d.fromId;
+      const other = (world.polities || []).find(p => p.id === otherId);
+      if (!other) return null;
+      const status = d.status || "neutral";
+      const label = d.label || "外交互动";
+      const tension = Number.isFinite(Number(d.tension)) ? Number(d.tension) : (defaultTension[status] ?? 0);
+      const rawMy = isFrom ? (d.fromView || "") : (d.toView || "");
+      const rawTheir = isFrom ? (d.toView || "") : (d.fromView || "");
+      return {
+        dipId: d.id,
+        otherId,
+        otherName: other.name,
+        otherRegime: other.regime || "",
+        otherStatus: other.status || "",
+        otherLeader: Array.isArray(other.leaders) && other.leaders[0] ? `${other.leaders[0].name}（${other.leaders[0].title}）` : "",
+        status,
+        label,
+        tension,
+        myView: rawMy || d.publicStance || defaultView(status, label, other.name),
+        theirView: rawTheir || defaultView(status, label, self.name),
+        publicStance: d.publicStance || "",
+        secretAgenda: d.secretAgenda || "",
+        historyNote: d.historyNote || ""
+      };
+    }).filter(Boolean).sort((a, b) => (dipOrder[a.status] ?? 9) - (dipOrder[b.status] ?? 9) || Math.abs(b.tension) - Math.abs(a.tension));
+  }
+
   function applyWorldPoliticsTurn(world, turn) {
     if (!turn || !Array.isArray(turn.actions) || !turn.actions.length) return null;
     const touched = new Set();
@@ -4133,8 +4191,23 @@ const AETHER_ENGINE_MODULE = (() => {
       }
       if (a && b && ["ally", "embargo", "war", "neutral"].includes(act.diplomacyStatus)) {
         const dip = (world.diplomacy || []).find(d => (d.fromId === a.id && d.toId === b.id) || (d.fromId === b.id && d.toId === a.id));
-        if (dip) { dip.status = act.diplomacyStatus; dip.label = act.headline.slice(0, 16); }
-        else world.diplomacy.push({ id: uid("dip"), fromId: a.id, toId: b.id, status: act.diplomacyStatus, label: act.headline.slice(0, 16) });
+        if (dip) {
+          const sameDir = dip.fromId === a.id;
+          dip.status = act.diplomacyStatus;
+          dip.label = act.headline.slice(0, 16);
+          if (act.fromView) dip[sameDir ? "fromView" : "toView"] = String(act.fromView).trim().slice(0, 90);
+          if (act.toView) dip[sameDir ? "toView" : "fromView"] = String(act.toView).trim().slice(0, 90);
+        } else {
+          world.diplomacy.push({
+            id: uid("dip"),
+            fromId: a.id,
+            toId: b.id,
+            status: act.diplomacyStatus,
+            label: act.headline.slice(0, 16),
+            fromView: String(act.fromView || "").trim().slice(0, 90),
+            toView: String(act.toView || "").trim().slice(0, 90)
+          });
+        }
       }
     }
     // 同步为本季未直接卷入冲突的其他国家也更新一条当季内政/观望国史，让每个国家的历史都在流动！
@@ -4928,7 +5001,7 @@ const AETHER_ENGINE_MODULE = (() => {
     return 0;
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.7.1", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.7.2", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     if (!rawUrl) throw new Error("请先填写远程更新清单地址（version.json 的 http/https 链接）。");
     let parsedUrl;
@@ -5131,6 +5204,7 @@ const AETHER_ENGINE_MODULE = (() => {
     applyWorldPoliticsTurn,
     appendPolityHistory,
     getCharacterPerspectiveRelations,
+    getPolityPerspectiveRelations,
     ensureBranchPlayable,
     buildIfInterventionPrompts,
     interveneBranchLocally,
@@ -5975,12 +6049,12 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.7.1";
+    const CURRENT_VERSION = "3.7.2";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
       scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoTurns:0, autoFailStreak:0, lastSyncNote:"",
-      ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, autoBooted:false, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__",
+      ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, autoBooted:false, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
       updateInfo:null, updateChecked:false,
       shujuku:{ detected:false, tableCount:0, rowCount:0, via:"" },
       worldbook:{ bookCount:0, entryCount:0 }
@@ -6185,27 +6259,52 @@ const AETHER_UI_MODULE = (() => {
         </div></div></section>`;
 
       const icons = { ally:"shield", embargo:"ban", war:"swords", vassal:"crown", neutral:"seal" };
-      const dipOrder = { war: 0, embargo: 1, ally: 2, vassal: 3, neutral: 4 };
-      const sortedDips = (w.diplomacy || []).slice().sort((a, b) => (dipOrder[a.status] ?? 9) - (dipOrder[b.status] ?? 9));
-      const dipRich = heading("诸国外交态势（公开姿态 × 暗中盘算）","swords",act("politics-turn","推演新一季诸国风云","sync","","btn primary")) +
-        `<p class="hint">按冲突烈度分色展示各国真实关系（红=交战/禁运、青=同盟、灰=观望），不仅看表面条约，更一眼看穿各国私下盘算；点击「推演新一季诸国风云」让诸国自主博弈。</p>` +
-        `<div class="dip-rich-grid">${sortedDips.map(d => {
-          const a = byId(w.polities, d.fromId), b = byId(w.polities, d.toId);
-          if (!a || !b) return "";
-          const tVal = Number.isFinite(Number(d.tension)) ? Number(d.tension) : (d.status === "ally" ? 65 : d.status === "war" ? -90 : d.status === "embargo" ? -55 : 0);
-          const barPct = E.clamp(Math.round((tVal + 100) / 2), 4, 98);
+      const polList = w.polities || [];
+      if (ui.dipFilterPolity === "__auto__" || !byId(polList, ui.dipFilterPolity)) {
+        const rankedPol = polList.slice().sort((a, b) => E.getPolityPerspectiveRelations(w, b.id).length - E.getPolityPerspectiveRelations(w, a.id).length);
+        ui.dipFilterPolity = rankedPol[0]?.id || polList[0]?.id || "";
+      }
+      const povPol = byId(polList, ui.dipFilterPolity) || polList[0] || null;
+      const povDips = povPol ? E.getPolityPerspectiveRelations(w, povPol.id) : [];
+      const linkedPolIds = new Set(povDips.map(d => d.otherId));
+      const quietPols = povPol ? polList.filter(p => p.id !== povPol.id && !linkedPolIds.has(p.id)) : [];
+      const povLead = povPol?.leaders?.[0] ? `${povPol.leaders[0].name}（${povPol.leaders[0].title}）` : "";
+      const dipRich = heading("国家视角外交簿（选哪国就看该国眼中的诸国）","swords",act("politics-turn","推演新一季诸国风云","sync","","btn primary")) +
+        `<p class="hint">先点选一个国家，下方只以「该国单一视角」呈现它对其他国家的真实态度与对方回看；点击任意对象可一键切到对方视角对照，手机与电脑一目了然。</p>
+        <div class="char-pills">
+          ${polList.map(p => {
+            const cnt = E.getPolityPerspectiveRelations(w, p.id).length;
+            return `<button class="char-pill ${ui.dipFilterPolity === p.id ? "selected" : ""}" data-act="filter-dip-polity" data-id="${esc(p.id)}">${esc(p.name.slice(0, 8))}${cnt ? ` · ${cnt}` : ""}</button>`;
+          }).join("")}
+        </div>` +
+        (povPol ? `<div class="pov-banner">
+          <div><b>【${esc(povPol.name)}】的视角 · 本国眼中的 ${povDips.length} 个建交/对峙国家</b><br><small>${esc([povPol.regime, povLead && ("领导人：" + povLead), povPol.status].filter(Boolean).join(" · "))}</small></div>
+          ${act("polity","进入" + povPol.name.slice(0, 6) + "国政与外交面板","swords",povPol.id,"link")}
+        </div>` : "") +
+        `<div class="dip-rich-grid">${povDips.map(d => {
+          const barPct = E.clamp(Math.round((d.tension + 100) / 2), 4, 98);
           return `<article class="dip-card ${esc(d.status)}">
             <div class="dip-card-head">
-              <span class="dip-card-pair">${esc(a.name)} <span class="muted">⟷</span> ${esc(b.name)}</span>
+              <button class="link" style="min-height:auto;padding:0;font:600 16px/1.35 var(--serif);color:var(--ink)" data-act="filter-dip-polity" data-id="${esc(d.otherId)}" title="切换到该国视角">${esc(d.otherName)} <small style="color:var(--gold)">切换该国视角 ›</small></button>
               <span class="badge ${esc(d.status)}">${icon(icons[d.status],15)}${esc(D.DIPLOMACY[d.status] || d.status)} · ${esc(d.label)}</span>
             </div>
-            <span class="stat">两国关系温度<span class="meter"><i style="width:${barPct}%"></i></span><span class="num">${tVal > 0 ? "+" + tVal : tVal}</span></span>
-            ${d.publicStance ? `<div class="dip-sub"><b>公开姿态：</b>${esc(d.publicStance)}</div>` : ""}
-            ${d.secretAgenda ? `<div class="dip-secret"><b>私下盘算：</b>${esc(d.secretAgenda)}</div>` : ""}
-            ${d.historyNote ? `<small>历史渊源：${esc(d.historyNote)}</small>` : ""}
-            <div class="inline" style="margin-top:auto">${act("polity","进入" + a.name.slice(0,6) + "外交面板","swords",a.id,"link")}${act("polity","查看" + b.name.slice(0,6),"next",b.id,"link")}</div>
+            <small>${esc([d.otherRegime, d.otherLeader && ("领导人：" + d.otherLeader)].filter(Boolean).join(" · "))}</small>
+            <span class="stat">两国关系温度<span class="meter"><i style="width:${barPct}%"></i></span><span class="num">${d.tension > 0 ? "+" + d.tension : d.tension}</span></span>
+            <div class="pov-quote"><b style="color:var(--gold)">${esc(povPol.name)} 眼中的 ${esc(d.otherName)}：</b>${esc(d.myView)}</div>
+            ${d.theirView ? `<div class="pov-reply"><b>而 ${esc(d.otherName)} 眼中的 ${esc(povPol.name)}：</b>${esc(d.theirView)}</div>` : ""}
+            ${(d.publicStance || d.secretAgenda || d.historyNote) ? `<details style="margin-top:2px"><summary style="min-height:36px;font-size:13px;padding-block:4px">查看公开姿态、私下盘算与历史渊源${icon("down")}</summary>
+              <div class="stack" style="gap:6px;margin-top:6px">
+                ${d.publicStance ? `<div class="dip-sub"><b>公开姿态：</b>${esc(d.publicStance)}</div>` : ""}
+                ${d.secretAgenda ? `<div class="dip-secret"><b>私下盘算：</b>${esc(d.secretAgenda)}</div>` : ""}
+                ${d.historyNote ? `<small>历史渊源：${esc(d.historyNote)}</small>` : ""}
+              </div>
+            </details>` : ""}
+            <div class="inline" style="margin-top:auto">${act("filter-dip-polity","切到" + d.otherName.slice(0,6) + "视角","eye",d.otherId,"link")}${act("polity","查看" + d.otherName.slice(0,6) + "详情","next",d.otherId,"link")}</div>
           </article>`;
-        }).join("") || '<p class="empty">诸国暂未缔结公开条约，点击上方「推演新一季诸国风云」让大陆活起来。</p>'}</div>`;
+        }).join("") || '<p class="empty">该国暂未与其他国家缔结公开条约或直接对峙；可点击上方「推演新一季诸国风云」或进入该国面板主动缔盟/禁运/宣战。</p>'}</div>` +
+        (quietPols.length ? `<details style="margin-top:10px"><summary style="min-height:38px;font-size:13px">其余 ${quietPols.length} 个暂未建交 / 冷眼观望的国家（点击可切换视角）${icon("down")}</summary>
+          <div class="char-pills" style="margin-top:8px">${quietPols.map(qp => `<button class="char-pill" data-act="filter-dip-polity" data-id="${esc(qp.id)}">${esc(qp.name)} · 暂未建交</button>`).join("")}</div>
+        </details>` : "");
 
       const stories = Array.isArray(w.nationStories) ? w.nationStories : [];
       const filteredStories = ui.storyPolityFilter === "__all__" ? stories : stories.filter(s => s.polityId === ui.storyPolityFilter);
@@ -6735,6 +6834,10 @@ const AETHER_UI_MODULE = (() => {
             ${heading("家国故事集（本国 × 个人）","book",act("gen-nation-story","生成一篇本国故事","stars",p.id,"link"),"h3")}
             ${pStories.length ? pStories.map(st => `<div class="inset"><b>《${esc(st.title)}》· ${esc(st.roleTag)}</b>\n${esc(st.story)}</div>`).join("") : "<small>暂无本国家国故事，点右上角立刻生成。</small>"}
             ${act("edit","改名改制","quill",p.id)}
+            ${heading("本国视角下的对外关系","eye","","h3")}
+            ${E.getPolityPerspectiveRelations(w, p.id).map(r => `<div class="pov-quote" style="margin-bottom:4px">
+              <b>对 ${esc(r.otherName)}</b>（${esc(D.DIPLOMACY[r.status] || r.status)} · ${esc(r.label)} · 温度 ${r.tension > 0 ? "+" + r.tension : r.tension}）：${esc(r.myView)}${r.theirView ? `<br><span style="color:var(--soft)">对方回看：${esc(r.theirView)}</span>` : ""}
+            </div>`).join("") || "<small>暂未与其他国家缔结公开条约或直接对峙，可在下方直接发起外交行动。</small>"}
             ${others.length ? heading("国政外交与冲突","swords","","h3") + select("target","目标势力",others.map(o=>[o.id,o.name]),target.id) +
             `<div class="two">${[["ally","缔结同盟","shield"],["trade","跨海商约","book"],["spy","暗线策反","eye"],["embargo","实施禁运","ban"],["merge","合并联邦","crown"],["war","全面宣战","swords"]].map(([k,t,s])=>act("diplomacy",t,s,k,k==="war" ? "btn danger" : "btn")).join("")}</div>
               ${act("conflict","推演两势力决战冲突","swords",p.id,"btn primary")}` : ""}
@@ -7025,7 +7128,7 @@ const AETHER_UI_MODULE = (() => {
       session++; task++;
       ui.tab = "overview"; ui.sheet = null; ui.busy = ""; ui.branch = ""; ui.view.clear();
       ui.more = 10; ui.planes = false; ui.scroll = {}; ui.cueInFlight = ""; ui.pasted = ""; ui.recentStat = {};
-      ui.showAllKin = false; ui.autoTurns = 0; ui.ifCharId = "__auto__"; ui.ifIdeaSalt = 0; ui.aiIfIdeas = null; ui.autoBooted = false; ui.storyPolityFilter = "__all__";
+      ui.showAllKin = false; ui.autoTurns = 0; ui.ifCharId = "__auto__"; ui.ifIdeaSalt = 0; ui.aiIfIdeas = null; ui.autoBooted = false; ui.storyPolityFilter = "__all__"; ui.relFilterChar = "__auto__"; ui.dipFilterPolity = "__auto__";
       pendingSync = false;
       clearTimeout(syncDelay);
       clearTimeout(autoTimer);
@@ -7725,6 +7828,9 @@ const AETHER_UI_MODULE = (() => {
           return render();
         case "filter-rel-char":
           ui.relFilterChar = id || "__all__";
+          return render();
+        case "filter-dip-polity":
+          ui.dipFilterPolity = id || "__auto__";
           return render();
         case "gen-nation-story": return runGenNationStory(id);
         case "gen-family-history": return runGenFamilyHistory(id);

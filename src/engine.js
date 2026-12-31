@@ -611,9 +611,12 @@ const AETHER_ENGINE_MODULE = (() => {
       if (!ties.length) return "";
       const statusMap = { ally: "同盟", embargo: "禁运", war: "交战", vassal: "共治/附属", neutral: "中立" };
       return ties.map(d => {
-        const other = (world.polities || []).find(x => x.id === (d.fromId === polId ? d.toId : d.fromId));
+        const isFrom = d.fromId === polId;
+        const other = (world.polities || []).find(x => x.id === (isFrom ? d.toId : d.fromId));
         if (!other) return "";
         const base = `${statusMap[d.status] || d.label}:${other.name}(${d.label})`;
+        const pov = isFrom ? d.fromView : d.toView;
+        if (detailed && pov) return `${base}[本国视角:${pov.slice(0, 42)}]`;
         return detailed && d.secretAgenda ? `${base}[暗流:${d.secretAgenda.slice(0, 36)}]` : base;
       }).filter(Boolean).join("；");
     };
@@ -2432,14 +2435,14 @@ const AETHER_ENGINE_MODULE = (() => {
     world.diplomacy = world.diplomacy || [];
 
     const statusMeta = {
-      ally: { name: "缔结同盟", delta: 6, dipStatus: "ally", facetA: `与「${b.name}」正式结盟，双方商队与使节往来频繁。`, facetB: `与「${a.name}」缔结同盟，街巷议论新盟约带来的商机。` },
-      trade: { name: "签署跨海商约与互市", delta: 4, dipStatus: "ally", facetA: `与「${b.name}」互免关税，港口堆满来自对方行省的奇货。`, facetB: `与「${a.name}」互通商路，两地商行联手压低了紧俏物资市价。` },
-      spy: { name: "发起暗线策反与渗透", delta: 7, dipStatus: "embargo", facetA: `暗中向「${b.name}」派出密探与煽动者，对方边境人心浮动。`, facetB: `境内频现来历不明的密使与谣言，情报司怀疑与「${a.name}」有关。` },
-      embargo: { name: "宣布局部禁运与冷战", delta: 5, dipStatus: "embargo", facetA: `宣布对「${b.name}」实施禁运，边境关卡盘查趋严、物价波动。`, facetB: `遭「${a.name}」贸易禁运，民间商人与走私船暗流涌动。` },
-      war: { name: "爆发全面战争", delta: 12, dipStatus: "war", facetA: `与「${b.name}」进入战时状态，城内张贴征兵令与战报告示。`, facetB: `与「${a.name}」全面交战，前线军情与物资配给牵动全城。` },
-      merge: { name: "合并组建新联邦/共治体", delta: 16, dipStatus: "vassal", facetA: `与「${b.name}」打破旧界合并为共同体，双徽旗帜并悬城头。`, facetB: `已并入「${a.name}」共治体系，旧朝边界逐步消融。` },
-      neutral: { name: "恢复中立与停火", delta: 3, dipStatus: "neutral", facetA: `与「${b.name}」达成停火协议，边境渐归平静。`, facetB: `与「${a.name}」停止敌对，商旅重新试探通行。` }
-    }[nextStatus] || { name: "外交调整", delta: 3, dipStatus: "neutral", facetA: "", facetB: "" };
+      ally: { name: "缔结同盟", delta: 6, dipStatus: "ally", tension: 72, fromView: `将「${b.name}」视作战略同盟与重要外援，愿以互信与防务协同换取长远稳定。`, toView: `将「${a.name}」视作可靠盟友，正借盟约强化自身地缘筹码与边贸安全。`, publicStance: `双方互派常驻使节，宣布建立正式同盟与联防机制。`, secretAgenda: `两国朝野虽共谋互利，却也在暗中权衡盟约主导权与各自的核心利益底线。`, facetA: `与「${b.name}」正式结盟，双方商队与使节往来频繁。`, facetB: `与「${a.name}」缔结同盟，街巷议论新盟约带来的商机。` },
+      trade: { name: "签署跨海商约与互市", delta: 4, dipStatus: "ally", tension: 58, fromView: `看重「${b.name}」的市场与物资互补，借互免关税拉动本国财税与港口繁荣。`, toView: `欢迎「${a.name}」的商船与奇货，但也密切留意本土商行是否会被对方挤占份额。`, publicStance: `双向削减港口关税，保障对方商队在境内合法通行与贸易。`, secretAgenda: `两国商团正借自由通商渠道顺带打探彼此的军备与物价虚实。`, facetA: `与「${b.name}」互免关税，港口堆满来自对方行省的奇货。`, facetB: `与「${a.name}」互通商路，两地商行联手压低了紧俏物资市价。` },
+      spy: { name: "发起暗线策反与渗透", delta: 7, dipStatus: "embargo", tension: -62, fromView: `认为正面硬撼成本过高，决意以密探与分化手段从内部动摇「${b.name}」根基。`, toView: `察觉境内异动与谣言四起，高度怀疑「${a.name}」在背后煽风点火，已收紧边防与暗桩清查。`, publicStance: `表面仍维持冷淡接触，但边境盘查骤然趋严、双边互信跌至冰点。`, secretAgenda: `双方情报司已在暗处展开激烈反间谍与策反拉锯战。`, facetA: `暗中向「${b.name}」派出密探与煽动者，对方边境人心浮动。`, facetB: `境内频现来历不明的密使与谣言，情报司怀疑与「${a.name}」有关。` },
+      embargo: { name: "宣布局部禁运与冷战", delta: 5, dipStatus: "embargo", tension: -56, fromView: `决意以贸易封锁与经济施压迫使「${b.name}」让步，阻止关键战略物资流向对方。`, toView: `痛斥「${a.name}」的禁运霸权，一边筹谋对等反制，一边暗中开辟绕开封锁的走私与替代航线。`, publicStance: `正式封锁陆海商关并互指对方破坏秩序，双边公开贸易近乎停摆。`, secretAgenda: `民间走私船与灰市商团正借禁运暴利暗中穿行，两国内部主战派与商派分歧加剧。`, facetA: `宣布对「${b.name}」实施禁运，边境关卡盘查趋严、物价波动。`, facetB: `遭「${a.name}」贸易禁运，民间商人与走私船暗流涌动。` },
+      war: { name: "爆发全面战争", delta: 12, dipStatus: "war", tension: -92, fromView: `视「${b.name}」为不共戴天的头号死敌，已进入全面战时动员，誓以铁血分出胜负。`, toView: `将「${a.name}」列为最高战备仇敌，举国调兵遣将死守防线并伺机反扑。`, publicStance: `双方互下宣战布告、撤回全部使节，前线主力已进入全面交火状态。`, secretAgenda: `两军统帅都在评估奇袭补给线与拉拢第三方介入的窗口期。`, facetA: `与「${b.name}」进入战时状态，城内张贴征兵令与战报告示。`, facetB: `与「${a.name}」全面交战，前线军情与物资配给牵动全城。` },
+      merge: { name: "合并组建新联邦/共治体", delta: 16, dipStatus: "vassal", tension: 82, fromView: `将「${b.name}」纳入共同治理框架，着力整合双边法统、军政与航道资源。`, toView: `在并入「${a.name}」共治体系后，本土贵族与民众一边适应新制，一边争取地方自治话语权。`, publicStance: `宣布打破旧界合并为共治共同体，双徽旗帜并悬城头。`, secretAgenda: `旧朝遗老与新兴联治派围绕税权和官职分配仍在暗中博弈。`, facetA: `与「${b.name}」打破旧界合并为共同体，双徽旗帜并悬城头。`, facetB: `已并入「${a.name}」共治体系，旧朝边界逐步消融。` },
+      neutral: { name: "恢复中立与停火", delta: 3, dipStatus: "neutral", tension: 6, fromView: `暂缓与「${b.name}」的正面摩擦，选择休养生息并审慎观察对方后续动向。`, toView: `接受与「${a.name}」的停火休战，但仍未彻底放下戒心，边防暗哨保持常规值守。`, publicStance: `双方宣布停止敌对行动、恢复礼节性通使，商旅重新试探通行。`, secretAgenda: `表面言和之下，两国都在利用停火窗口重整军备与财库。`, facetA: `与「${b.name}」达成停火协议，边境渐归平静。`, facetB: `与「${a.name}」停止敌对，商旅重新试探通行。` }
+    }[nextStatus] || { name: "外交调整", delta: 3, dipStatus: "neutral", tension: 0, fromView: "", toView: "", publicStance: "", secretAgenda: "", facetA: "", facetB: "" };
 
     const label = String(customLabel || statusMeta.name).trim();
     const existing = world.diplomacy.find(d =>
@@ -2450,13 +2453,25 @@ const AETHER_ENGINE_MODULE = (() => {
       existing.toId = toId;
       existing.status = statusMeta.dipStatus;
       existing.label = label;
+      existing.tension = statusMeta.tension;
+      existing.fromView = statusMeta.fromView;
+      existing.toView = statusMeta.toView;
+      existing.publicStance = statusMeta.publicStance;
+      existing.secretAgenda = statusMeta.secretAgenda;
+      existing.historyNote = `${world.currentDateLabel || `复兴${world.currentYear || 488}年`}，双方正式${statusMeta.name}（${label}）。`;
     } else {
       world.diplomacy.push({
         id: uid("dip"),
         fromId,
         toId,
         status: statusMeta.dipStatus,
-        label
+        label,
+        tension: statusMeta.tension,
+        fromView: statusMeta.fromView,
+        toView: statusMeta.toView,
+        publicStance: statusMeta.publicStance,
+        secretAgenda: statusMeta.secretAgenda,
+        historyNote: `${world.currentDateLabel || `复兴${world.currentYear || 488}年`}，双方正式${statusMeta.name}（${label}）。`
       });
     }
 
@@ -2882,7 +2897,7 @@ const AETHER_ENGINE_MODULE = (() => {
       "你是《命定之诗》诸国地缘沙盘推演官。请基于当前诸国格局、执政人物客观性格/立场与现有外交关系，推演本季大陆上 3 起真实发生的【国家之间互动事件】（如特使密谈、商路争夺、边境摩擦、暗中军援、联姻试探、禁运反噬）。",
       OBJECTIVE_LORE_GUARD,
       "只输出严格合法纯 JSON（以 { 开头以 } 结尾）：",
-      '{"seasonTitle":"≤18字季报标题","summary":"≤70字总览","actions":[{"fromId":"政权A的id","toId":"政权B的id","kind":"summit|skirmish|smuggle|envoy|sanction","headline":"≤36字互动头条","effect":"≤28字局势影响","diplomacyStatus":"ally|embargo|war|neutral|keep"}]}'
+      '{"seasonTitle":"≤18字季报标题","summary":"≤70字总览","actions":[{"fromId":"政权A的id","toId":"政权B的id","kind":"summit|skirmish|smuggle|envoy|sanction","headline":"≤36字互动头条","effect":"≤28字局势影响","diplomacyStatus":"ally|embargo|war|neutral|keep","fromView":"≤40字政权A视角如何看待政权B","toView":"≤40字政权B视角如何看待政权A"}]}'
     ].join("\n");
     const userPrompt = [
       `当前历法：${world.currentDateLabel} · ${world.currentEraName}`,
@@ -2941,6 +2956,49 @@ const AETHER_ENGINE_MODULE = (() => {
     }).filter(Boolean).sort((a, b) => (b.tension || 0) + (b.trust || 0) - ((a.tension || 0) + (a.trust || 0)));
   }
 
+  // 按指定国家视角整理「本国眼中的诸国关系」（与角色视角关系簿一致，告别一团乱线！）
+  function getPolityPerspectiveRelations(world, polityId) {
+    const self = (world.polities || []).find(p => p.id === polityId);
+    if (!self) return [];
+    const dipOrder = { war: 0, embargo: 1, ally: 2, vassal: 3, neutral: 4 };
+    const defaultTension = { ally: 65, vassal: 55, war: -90, embargo: -55, neutral: 0 };
+    const defaultView = (status, label, otherName) => ({
+      war: `与「${otherName}」正处全面交战状态（${label}），视对方为当前头号军事威胁。`,
+      embargo: `与「${otherName}」陷入禁运与冷对峙（${label}），双方互信低迷、高度戒备。`,
+      ally: `将「${otherName}」视作战略同盟伙伴（${label}），维持商贸与防务协作。`,
+      vassal: `与「${otherName}」处于联邦共治/从属框架内（${label}），紧密联动军政事务。`,
+      neutral: `对「${otherName}」保持审慎观望态度（${label}），暂未倒向冲突或结盟。`
+    }[status] || `与「${otherName}」保持「${label || "常规"}」外交往来。`);
+    const ties = (world.diplomacy || []).filter(d => d && (d.fromId === polityId || d.toId === polityId));
+    return ties.map(d => {
+      const isFrom = d.fromId === polityId;
+      const otherId = isFrom ? d.toId : d.fromId;
+      const other = (world.polities || []).find(p => p.id === otherId);
+      if (!other) return null;
+      const status = d.status || "neutral";
+      const label = d.label || "外交互动";
+      const tension = Number.isFinite(Number(d.tension)) ? Number(d.tension) : (defaultTension[status] ?? 0);
+      const rawMy = isFrom ? (d.fromView || "") : (d.toView || "");
+      const rawTheir = isFrom ? (d.toView || "") : (d.fromView || "");
+      return {
+        dipId: d.id,
+        otherId,
+        otherName: other.name,
+        otherRegime: other.regime || "",
+        otherStatus: other.status || "",
+        otherLeader: Array.isArray(other.leaders) && other.leaders[0] ? `${other.leaders[0].name}（${other.leaders[0].title}）` : "",
+        status,
+        label,
+        tension,
+        myView: rawMy || d.publicStance || defaultView(status, label, other.name),
+        theirView: rawTheir || defaultView(status, label, self.name),
+        publicStance: d.publicStance || "",
+        secretAgenda: d.secretAgenda || "",
+        historyNote: d.historyNote || ""
+      };
+    }).filter(Boolean).sort((a, b) => (dipOrder[a.status] ?? 9) - (dipOrder[b.status] ?? 9) || Math.abs(b.tension) - Math.abs(a.tension));
+  }
+
   function applyWorldPoliticsTurn(world, turn) {
     if (!turn || !Array.isArray(turn.actions) || !turn.actions.length) return null;
     const touched = new Set();
@@ -2963,8 +3021,23 @@ const AETHER_ENGINE_MODULE = (() => {
       }
       if (a && b && ["ally", "embargo", "war", "neutral"].includes(act.diplomacyStatus)) {
         const dip = (world.diplomacy || []).find(d => (d.fromId === a.id && d.toId === b.id) || (d.fromId === b.id && d.toId === a.id));
-        if (dip) { dip.status = act.diplomacyStatus; dip.label = act.headline.slice(0, 16); }
-        else world.diplomacy.push({ id: uid("dip"), fromId: a.id, toId: b.id, status: act.diplomacyStatus, label: act.headline.slice(0, 16) });
+        if (dip) {
+          const sameDir = dip.fromId === a.id;
+          dip.status = act.diplomacyStatus;
+          dip.label = act.headline.slice(0, 16);
+          if (act.fromView) dip[sameDir ? "fromView" : "toView"] = String(act.fromView).trim().slice(0, 90);
+          if (act.toView) dip[sameDir ? "toView" : "fromView"] = String(act.toView).trim().slice(0, 90);
+        } else {
+          world.diplomacy.push({
+            id: uid("dip"),
+            fromId: a.id,
+            toId: b.id,
+            status: act.diplomacyStatus,
+            label: act.headline.slice(0, 16),
+            fromView: String(act.fromView || "").trim().slice(0, 90),
+            toView: String(act.toView || "").trim().slice(0, 90)
+          });
+        }
       }
     }
     // 同步为本季未直接卷入冲突的其他国家也更新一条当季内政/观望国史，让每个国家的历史都在流动！
@@ -3758,7 +3831,7 @@ const AETHER_ENGINE_MODULE = (() => {
     return 0;
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.7.1", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.7.2", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     if (!rawUrl) throw new Error("请先填写远程更新清单地址（version.json 的 http/https 链接）。");
     let parsedUrl;
@@ -3961,6 +4034,7 @@ const AETHER_ENGINE_MODULE = (() => {
     applyWorldPoliticsTurn,
     appendPolityHistory,
     getCharacterPerspectiveRelations,
+    getPolityPerspectiveRelations,
     ensureBranchPlayable,
     buildIfInterventionPrompts,
     interveneBranchLocally,
