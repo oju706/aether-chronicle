@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.11" && verJson.tag === "v5.1.11" && E.compareSemver("5.1.12", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.2.0" && verJson.tag === "v5.2.0" && E.compareSemver("5.2.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.11" && bundled.includes('CURRENT_VERSION = "5.1.11"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.2.0" && bundled.includes('CURRENT_VERSION = "5.2.0"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -669,8 +669,8 @@ assert(country(dynasty,"lusentia").settlements[0].lord==="旧政权旧主（已�
   country(dynasty,"berens").lifecycle==="fallen" && country(dynasty,"sahra").lifecycle==="active" &&
   country(dynasty,"norsgard").lifecycle==="reformed","明示覆灭、状态推断、否定及自续分开处理");
 const bundle5 = E.compileWorldbookPromptBundle(republic);
-assert(Object.keys(bundle5).sort().join()==="characters,flatFallback,overview,polities,temporal" && !bundle5.polities[past.id] &&
-  bundle5.temporal==="" && bundle5.overview.includes("已覆灭政权") && bundle5.overview.includes(newNation.name) && bundle5.overview.includes("严禁") &&
+assert(Object.keys(bundle5).sort().join()==="characters,flatFallback,mvuPlot,mvuUpdate,overview,polities,temporal" && !bundle5.polities[past.id] &&
+  bundle5.temporal==="" && bundle5.mvuPlot==="" && bundle5.mvuUpdate==="" && bundle5.overview.includes("已覆灭政权") && bundle5.overview.includes(newNation.name) && bundle5.overview.includes("严禁") &&
   !bundle5.overview.includes("异线渗漏") && !bundle5.overview.includes("时空异动"), "世界书合法结构，已覆灭政权只作历史，无未激活时空项");
 assert(bundle5.polities[court.id].text.includes(charter) && !bundle5.polities[court.id].text.includes("凤凰王") &&
   bundle5.polities[newNation.id].text.includes(newNation.customLore) && bundle5.flatFallback.includes(newNation.customLore) &&
@@ -1523,4 +1523,136 @@ assert(hudTestHost.saved().chronicle.length > 0, "本楼同步后正常写入编
 hudTestHost.win.__aetherChronicleDispose();
 
 console.log("[PASS] 19. API 调用与本楼已记载实时提示胶囊 + 热更新 0ms 秒开与全链路性能优化验收通过");
-console.log("\nALL 19 v5.1.11 VERIFICATION SUITES PASSED!");
+
+// ===== 20. 原卡 MVU 时空变量任务体系（2条并发）+ 友军/中立/敌对与隔空4形态 + 未来互动星轨图 + MVU/正文出场同步 =====
+// 20A. 最多 2 条并发上限 + 敌对/友军/中立 + 4 形态（非降临态默认不在现世）+ 自动建立彼岸牵制连线
+const w20 = world41();
+const figEnemy = E.spawnTemporalAdversary(w20, "future", { stance: "hostile", presenceMode: "echo", futureYear: 512, polityId: "lusentia", name: "灰烬执政·瓦伦" });
+const figAlly = E.spawnTemporalAdversary(w20, "future", { stance: "ally", presenceMode: "echo", futureYear: 512, polityId: "lusentia", name: "星轨守望者·伊芙琳" });
+const figThirdBlocked = E.spawnTemporalAdversary(w20, "past", { stance: "neutral", presenceMode: "remote", polityId: "solentis", name: "超限第三人" });
+assert(figEnemy && figAlly && !figThirdBlocked, "活跃时空变量任务严格限制最多 2 条并发，第 3 条被友好拦截");
+assert(figEnemy.stance === "hostile" && figAlly.stance === "ally" && figEnemy.presenceMode === "echo" && figAlly.presenceMode === "echo",
+  "正确初始化敌对/友军立场与「隔空回响」非降临形态");
+assert(figAlly.counterTargetId === figEnemy.id && figEnemy.counterTargetId === figAlly.id, "场上敌友并存时自动建立彼岸互相牵制连线");
+assert(w20.characters[figEnemy.characterId].present === false && w20.characters[figAlly.characterId].present === false,
+  "非实体降临形态下角色不虚标为已在现世在场");
+
+// 20B. 未来互动星轨图 SVG（横/竖双布局完整输出节点、通道与牵制连线）
+const V20 = vm.runInContext("AETHER_VISUALS_MODULE", ctx);
+const orbitH = V20.renderTemporalOrbitSvg(w20, { orientation: "horizontal", selectedId: figAlly.id });
+const orbitV = V20.renderTemporalOrbitSvg(w20, { orientation: "vertical", selectedId: figEnemy.id });
+assert(orbitH.includes("未来互动星轨图") && orbitH.includes("灰烬执政·瓦伦") && orbitH.includes("星轨守望者·伊芙琳") &&
+  orbitH.includes("彼岸互相牵制") && orbitH.includes("信物/传讯") && orbitV.includes("现世核心锚点"),
+  "未来互动星轨图 SVG 双端横竖布局完整渲染现世锚点、敌友节点、隔空通道与彼岸牵制线");
+
+// 20C. 友军隔空援助削弱敌方根基 + 现世政权改制触发金色反噬 + 隔空断根基直接「隔空瓦解」结案入史（人无需降临！）
+const baseBefore = figEnemy.quest.enemyBase;
+const aidRes = E.interactTemporalFigure(w20, figAlly.id, "aid");
+assert(aidRes && figAlly.quest.allySupport > 55 && figEnemy.quest.enemyBase < baseBefore,
+  "友军隔空援助同步提升协力度并在彼岸削弱敌方根基");
+E.applyChroniclerExtract(w20, {
+  title: "卢森提亚宪政改制",
+  polityChanges: [{ id: "lusentia", lifecycle: "reformed", newName: "星叶民主联邦", newRegime: "议会联邦", newStatus: "新政稳固" }]
+}, "改制");
+assert(figEnemy.quest.dispatches.some(d => d.dir === "backlash" && d.text.includes("星叶民主联邦")),
+  "现世政权改制自动对依托该国的敌对时空任务触发金色因果反噬");
+// 继续现世断其根基直至归零 → 无需降临直接「隔空瓦解」结案！
+let undRes = null;
+for (let i = 0; i < 4 && figEnemy.status === "active"; i++) {
+  undRes = E.interactTemporalFigure(w20, figEnemy.id, "undermine");
+}
+assert(undRes?.resolved && figEnemy.status === "dissolved" && w20.chronicle.some(e => e.title.includes("隔空瓦解")),
+  "敌方根基归零后在未降临状态下直接「隔空瓦解」结案并写入编年正史");
+
+// 20D. 摇摆中立者通过隔空筹码拉拢转化为友军（并发槽已腾出 1 个！）
+const figNeut = E.spawnTemporalAdversary(w20, "past", { stance: "neutral", presenceMode: "proxy", polityId: "solentis", name: "时砂鉴物师·马库斯" });
+assert(figNeut && figNeut.stance === "neutral" && figNeut.presenceMode === "proxy", "结案一条后腾出并发槽位，成功引入摇摆中立代理任务");
+E.interactTemporalFigure(w20, figNeut.id, "parley");
+const convRes = E.interactTemporalFigure(w20, figNeut.id, "parley");
+assert(convRes?.converted && figNeut.stance === "ally", "摇摆中立者协力意向满 65% 后成功转化为跨时代友军");
+
+// 20E. 标准原卡 MVU 变量任务双条目（[mvu_plot] + [mvu_update] JSON Patch）与无任务 0 Token 验证
+const b20 = E.compileWorldbookPromptBundle(w20);
+assert(b20.mvuPlot.includes("星轨守望者·伊芙琳") && b20.mvuPlot.includes("隔空回响") &&
+  b20.mvuUpdate.includes("/事件/虚海纪年任务/进行中/") && b20.mvuUpdate.includes("JSON Patch"),
+  "有活跃时空任务时动态编译 [mvu_plot] 引导与 [mvu_update] JSON Patch 更新规则");
+const payload20 = E.buildMvuTemporalQuestPayload(w20);
+assert(payload20 && payload20.版本 === "5.2.0" && payload20.进行中["星轨守望者·伊芙琳"]?.阵营 === "友军",
+  "buildMvuTemporalQuestPayload 生成规范中文 MVU 变量结构");
+
+// 20F. 反向同步 MVU 变量任务 Patch + MVU 关系列表在场瞬间切「实体降临」+ 正文 {角色名}(状态) 自动同步出场！
+const mvuSimStat = {
+  世界: { 当前地点: "白焰港" },
+  关系列表: {
+    "伊芙琳": { 姓名: "星轨守望者·伊芙琳", 在场: true, 状态: "警惕" }
+  },
+  事件: {
+    虚海纪年任务: {
+      版本: "5.2.0",
+      进行中: {
+        "时砂鉴物师·马库斯": {
+          阶段: 3, 线索度: 85, 友军协力: 90, 形态: "隔空代理",
+          已查明线索: ["旧港钟楼暗格藏有古纪商契"]
+        }
+      }
+    }
+  }
+};
+const storyLine20 = "{新登场密使·凯尔}(冷笑)「你们终于查到这里了。」\n{战况总览}(系统)";
+E.syncFromMvuStatData(w20, mvuSimStat, 10, "fp20", storyLine20);
+assert(figAlly.presenceMode === "manifest" && figAlly.encounterStage === "engaged" && figAlly.quest.stage >= 3,
+  "MVU 关系列表标记人物在场后，对应时空任务 0 延迟自动切换为「实体降临」并推进至第 3 幕");
+assert(figNeut.quest.stage === 3 && figNeut.quest.clueProgress === 85 && figNeut.inWorldKnown.includes("旧港钟楼暗格藏有古纪商契"),
+  "反向精准吸收 MVU Patch 对阶段、线索度与已查明线索的更新");
+const newStoryChar = Object.values(w20.characters).find(c => c.name === "新登场密使·凯尔");
+assert(newStoryChar && newStoryChar.present === true && newStoryChar.mvuMood === "冷笑" &&
+  !Object.values(w20.characters).some(c => c.name === "战况总览"),
+  "自动识别正文 {角色名}(状态) 同步新出场剧情角色并严格过滤 {战况总览} 等系统面板词");
+
+// 全部结案后：mvuPlot / mvuUpdate 自动归空（0 Token），payload 返回 null
+E.resolveTemporalAdversary(w20, figAlly.id, "allied");
+E.resolveTemporalAdversary(w20, figNeut.id, "allied");
+const b20Empty = E.compileWorldbookPromptBundle(w20);
+assert(b20Empty.mvuPlot === "" && b20Empty.mvuUpdate === "" && E.buildMvuTemporalQuestPayload(w20) === null,
+  "所有时空变量任务结案后 [mvu_plot]/[mvu_update] 自动清空为 0 Token 且 MVU 节点自动撤除");
+
+// 20G. 真实宿主桥接验证：开启活跃时空任务后写入 stat_data.事件.虚海纪年任务 与双条目世界书，结案后干净移除且原卡其他字段引用级 0 改动
+const mvuHost20 = host5({
+  extra: ({ state, helper }) => {
+    const data20 = i => state.floors.get(i) || { stat_data: { 世界: Object.freeze({ 当前地点: "珍珠湾" }), 主角: Object.freeze({ 姓名: "晏澄" }) }, neighbor: { keep: "原值" } };
+    const stat20 = opts => opts.type === "message" ? data20(opts.message_id) : {};
+    helper.getVariables = stat20;
+    helper.Mvu.getMvuData = stat20;
+    helper.updateVariablesWith = (fn, opt) => {
+      const prev = stat20(opt), next = fn(prev);
+      assert(opt.type === "message" && prev.neighbor === next.neighbor &&
+        prev.stat_data.世界 === next.stat_data.世界 && prev.stat_data.主角 === next.stat_data.主角,
+        "MVU 任务写入严格隔离在 stat_data.事件.虚海纪年任务，原卡字段 0 改动");
+      state.floors.set(opt.message_id, next);
+      return next;
+    };
+  }
+});
+await mvuHost20.flush();
+assert(!mvuHost20.state.floors.get(1)?.stat_data?.事件?.虚海纪年任务 &&
+  !mvuHost20.state.book.some(e => e.name.includes("时空任务")),
+  "无活跃时空任务时宿主保持 0 写入 stat_data 与 0 MVU 世界书条目");
+mvuHost20.click("open");
+mvuHost20.submit("spawn-adv", { origin: "future", stance: "ally", presenceMode: "echo", futureYear: 515, polityId: "solentis", advName: "未来信使·林恩", useAi: false });
+await mvuHost20.flush();
+const f1Sd = mvuHost20.state.floors.get(1)?.stat_data;
+assert(f1Sd?.事件?.虚海纪年任务?.进行中?.["未来信使·林恩"]?.阵营 === "友军" && f1Sd?.世界?.当前地点 === "珍珠湾",
+  "开启时空变量任务后自动写入隔离键 stat_data.事件.虚海纪年任务，且原卡 stat_data 字段完好无损");
+assert(mvuHost20.state.book.some(e => e.name === "[mvu_plot][虚海纪年仪]时空任务引导") &&
+  mvuHost20.state.book.some(e => e.name === "[mvu_update][虚海纪年仪]时空任务更新"),
+  "动态世界书自动挂载与任务助手同款的 [mvu_plot] 与 [mvu_update] 双条目");
+const createdId20 = mvuHost20.saved().temporalAdversaries[0].id;
+mvuHost20.click("adv-resolve", createdId20 + "|allied");
+await mvuHost20.flush();
+assert(!mvuHost20.state.floors.get(1)?.stat_data?.事件?.虚海纪年任务 &&
+  !mvuHost20.state.book.some(e => e.name.includes("时空任务")),
+  "时空任务结案后自动清理 stat_data.事件.虚海纪年任务 与双条目世界书，恢复 0 占用");
+mvuHost20.win.__aetherChronicleDispose();
+
+console.log("[PASS] 20. 原卡 MVU 时空变量任务（2条并发）+ 敌友中立与隔空4形态 + 未来互动星轨图 + MVU/正文出场即时同步全通过");
+console.log("\nALL 20 v5.2.0 VERIFICATION SUITES PASSED!");

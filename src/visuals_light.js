@@ -686,5 +686,137 @@ const AETHER_VISUALS_MODULE = (() => {
     </svg>`;
   }
 
-  return { esc, icon, crest, dial, rankCharacters, renderFactionConstellationSvg, renderLineageTreeSvg, renderChroniclePanoramaSvg, triggerShatterBurst };
+  // ===== v5.2.0 未来互动星轨图 SVG（双端自动横/竖布局：现世锚点 ↔ 未来/过去敌友中立节点 + 隔空/代理/降临/反噬虚海通道）=====
+  function renderTemporalOrbitSvg(world, opts = {}) {
+    const figures = (world?.temporalAdversaries || []).filter(a => a && a.status === "active").slice(0, 4);
+    const vertical = opts.orientation === "vertical";
+    const selectedId = opts.selectedId || figures[0]?.id || "";
+    const short = (s, n) => { const str = String(s || "").trim(); return str.length > n ? str.slice(0, n - 1) + "…" : str; };
+    const stanceCol = { hostile: "#e26d6b", ally: "#8fcdbb", neutral: "#c4b2d9" };
+    const stanceBg = { hostile: "rgba(226,109,107,.16)", ally: "rgba(143,205,187,.16)", neutral: "rgba(196,178,217,.16)" };
+    const stanceLbl = { hostile: "敌对", ally: "友军", neutral: "中立" };
+    const modeMeta = {
+      remote: { label: "本时代观测", stroke: "#8aa0b8", dash: "2 5", width: 1.5, tag: "观测中" },
+      echo: { label: "隔空回响", stroke: "#6eb8f5", dash: "6 4", width: 2.1, tag: "信物/传讯" },
+      proxy: { label: "隔空代理", stroke: "#e8be6b", dash: "8 3 2 3", width: 2.2, tag: "暗线代理" },
+      manifest: { label: "实体降临", stroke: "#e26d6b", dash: "", width: 2.8, tag: "已降临现世" }
+    };
+
+    const presentYear = world?.currentDateLabel || `复兴纪元 ${world?.currentYear || 488} 年`;
+    const presentLoc = world?.currentLocation || "阿斯塔利亚";
+    const W = vertical ? 360 : 760;
+    const H = vertical ? (figures.length ? 166 + figures.length * 144 : 210) : 284;
+
+    if (!figures.length) {
+      return `<svg class="pano-svg fit" width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="未来互动星轨图">
+        <rect x="8" y="8" width="${W - 16}" height="${H - 16}" rx="10" fill="var(--stage)" stroke="var(--line)" stroke-dasharray="4 4"/>
+        <circle cx="${W / 2}" cy="${H / 2 - 14}" r="30" fill="rgba(214,183,124,.12)" stroke="#d6b77c" stroke-width="1.6"/>
+        <text x="${W / 2}" y="${H / 2 - 16}" text-anchor="middle" font-size="13" font-weight="700" fill="#d6b77c">现世锚点</text>
+        <text x="${W / 2}" y="${H / 2 + 2}" text-anchor="middle" font-size="10.5" fill="var(--soft)">${esc(short(presentYear, 16))}</text>
+        <text x="${W / 2}" y="${H / 2 + 44}" text-anchor="middle" font-size="12.5" fill="var(--ink)">当前虚海平静（0 / 2 活跃时空变量任务）</text>
+        <text x="${W / 2}" y="${H / 2 + 65}" text-anchor="middle" font-size="11" fill="var(--faint)">可从下方引入敌对来客、跨时代友军或摇摆观察者，无需肉身降临即可隔空互动</text>
+      </svg>`;
+    }
+
+    const pBox = vertical
+      ? { x: 24, y: 18, w: W - 48, h: 74 }
+      : { x: 24, y: Math.round(H / 2 - 58), w: 204, h: 116 };
+
+    const cards = figures.map((f, idx) => {
+      const stance = stanceCol[f.stance] ? f.stance : "hostile";
+      const mode = modeMeta[f.presenceMode] ? f.presenceMode : "echo";
+      const q = f.quest || { stage: 1, clueProgress: 0, enemyBase: 80, allySupport: 0, dispatches: [] };
+      const hasBacklash = (q.dispatches || []).some(d => d.dir === "backlash");
+      const box = vertical
+        ? { x: 24, y: 146 + idx * 142, w: W - 48, h: 114 }
+        : { x: 468, y: figures.length === 1 ? Math.round(H / 2 - 62) : (22 + idx * 130), w: 268, h: 116 };
+      return { f, stance, mode, q, hasBacklash, box, idx };
+    });
+
+    const linesSvg = [];
+    for (const item of cards) {
+      const { f, stance, mode, hasBacklash, box } = item;
+      const m = modeMeta[mode];
+      const strokeColor = mode === "manifest" ? stanceCol[stance] : m.stroke;
+      let dPath = "", lx = 0, ly = 0;
+      if (vertical) {
+        const sx = pBox.x + pBox.w / 2, sy = pBox.y + pBox.h;
+        const tx = box.x + box.w / 2, ty = box.y;
+        const cy = (sy + ty) / 2;
+        dPath = `M${sx} ${sy} C${sx} ${cy}, ${tx} ${cy}, ${tx} ${ty}`;
+        lx = tx; ly = ty - 14;
+      } else {
+        const sx = pBox.x + pBox.w, sy = pBox.y + pBox.h / 2;
+        const tx = box.x, ty = box.y + box.h / 2;
+        const mx = (sx + tx) / 2;
+        dPath = `M${sx} ${sy} C${mx} ${sy}, ${mx} ${ty}, ${tx} ${ty}`;
+        lx = mx; ly = (sy + ty) / 2 - 8;
+      }
+      linesSvg.push(`<g data-act="select-temporal" data-id="${esc(f.id)}" role="button" tabindex="0" style="cursor:pointer">
+        <path d="${dPath}" fill="none" stroke="${strokeColor}" stroke-width="${m.width}" stroke-dasharray="${m.dash}" opacity=".9"/>
+        ${hasBacklash ? `<path d="${dPath}" fill="none" stroke="#f0c975" stroke-width="1.3" stroke-dasharray="3 6" opacity=".85"/>` : ""}
+        <rect x="${lx - 48}" y="${ly - 11}" width="96" height="19" rx="9" fill="var(--base)" stroke="${strokeColor}" stroke-width="1"/>
+        <text x="${lx}" y="${ly + 2}" text-anchor="middle" font-size="10.5" font-weight="600" fill="${strokeColor}">${esc(m.tag)}${hasBacklash ? "·反噬" : ""}</text>
+      </g>`);
+    }
+
+    // 彼岸内部牵制连线（友军 ↔ 敌对）
+    if (cards.length >= 2) {
+      const a = cards[0], b = cards[1];
+      const linked = a.f.counterTargetId === b.f.id || b.f.counterTargetId === a.f.id || (a.stance !== b.stance && (a.stance === "ally" || b.stance === "ally"));
+      if (linked) {
+        const dPeer = vertical
+          ? `M${a.box.x + a.box.w - 28} ${a.box.y + a.box.h} L${b.box.x + b.box.w - 28} ${b.box.y}`
+          : `M${a.box.x + a.box.w / 2} ${a.box.y + a.box.h} L${b.box.x + b.box.w / 2} ${b.box.y}`;
+        const px = vertical ? a.box.x + a.box.w - 78 : a.box.x + a.box.w / 2;
+        const py = vertical ? (a.box.y + a.box.h + b.box.y) / 2 + 4 : (a.box.y + a.box.h + b.box.y) / 2 + 4;
+        linesSvg.push(`<g pointer-events="none">
+          <path d="${dPeer}" fill="none" stroke="#8fcdbb" stroke-width="1.8" stroke-dasharray="4 3"/>
+          <text x="${px}" y="${py}" text-anchor="middle" font-size="10" font-weight="700" fill="#8fcdbb">彼岸互相牵制</text>
+        </g>`);
+      }
+    }
+
+    const presentNode = `<g>
+      <rect x="${pBox.x}" y="${pBox.y}" width="${pBox.w}" height="${pBox.h}" rx="10" fill="var(--stage)" stroke="#d6b77c" stroke-width="2"/>
+      <rect x="${pBox.x}" y="${pBox.y}" width="${pBox.w}" height="${pBox.h}" rx="10" fill="rgba(214,183,124,.1)"/>
+      <text x="${pBox.x + 14}" y="${pBox.y + 22}" font-size="11" font-weight="700" fill="#d6b77c" letter-spacing="1">现世核心锚点 · MVU 同步</text>
+      <text x="${pBox.x + 14}" y="${pBox.y + 44}" font-size="14" font-weight="700" fill="var(--ink)">${esc(short(world?.currentEraName || "复兴纪元", 12))}</text>
+      <text x="${pBox.x + 14}" y="${pBox.y + 62}" font-size="11" fill="var(--soft)">${esc(short(presentYear, 18))} · ${esc(short(presentLoc, 10))}</text>
+      ${!vertical ? `<text x="${pBox.x + 14}" y="${pBox.y + 88}" font-size="10.5" fill="var(--faint)">并发时空变量任务：${figures.length} / 2</text>
+      <text x="${pBox.x + 14}" y="${pBox.y + 104}" font-size="10.5" fill="#8fcdbb">现世改制/易主将实时反噬敌方</text>` : ""}
+    </g>`;
+
+    const figNodes = cards.map(({ f, stance, mode, q, box }) => {
+      const col = stanceCol[stance];
+      const bg = stanceBg[stance];
+      const isSel = f.id === selectedId;
+      const metricLabel = stance === "hostile" ? `根基 ${q.enemyBase}%` : `协力 ${q.allySupport}%`;
+      const metricVal = stance === "hostile" ? q.enemyBase : q.allySupport;
+      const barW = Math.max(8, Math.round((box.w - 32) * (Math.max(0, Math.min(100, metricVal)) / 100)));
+      return `<g class="pano-node" data-act="select-temporal" data-id="${esc(f.id)}" role="button" tabindex="0" transform="translate(${box.x} ${box.y})">
+        <title>${esc(f.name)}（${esc(stanceLbl[stance])} · ${esc(modeMeta[mode].label)} · 第${q.stage}/4幕）</title>
+        <rect width="${box.w}" height="${box.h}" rx="9" fill="var(--stage)" stroke="${col}" stroke-width="${isSel ? 2.6 : 1.5}"/>
+        <rect width="${box.w}" height="${box.h}" rx="9" fill="${bg}"/>
+        <rect width="5" height="${box.h}" rx="2" fill="${col}"/>
+        <text x="15" y="21" font-size="10.5" font-weight="700" fill="${col}">${esc(f.origin === "past" ? "过去" : "未来")} · ${esc(stanceLbl[stance])} · ${esc(modeMeta[mode].label)} · 第${q.stage}/4幕</text>
+        <text x="15" y="43" font-size="14" font-weight="700" fill="var(--ink)">${esc(short(f.name, 14))}</text>
+        <text x="15" y="61" font-size="11" fill="var(--soft)">${esc(short(f.originDateLabel, 16))} → ${esc(short(f.targetCityName, 10))}</text>
+        <text x="15" y="80" font-size="10.5" fill="var(--faint)">线索 ${q.clueProgress}% · ${esc(metricLabel)} · ${esc(short(q.stageTitle, 9))}</text>
+        <rect x="15" y="90" width="${box.w - 32}" height="7" rx="3.5" fill="rgba(255,255,255,.12)"/>
+        <rect x="15" y="90" width="${barW}" height="7" rx="3.5" fill="${col}"/>
+      </g>`;
+    }).join("");
+
+    return `<svg class="pano-svg fit" width="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="未来互动星轨图">
+      <g pointer-events="none" opacity=".25">
+        ${series(28, i => `<circle cx="${(i * 173 + 19) % (W - 12)}" cy="${(i * 97 + 13) % (H - 12)}" r="${i % 4 ? 0.9 : 1.5}" fill="#d6b77c"/>`)}
+      </g>
+      ${linesSvg.join("")}
+      ${presentNode}
+      ${figNodes}
+    </svg>`;
+  }
+
+  return { esc, icon, crest, dial, rankCharacters, renderFactionConstellationSvg, renderLineageTreeSvg, renderChroniclePanoramaSvg, renderTemporalOrbitSvg, triggerShatterBurst };
 })();

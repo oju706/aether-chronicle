@@ -251,6 +251,7 @@
     const token = floorToken();
     lastPrune = null;
     await removeFloorKeys(0, readChat().length - 1, () => !disposed && token === floorToken());
+    try { await syncMvuTemporalQuestNode(null, false); } catch (_) {}
   }
   async function commitFloorArchive(world, bundle, retentionFloors = 15, isCurrent = () => true) {
     const update = getThApi("updateVariablesWith");
@@ -382,28 +383,72 @@
     const archive = getThApi("getVariables")?.(opt)?.aether_chronicle || getThApi("Mvu")?.getMvuData?.(opt)?.aether_chronicle;
     return archive?.world?.chatId === activeBook.chat ? archive : null;
   }
-  const ownEntry = e => String(e?.name || "").startsWith(BOOK_PREFIX);
+  const ownEntry = e => {
+    const nm = String(e?.name || "");
+    return nm.startsWith(BOOK_PREFIX) || nm.startsWith("[mvu_plot]" + BOOK_PREFIX) || nm.startsWith("[mvu_update]" + BOOK_PREFIX);
+  };
   function dynamicTemplate(kind, id) {
     // id 只作为 JSON 字符串常量使用，封住模板结束符和宿主宏。
     const key = JSON.stringify(String(id || "")).replace(/[<>{}%]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
-    const path = kind === "overview" ? "?.overview" : kind === "temporal" ? "?.temporal" : `?.${kind}?.[${key}]?.text`;
+    const path = kind === "overview" ? "?.overview"
+      : kind === "temporal" ? "?.temporal"
+      : kind === "mvuPlot" ? "?.mvuPlot"
+      : kind === "mvuUpdate" ? "?.mvuUpdate"
+      : `?.${kind}?.[${key}]?.text`;
     return `<%- (() => { try { const aether_chronicle = typeof window !== "undefined" && window.__aetherChronicleArchive?.(); const text = aether_chronicle?.prompt${path}; return typeof text === "string" ? text : ""; } catch { return ""; } })() %>`;
   }
   function worldbookPlan(bundle, opts) {
-    const rows = [["现世概况与法则", "constant", [], "overview"]];
+    const rows = [[BOOK_PREFIX + "现世概况与法则", "constant", [], "overview"]];
     if (bundle.temporal && String(bundle.temporal).trim()) {
-      rows.push(["时空异动与战局", "constant", [], "temporal"]);
+      rows.push([BOOK_PREFIX + "时空异动与战局", "constant", [], "temporal"]);
     }
-    for (const p of Object.values(bundle.polities)) rows.push(["政权·" + p.name, opts.polityTrigger === "constant" ? "constant" : "selective", p.keys, "polities", p.id]);
-    if (opts.enableCharEntries !== false) for (const c of Object.values(bundle.characters)) rows.push(["人物·" + c.name, "selective", c.keys, "characters", c.id]);
-    return rows.map(([title, type, keys, kind, id], i) => ({
-      name: BOOK_PREFIX + title, enabled: true,
+    if (opts.mvuQuestSync !== false && bundle.mvuPlot && String(bundle.mvuPlot).trim()) {
+      rows.push(["[mvu_plot]" + BOOK_PREFIX + "时空任务引导", "constant", [], "mvuPlot"]);
+    }
+    if (opts.mvuQuestSync !== false && bundle.mvuUpdate && String(bundle.mvuUpdate).trim()) {
+      rows.push(["[mvu_update]" + BOOK_PREFIX + "时空任务更新", "constant", [], "mvuUpdate"]);
+    }
+    for (const p of Object.values(bundle.polities)) rows.push([BOOK_PREFIX + "政权·" + p.name, opts.polityTrigger === "constant" ? "constant" : "selective", p.keys, "polities", p.id]);
+    if (opts.enableCharEntries !== false) for (const c of Object.values(bundle.characters)) rows.push([BOOK_PREFIX + "人物·" + c.name, "selective", c.keys, "characters", c.id]);
+    return rows.map(([fullName, type, keys, kind, id], i) => ({
+      name: fullName, enabled: true,
       strategy: { type, keys, keys_secondary: { logic: "and_any", keys: [] }, scan_depth: "same_as_global" },
       content: dynamicTemplate(kind, id),
       position: { type: "after_character_definition", role: "system", depth: 4, order: 99700 + i },
       probability: 100, recursion: { prevent_incoming: true, prevent_outgoing: true, delay_until: null },
       effect: { sticky: null, cooldown: null, delay: null }
     }));
+  }
+  let lastMvuQuestSig = "";
+  async function syncMvuTemporalQuestNode(payload, enabled = true) {
+    if (disposed || cleaned || isMvuBusy()) return false;
+    const update = getThApi("updateVariablesWith");
+    const [id] = aiFloors(1);
+    if (!update || id == null) return false;
+    const opt = messageOption(id);
+    const curVars = getThApi("getVariables")?.(opt) || {};
+    const curSd = curVars.stat_data;
+    if (!curSd || typeof curSd !== "object") return false;
+    const hasExisting = Boolean(curSd["事件"] && typeof curSd["事件"] === "object" && Object.hasOwn(curSd["事件"], "虚海纪年任务"));
+    // 无活跃任务且原 stat_data 本来就没有本插件节点时，严格保持 0 写入！
+    if ((!enabled || !payload) && !hasExisting) { lastMvuQuestSig = ""; return false; }
+    const sig = JSON.stringify([getChatIdSafe(), id, enabled ? payload : null]);
+    if (sig === lastMvuQuestSig) return true;
+    await update(vars => {
+      if (disposed || cleaned || isMvuBusy() || !vars?.stat_data || typeof vars.stat_data !== "object") return vars;
+      const nextSd = { ...vars.stat_data };
+      const ev = nextSd["事件"] && typeof nextSd["事件"] === "object" && !Array.isArray(nextSd["事件"]) ? { ...nextSd["事件"] } : {};
+      if (!enabled || !payload) {
+        if (!Object.hasOwn(ev, "虚海纪年任务")) return vars;
+        delete ev["虚海纪年任务"];
+      } else {
+        ev["虚海纪年任务"] = AETHER_ENGINE_MODULE.deepClone(payload);
+      }
+      nextSd["事件"] = ev;
+      return { ...vars, stat_data: nextSd };
+    }, opt);
+    lastMvuQuestSig = sig;
+    return true;
   }
   async function purgeWorldbookEntries() {
     activeBook = null;
@@ -464,7 +509,7 @@
 
   const tavernBridge = {
     DEDICATED_BOOK, findDedicatedBook, targetWorldbook, detectCardEligibility, allowCurrentCard,
-    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, isMvuBusy, floorToken, aiFloorMeta,
+    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, syncMvuTemporalQuestNode, isMvuBusy, floorToken, aiFloorMeta,
     bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() &&
       activeBook.name === (activeBook.isDedicated ? findDedicatedBook() : primaryBook()) && supportsTemplates(),
     activeBookName: () => activeBook?.name || "",
@@ -915,6 +960,19 @@
       }
       return blocks.join("\n\n");
     },
+    getLatestAiMessageText(maxChars = 8000) {
+      const chat = getStContext()?.chat;
+      if (Array.isArray(chat) && chat.length) {
+        for (let i = chat.length - 1; i >= 0; i--) {
+          const m = chat[i];
+          if (!visible(m) || isUser(m) || (m.role && m.role !== "assistant")) continue;
+          const body = bodyOf(m);
+          if (body) return body.slice(-maxChars);
+        }
+        return "";
+      }
+      return tavernBridge.getRecentChatText(1, { maxTotal: maxChars });
+    },
     getLatestUserInput() {
       try {
         const ta = hostWin.document.getElementById("send_textarea");
@@ -1001,7 +1059,7 @@
   bindEvent(tEv.GENERATION_STOPPED || "generation_stopped", external(() => app.handleGenerationEnded(false)));
   bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => {
     busyDepth = 0; settling = false; clearTimeout(settleTimer);
-    activeBook = lastPrune = null; lastBookSignature = "";
+    activeBook = lastPrune = null; lastBookSignature = ""; lastMvuQuestSig = "";
     cancelOwnCalls(); clearMemory(); app.handleChatChanged();
   });
   let historyTimer = null;

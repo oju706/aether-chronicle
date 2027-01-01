@@ -707,6 +707,7 @@ const AETHER_UI_MODULE = (() => {
       s.autoRealtimeSync = s.autoRealtimeSync !== false;
       s.autoTurnDrama = s.autoTurnDrama !== false;
       s.ecosystemYield = s.ecosystemYield !== false;
+      s.mvuQuestSync = s.mvuQuestSync !== false;
       s.showStoryBar = s.showStoryBar !== false;
       s.showApiNotices = s.showApiNotices !== false;
       s.autoSyncEvery = Math.trunc(E.clamp(s.autoSyncEvery ?? 1, 1, 5));
@@ -814,9 +815,9 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.11";
+    const CURRENT_VERSION = "5.2.0";
     const ui = {
-      open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
+      open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
       panoFit:true, panoAllCanon:false, panoDir:"auto", settlementPolityFilter:"__all__",
       diag:"", diagClass:"", busy:"", syncing:"", toastTimer:0, apiNoticeTimer:0, apiNoticeState:"", cueInFlight:"", recentStat:{}, pasted:"",
@@ -837,8 +838,8 @@ const AETHER_UI_MODULE = (() => {
           synergy: { ensembleAnchors: [], questChronicleWatch: [], macroLine: "", archiveGuide: "" }
         };
       }
-      const recentTxt = w === live && !sandbox() && !bridge.preview && bridge.getRecentChatText
-        ? bridge.getRecentChatText(1, { maxTotal: 6000 }) : "";
+      const recentTxt = w === live && !sandbox() && !bridge.preview
+        ? (bridge.getLatestAiMessageText ? bridge.getLatestAiMessageText(6000) : (bridge.getRecentChatText ? bridge.getRecentChatText(1, { maxTotal: 6000 }) : "")) : "";
       return E.detectEcosystemYield(ui.recentStat, recentTxt, ui.boundPlugins, w);
     }
     const route = () => E.archiveRoute(settings, sandbox() ? { preview: true } : bridge);
@@ -1310,7 +1311,7 @@ const AETHER_UI_MODULE = (() => {
       const { bundle, packet } = receipt;
       const token = bridge.floorToken(), w = live;
       if (!packet) bridge.suspendBook();
-      const key = JSON.stringify([token, w.updatedAt, !!packet, settings.retentionFloors, settings.polityTrigger, settings.enableCharEntries, E.fastHash(JSON.stringify(bundle))]);
+      const key = JSON.stringify([token, w.updatedAt, !!packet, settings.retentionFloors, settings.polityTrigger, settings.enableCharEntries, settings.mvuQuestSync !== false, E.fastHash(JSON.stringify(bundle))]);
       if (!bridge.bookActive()) injectFallback(packet, force);
       if (waitingForMvu()) { waitForLanding(); return; }
       if (key === lastMirror && !force) return;
@@ -1322,6 +1323,10 @@ const AETHER_UI_MODULE = (() => {
         let ok = false;
         try {
           if (!storageWarning && await bridge.commitFloorArchive(w, bundle, settings.retentionFloors, current) && current()) {
+            if (bridge.syncMvuTemporalQuestNode) {
+              const qPayload = settings.mvuQuestSync !== false ? E.buildMvuTemporalQuestPayload(w) : null;
+              await bridge.syncMvuTemporalQuestNode(qPayload, settings.mvuQuestSync !== false).catch(() => {});
+            }
             if (packet) ok = await bridge.syncWorldbookEntries(bundle, settings, current);
             else await bridge.purgeWorldbookEntries();
           }
@@ -1425,9 +1430,15 @@ const AETHER_UI_MODULE = (() => {
       const paradoxHtml = t?.active ? `<div class="auto-banner paradox"><div><b>时空变迁 · ${esc(byId(w.chronicle,t.eventId)?.title)}</b>
         <small>${esc(t.effect)}<br>${esc(t.rule)}</small></div>
         <div class="inline">${act("chronicle-node","查看因果","tree",t.eventId,"link")}${act("undo-rewrite","撤销改写","close",t.id,"link")}${act("settle-time","平息异动","check",t.id)}</div></div>` : "";
-      const advHtml = adv ? `<div class="auto-banner paradox"><div><b>${adv.origin === "past" ? "过去逆行来敌活跃" : "未来逆流来敌活跃"} · ${esc(adv.name)}</b>
-        <small>降临日 ${esc(adv.arrivalDateLabel)} · 目标 ${esc(adv.targetCityName)} · ${esc(E.clipClean(adv.divergenceCause, 72))}</small></div>
-        ${act("rift-sub","前往应对","swords","adversaries","btn danger")}</div>` : "";
+      const advHtml = adv ? (() => {
+        E.normalizeTemporalFigure(w, adv);
+        const stLbl = E.TEMPORAL_STANCES[adv.stance]?.label || "敌对";
+        const mdLbl = E.TEMPORAL_MODES[adv.presenceMode]?.label || "隔空回响";
+        const q = adv.quest;
+        return `<div class="auto-banner paradox"><div><b>时空变量任务（${esc(stLbl)} · ${esc(mdLbl)} · 第${q.stage}/4幕）· ${esc(adv.name)}</b>
+        <small>目标地 ${esc(adv.targetCityName)} · 线索 ${q.clueProgress}% · ${adv.stance === "hostile" ? `敌方根基 ${q.enemyBase}%` : `友军协力 ${q.allySupport}%`} · ${esc(E.clipClean(q.goal, 64))}</small></div>
+        ${act("rift-sub","打开星轨图","rift","adversaries",adv.stance === "hostile" ? "btn danger" : "btn primary")}</div>`;
+      })() : "";
       return advHtml + paradoxHtml;
     }
     function gapCard(w) {
@@ -1587,16 +1598,18 @@ const AETHER_UI_MODULE = (() => {
             <small>${apiReady() ? "一批合并记录史事、国政、战果和人物关系。仅格式出错时会额外请求一次。" : "主连接不可用，按正文与结构化变量同步可核实的变化。"}</small></div>
         ${pilotToggle()}${act("sync","立即同步","sync","","btn primary")}</div>` : "";
       const war = w.dimensionalWar;
-      const activeAdvsNow = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
+      const activeAdvsNow = (w.temporalAdversaries || []).filter(a => a && a.status === "active").map(a => E.normalizeTemporalFigure(w, a));
       const topAdv = activeAdvsNow[0];
+      const topStanceLbl = topAdv ? (E.TEMPORAL_STANCES[topAdv.stance]?.label || "敌对") : "";
+      const topModeLbl = topAdv ? (E.TEMPORAL_MODES[topAdv.presenceMode]?.label || "隔空回响") : "";
       const crossing = `<div class="auto-banner"><div><b>${war?.active ? esc(war.city) + " · 次元战区"
-        : topAdv ? (topAdv.encounterStage === "engaged" ? `强敌现身 · ${esc(topAdv.name)}` : `风声暗涌 · ${esc(topAdv.targetCityName)}`)
+        : topAdv ? `时空变量任务 (${activeAdvsNow.length}/2) · ${esc(topAdv.name)}（${esc(topStanceLbl)}·${esc(topModeLbl)}）`
         : "时空与战争 · " + esc(D.RIFT_STAGES[w.rift.stage])}</b>
         <small>${war?.active ? `防线 ${war.defense} · 裂隙 ${war.breach} · 和谈 ${war.accord}` :
-          topAdv ? esc(topAdv.encounterStage === "engaged" ? `${topAdv.name}活跃于${topAdv.targetCityName}，已同步至正文战局` : E.formatAdversaryCharacterLayer(topAdv).rumorHook) :
+          topAdv ? esc(`第 ${topAdv.quest.stage}/4 幕（${topAdv.quest.stageTitle}）· ${topAdv.quest.goal}`) :
           esc(w.planarTrip ? "当前位面 · " + byId(w.planes,w.planarTrip.planeId)?.name : w.rift.stage ? w.rift.signal :
-            war?.outcome ? E.warOutcomes[war.outcome] + " · " + war.city : "大变局时后台会自动酝酿地方风声，也可随时手动推演。")}</small></div>
-        ${topAdv && !war?.active ? act("rift-sub","查看时空来敌","hour","adversaries","btn primary") : act("rift-sub",war?.active ? "进入战区" : "次元战争","swords","war",war?.active ? "btn danger" : "btn")}
+            war?.outcome ? E.warOutcomes[war.outcome] + " · " + war.city : "可引入跨时代敌对/友军/中立变量任务，或在星轨图隔空互动。")}</small></div>
+        ${topAdv && !war?.active ? act("rift-sub","未来星轨图","rift","adversaries","btn primary") : act("rift-sub",war?.active ? "进入战区" : "次元战争","swords","war",war?.active ? "btn danger" : "btn")}
         ${act("rift-sub",w.planarTrip ? "异界归程" : "位面与裂隙","rift","planes","link")}</div>` + temporalStrip(w) + gapCard(w);
 
       const latestLog = (w.syncLogs || [])[0];
@@ -2109,67 +2122,115 @@ const AETHER_UI_MODULE = (() => {
     }
 
     function adversariesPanel(w) {
-      const list = Array.isArray(w.temporalAdversaries) ? w.temporalAdversaries : [];
+      const list = (Array.isArray(w.temporalAdversaries) ? w.temporalAdversaries : []).map(a => E.normalizeTemporalFigure(w, a));
       const activeList = list.filter(a => a && a.status === "active");
       const doneList = list.filter(a => a && a.status !== "active");
+      const capFull = activeList.length >= (E.MAX_ACTIVE_TEMPORAL_QUESTS || 2);
+      if (ui.selectedTemporalId && !activeList.some(a => a.id === ui.selectedTemporalId)) ui.selectedTemporalId = activeList[0]?.id || "";
+      const selId = ui.selectedTemporalId || activeList[0]?.id || "";
+      const orbitOrientation = (ui.narrow || win.innerHeight > win.innerWidth) ? "vertical" : "horizontal";
+      const orbitSvg = V.renderTemporalOrbitSvg(w, { orientation: orbitOrientation, selectedId: selId });
+      const orderedActive = selId ? [activeList.find(a => a.id === selId), ...activeList.filter(a => a.id !== selId)].filter(Boolean) : activeList;
+
       const renderCard = a => {
         const isPast = a.origin !== "future";
         const cl = E.formatAdversaryCharacterLayer(a);
+        const q = a.quest;
+        const stInfo = E.TEMPORAL_STANCES[a.stance] || E.TEMPORAL_STANCES.hostile;
+        const mdInfo = E.TEMPORAL_MODES[a.presenceMode] || E.TEMPORAL_MODES.echo;
         const revOrigin = Boolean(a.revealed?.origin);
         const revWeak = Boolean(a.revealed?.weakness);
-        const isEngaged = a.encounterStage === "engaged";
-        return `<article class="adv-card ${isPast ? "past" : "future"}">
+        const isEngaged = a.presenceMode === "manifest" || a.encounterStage === "engaged";
+        const modeBtns = Object.entries(E.TEMPORAL_MODES).map(([mk, mv]) =>
+          `<button type="button" class="char-pill ${a.presenceMode === mk ? "selected" : ""}" data-act="temporal-interact" data-id="${esc(a.id)}|shift_mode|${mk}" title="${esc(mv.desc)}">${esc(mv.label)}</button>`
+        ).join("");
+        const dispatches = Array.isArray(q.dispatches) ? q.dispatches.slice(-4).reverse() : [];
+        return `<article class="adv-card ${isPast ? "past" : "future"}" style="${a.id === selId ? "box-shadow:0 0 0 1px var(--gold);" : ""}">
           <div>
-            <span class="rubric">${isEngaged ? "已正面现身 · 同步战局" : "风声潜伏期 · 绿灯自然触发"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
+            <span class="rubric">${esc(stInfo.label)} · ${esc(mdInfo.label)} · 第 ${q.stage}/4 幕（${esc(q.stageTitle)}）· ${settings.mvuQuestSync !== false ? "MVU 变量任务已同步" : "独立任务模式"}</span>
             <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
+            <small style="color:var(--soft)">${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)} · 关联城邦：${esc(a.targetCityName)}</small>
           </div>
-          <div class="adv-box" style="border-color:rgba(143,205,187,.45)">
-            <b style="color:var(--jade)">原生世界书档案（${isEngaged ? "已同步战局与绿灯人物条" : "仅留 1 句自然风声 + 绿灯人物条，不强行拍脸"}）</b>
-            <div><b>地方风声：</b>${esc(cl.rumorHook)}</div>
-            <div style="margin-top:4px"><b>人物印象：</b>${esc(cl.setting)}</div>
-            <div style="margin-top:4px"><b>内在执念：</b>${esc(cl.subjectiveMemory)}</div>
-            <div style="margin-top:4px"><b>当前动向：</b>${esc(cl.goal)}</div>
-            <div style="margin-top:4px"><b>外在异象：</b>${esc(cl.observableAnomaly)}</div>
-            <div style="margin-top:4px"><b>现世所见：</b>${esc(cl.inWorldKnown.length ? cl.inWorldKnown.join("；") : "尚无实证线索（靠近或打听风声时绿灯自动亮起）")}</div>
+          <div class="radar-metrics">
+            <span class="stat-cell"><span>线索进度</span><b>${q.clueProgress}%</b></span>
+            ${a.stance === "hostile"
+              ? `<span class="stat-cell"><span>敌方根基</span><b style="color:var(--red)">${q.enemyBase}%</b></span>`
+              : `<span class="stat-cell"><span>友军协力</span><b style="color:var(--jade)">${q.allySupport}%</b></span>`}
+            <span class="stat-cell"><span>任务幕次</span><b>${q.stage} / 4</b></span>
           </div>
-          <details open style="margin:2px 0">
-            <summary style="min-height:36px;font-size:12.5px;padding-block:4px">后台编年档案（仅玩家可见 · 默认 0 字节发给正文）${icon("down")}</summary>
+          <div class="adv-box" style="border-color:rgba(214,183,124,.45)">
+            <b>当前任务目标（MVU 随每楼正文同拍更新 · 人不一定降临现世）</b>
+            <div>${esc(q.goal)}</div>
+            <div class="char-pills" style="margin-top:8px">${modeBtns}</div>
+          </div>
+          ${dispatches.length ? `<div class="adv-box"><b>近期跨时代传讯 / 现世因果反噬动态</b>${dispatches.map(d =>
+            `<div style="margin-top:3px;font-size:12.5px;color:${d.dir === "backlash" ? "var(--gold)" : d.dir === "from_future" ? "var(--jade)" : "var(--soft)"}">• [${esc(d.dateLabel || "")}] ${esc(d.text)}</div>`
+          ).join("")}</div>` : ""}
+          <div class="toolbar">
+            ${a.stance === "ally" ? act("temporal-interact", "请求隔空援助（削弱敌方根基）", "stars", `${a.id}|aid`, "btn primary") : ""}
+            ${a.stance === "neutral" ? act("temporal-interact", "隔空筹码拉拢（满65%转友军）", "shield", `${a.id}|parley`, "btn primary") : ""}
+            ${a.stance === "hostile" ? act("temporal-interact", "现世断其根基（因果反噬-25%）", "swords", `${a.id}|undermine`, "btn primary") : ""}
+            ${act("temporal-interact", "投入下幕正文回响", "echo", `${a.id}|cue_dispatch`, "btn")}
+            ${act("adv-fill", isEngaged ? (a.stance === "ally" ? "填入现世汇合" : "填入迎战拦截") : (a.stance === "ally" ? "填入核验信物" : "填入打听风声"), "quill", `${a.id}|${isEngaged ? (a.stance === "ally" ? "parley" : "fight") : "investigate"}`, "btn")}
+            ${q.stage < 4 ? act("temporal-interact", "推进下一幕", "next", `${a.id}|advance_stage`, "btn") : ""}
+          </div>
+          <details style="margin:2px 0">
+            <summary style="min-height:36px;font-size:12.5px;padding-block:4px">原生世界书角色层档案（防全知隔离 · 点开查阅）${icon("down")}</summary>
+            <div class="adv-box" style="margin-top:6px;border-color:rgba(143,205,187,.45)">
+              <div><b>风声 / 传讯引子：</b>${esc(cl.rumorHook)}</div>
+              <div style="margin-top:4px"><b>人物印象：</b>${esc(cl.setting)}</div>
+              <div style="margin-top:4px"><b>内在执念：</b>${esc(cl.subjectiveMemory)}</div>
+              <div style="margin-top:4px"><b>当前动向：</b>${esc(cl.goal)}</div>
+              <div style="margin-top:4px"><b>外在异象：</b>${esc(cl.observableAnomaly)}</div>
+              <div style="margin-top:4px"><b>现世已查明线索：</b>${esc(cl.inWorldKnown.length ? cl.inWorldKnown.join("；") : "尚无实证线索（正文调查或隔空互动后自动写入 MVU）")}</div>
+            </div>
+          </details>
+          <details style="margin:2px 0">
+            <summary style="min-height:36px;font-size:12.5px;padding-block:4px">后台编年真相档案（观众层 · 默认 0 字节发给正文）${icon("down")}</summary>
             <div class="adv-dates" style="margin:6px 0 8px">
               <span>${isPast ? "原史关键日" : "所属未来日"}：${esc(a.originDateLabel)}</span>
-              <span>→ ${isPast ? "历史变异日" : "逆流触发日"}：${esc(a.divergenceDateLabel)}</span>
-              <span>→ 现世降临日：${esc(a.arrivalDateLabel)}</span>
+              <span>→ ${isPast ? "因果转折日" : "联络/逆流日"}：${esc(a.divergenceDateLabel)}</span>
+              <span>→ 现世锚定日：${esc(a.arrivalDateLabel)}</span>
             </div>
             <div class="adv-compare">
-              <div class="adv-box"><b>${isPast ? "正常历史走向（原史轨迹）" : "原本所属未来走向"}</b>${esc(a.normalHistory)}</div>
-              <div class="adv-box"><b>${isPast ? "导致过去历史变异的原因" : "促使其逆流回现世的原因"}</b>${esc(a.divergenceCause)}</div>
+              <div class="adv-box"><b>${isPast ? "正常历史走向" : "原本所属未来走向"}</b>${esc(a.normalHistory)}</div>
+              <div class="adv-box"><b>${isPast ? "变异 / 遗留缘由" : "隔空联络 / 逆流缘由"}</b>${esc(a.divergenceCause)}</div>
             </div>
-            <p style="margin:8px 0 0;font-size:13px"><b>核心执念：</b>${esc(a.obsession)}<br><b>现世威胁：</b>${esc(a.threat)}<br><b>隐藏破局线索：</b>${esc(a.weakness)}</p>
+            <p style="margin:8px 0 0;font-size:13px"><b>核心执念：</b>${esc(a.obsession)}<br><b>局势影响：</b>${esc(a.threat)}<br><b>隐藏破绽 / 关键条件：</b>${esc(a.weakness)}</p>
           </details>
           <div class="toolbar">
             ${a.characterId && w.characters?.[a.characterId] ? act("person", "查看人物档案", "eye", a.characterId, "btn") : ""}
-            ${act("adv-stage", isEngaged ? "退回风声潜伏" : "升为正面现身", "rift", `${a.id}|${isEngaged ? "rumor" : "engaged"}`, isEngaged ? "btn selected" : "btn primary")}
-            ${act("adv-fill", isEngaged ? "填入迎战拦截" : "填入打听风声", "swords", `${a.id}|${isEngaged ? "fight" : "investigate"}`, isEngaged ? "btn danger" : "btn")}
-            ${act("adv-fill", "填入当面对质", "echo", `${a.id}|parley`, "btn")}
             ${act("adv-reveal", revOrigin ? "来历：已释出正文" : "来历：仅后台隐藏", "eye", `${a.id}|origin`, revOrigin ? "btn selected" : "btn")}
-            ${act("adv-reveal", revWeak ? "弱点：已释出正文" : "弱点：仅后台隐藏", "eye", `${a.id}|weakness`, revWeak ? "btn selected" : "btn")}
-            ${!w.dimensionalWar?.active ? act("adv-escalate", "升级为次元战局", "rift", a.id, "btn") : ""}
-            ${act("reconcile-adv", "说服归附现世", "shield", a.id, "btn")}
-            ${act("adv-resolve", "击败驱逐", "check", `${a.id}|defeated`, "btn")}
+            ${act("adv-reveal", revWeak ? "关键破绽：已释出" : "关键破绽：后台隐藏", "eye", `${a.id}|weakness`, revWeak ? "btn selected" : "btn")}
+            ${a.stance === "hostile" && !w.dimensionalWar?.active ? act("adv-escalate", "升级次元战局", "rift", a.id, "btn") : ""}
+            ${a.stance === "hostile" ? act("adv-resolve", "隔空瓦解结案", "check", `${a.id}|dissolved`, "btn") : ""}
+            ${a.stance === "ally" ? act("adv-resolve", "缔结跨时盟约结案", "check", `${a.id}|allied`, "btn primary") : ""}
+            ${a.stance !== "ally" ? act("reconcile-adv", "说服归附现世", "shield", a.id, "btn") : ""}
+            ${a.stance === "hostile" ? act("adv-resolve", "正面击败", "swords", `${a.id}|defeated`, "btn danger") : ""}
             ${act("adv-resolve", "平息归档", "close", `${a.id}|dismissed`, "link")}
           </div>
         </article>`;
       };
-      return heading("来自过去与未来的时空宿敌","hour",`<span class="inline">${act("spawn-adv","引出过去变异来敌","hour","past","btn primary")}${act("spawn-adv","引出未来逆流来敌","rift","future","btn")}</span>`) +
-        `<p class="hint">严格区分「角色层」与「观众层」：写进正文世界书的**只有角色设定与行动目的**，原史/未来分支、变异原因与隐藏弱点默认 0 字节发给正文（杜绝角色全知剧透）；平息后自动撤出世界书，占 0 Token。</p>` +
-        (activeList.length ? activeList.map(renderCard).join("") : `<p class="empty">当前时间线风平浪静，暂无活跃的跨时空宿敌。点击上方按钮即可从某段古代前史或未来分支中引出一位强敌！</p>`) +
-        (doneList.length ? `<details style="margin-top:10px"><summary>已落幕的时空来敌档案 (${doneList.length})${icon("down")}</summary>${doneList.map(a => `<div class="inset"><b>${esc(a.name)}</b>（${a.origin === "past" ? "过去逆行" : "未来逆流"} · ${esc(a.arrivalDateLabel)} · ${a.status === "reconciled" ? "已归附现世" : a.status === "defeated" ? "已被击败" : "已平息"}）\n${esc(a.resolution || a.normalHistory)}</div>`).join("")}</details>` : "");
+
+      const spawnBar = `<div class="toolbar" style="margin-bottom:10px">
+        ${act("spawn-adv", "引出敌对来客", "swords", "future|hostile", "btn danger", capFull ? "disabled" : "")}
+        ${act("spawn-adv", "结识跨时代友军", "shield", "future|ally", "btn primary", capFull ? "disabled" : "")}
+        ${act("spawn-adv", "引入摇摆中立者", "hour", "past|neutral", "btn", capFull ? "disabled" : "")}
+      </div>`;
+
+      return heading(`未来互动星轨图 · 原卡 MVU 时空任务 (${activeList.length} / ${E.MAX_ACTIVE_TEMPORAL_QUESTS || 2})`, "rift") +
+        `<p class="hint">与《任务助手》同款原卡 MVU 变量任务（隔离在 <code>stat_data.事件.虚海纪年任务</code>，最多 2 条并发，无任务 0 占用）。跨时代人物分敌对 / 友军 / 中立，支持「观测 / 隔空 / 代理 / 降临」4 形态——人不必非要来现世，在现世改制或借助友军即可反噬彼岸！</p>` +
+        spawnBar +
+        `<div class="pano-wrap fit" style="margin-bottom:14px">${orbitSvg}</div>` +
+        (orderedActive.length ? orderedActive.map(renderCard).join("") : `<p class="empty">当前虚海平静（0 / 2 活跃任务）。可从上方新建一条跨时代友军协力线、敌对危机或摇摆观察者，立即点亮互动星轨图！</p>`) +
+        (doneList.length ? `<details style="margin-top:10px"><summary>已结案的时空任务档案 (${doneList.length})${icon("down")}</summary>${doneList.map(a => `<div class="inset"><b>${esc(a.name)}</b>（${esc(E.TEMPORAL_STANCES[a.stance]?.label || "敌对")} · ${a.origin === "past" ? "过去" : "未来"} · ${esc(a.arrivalDateLabel)} · ${a.status === "allied" ? "跨时结盟" : a.status === "dissolved" ? "隔空瓦解" : a.status === "reconciled" ? "已归附现世" : a.status === "defeated" ? "已被击败" : "已平息"}）\n${esc(a.resolution || a.normalHistory)}</div>`).join("")}</details>` : "");
     }
 
     // ===== 4. 平行 IF（零脑洞选人 + 完全不同异界 AU + 枝上生枝世界线分叉树 + 丰满设定卷宗）=====
     function renderRift(w) {
       const branches = altLines(w).reverse();
       const sub = ui.riftSub || "war";
-      const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["adversaries","时空来敌"],["planes","位面裂隙"],["branches","平行未来"]].map(([id,title]) =>
+      const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["adversaries","时空星轨"],["planes","位面裂隙"],["branches","平行未来"]].map(([id,title]) =>
         `<button class="sub-tab ${sub === id ? "active" : ""}" data-act="rift-sub" data-id="${id}">${title}</button>`).join("")}</nav>`;
       if (sub === "war") return nav + warPanel(w);
       if (sub === "adversaries") return nav + adversariesPanel(w);
@@ -2517,6 +2578,7 @@ const AETHER_UI_MODULE = (() => {
         ${toggle("auto-drama",settings.autoTurnDrama ? "同步演化幕后暗流 · 开" : "同步演化幕后暗流 · 关","eye",settings.autoTurnDrama)}
         ${toggle("auto-world-events",settings.autoWorldEvents !== false ? "大变局自动酝酿地方风声与绿灯来客 · 开" : "大变局自动酝酿地方风声 · 关（仅手动）","stars",settings.autoWorldEvents !== false)}
         ${toggle("ecosystem-yield",settings.ecosystemYield !== false ? "多插件生态礼让与宏观协同（兼容群像助手 / 任务助手 / 战斗与终局礼让）· 开" : "多插件生态礼让与宏观协同 · 关","shield",settings.ecosystemYield !== false)}
+        ${toggle("mvu-quest-sync",settings.mvuQuestSync !== false ? "原卡 MVU 时空变量任务（写入隔离键 stat_data.事件.虚海纪年任务，最多2条，无任务0占用）· 开" : "原卡 MVU 时空变量任务 · 关（仅本地独立运行）","stars",settings.mvuQuestSync !== false)}
         ${(() => {
           const y = currentYield(world());
           const peers = y.detectedPlugins.length ? `已识别生态伙伴：${y.detectedPlugins.join(" · ")}` : "未探测到外部群像/任务插件（全功能独立运行）";
@@ -2581,6 +2643,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v5.2.0</b> · ① 原卡 MVU 时空变量任务体系（与任务助手同款 [mvu_plot]+[mvu_update] JSON Patch，写入隔离键 stat_data.事件.虚海纪年任务，最多 2 条并发，无任务 0 占用）；② 跨时代人物升级为敌对/友军/中立动态阵营 + 观测/隔空/代理/降临 4 形态（人不必来现世即可隔空援助、现世断根基反噬与隔空瓦解）；③ 新增双端自适应「未来互动星轨图」SVG；④ 彻底修复 MVU 在场角色与正文 {角色名}(状态) 出场不同步。</div>
             <div><b>v5.1.11</b> · ① 新增「API 调用与本楼记载」顶部轻量实时提示胶囊（开始调用 API、本楼已记载摘要、无新变局与失败降级均即时透明提示，悬浮球同步脉动，设置中可一键开关）；② 全链路秒开与性能优化：云端热更新外壳升级为本地缓存 0ms 秒开 + 后台并行竞速追更、世界书 60 秒内存复用缓存、轻量化楼层快照环与视图节流，彻底解决打开加载慢与保存卡顿。</div>
             <div><b>v5.1.10</b> · 新增多插件生态礼让与宏观优势协同（0 写入 stat_data）：自动跳过群像助手/任务助手等外部 EJS 脚本词条，战斗/主线/100档羁绊与终局自动静默礼让；与群像助手/任务助手精准分工，并将已改写国政/领主格局反哺至活跃人物所在地，同时将群像与任务引发的大变局自动升格入编年正史。</div>
             <div><b>v5.1.9</b> · 建档与追更精准瘦身：屏蔽战斗/数值规则词条，改用正文关键词触发模式并消除前情重复发送，角色 100% 依旧正常识别。</div>
@@ -2976,23 +3039,26 @@ const AETHER_UI_MODULE = (() => {
             "写入跨族血脉树")];
         }
         case "spawn-adv": {
-          const isPast = id !== "future";
+          const [rawOrig, rawStance] = String(id || "future|hostile").split("|");
+          const initOrigin = rawOrig === "past" ? "past" : "future";
+          const initStance = E.TEMPORAL_STANCES[rawStance] ? rawStance : "hostile";
           const pastEvents = (w.chronicle || []).filter(e => e.year <= (w.currentYear || 488)).slice().reverse();
           const futBranches = altLines(w).filter(b => b.kind === "future");
-          return [isPast ? "引出「来自过去的变异强敌」" : "引出「来自未来的逆流强敌」", form("spawn-adv",
-            `<input type="hidden" name="origin" value="${isPast ? "past" : "future"}">` +
-            `<p>${isPast ? "选定一段过去的历史节点（可自定义变异原因），系统会清晰交代「正常历史走向 × 历史变异原因 × 精确到天日期」，并自动建档进人物与动态世界书。" : "指定这位敌人来自「哪一年、哪一月哪一天」的未来（或锚定已有未来分支），清晰交代所属未来走向与逆流原因。"}</p>` +
-            (isPast
-              ? select("eventId", "锚定过去历史节点", pastEvents.map(e => [e.id, `${e.dateLabel} · ${e.title}`]), pastEvents.find(e => e.id === "era_inv2")?.id || pastEvents[0]?.id || "")
-              : select("branchId", "锚定已有未来分支（可选）", [["", "按下方指定未来时间独立生成"], ...futBranches.map(b => [b.id, `${b.name}（${b.targetDateLabel || "复兴" + b.targetYear + "年"}）`])], futBranches[0]?.id || "") +
-                `<div class="two">${field("futureYear", "来自哪一年的未来（复兴纪元年份）", String((w.currentYear || 488) + 15), "如 508 / 588 / 988", "number", `min="${(w.currentYear || 488) + 1}" max="99999"`)}${field("futureMonth", "未来月份（1-12，选填）", "", "如 11", "number", 'min="1" max="12"')}</div>` +
-                field("futureDay", "未来日期（1-31，选填）", "", "如 9（留空自动锚定精确到天）", "number", 'min="1" max="31"')) +
-            select("polityId", "降临目标现存政权", living(w).map(x => [x.id, x.name]), living(w)[0]?.id || "") +
-            field("advName", "敌人姓名（选填，留空自动生成）", "", isPast ? "例如：苍穹裁定官·卡萨里昂" : "例如：终末猎杀者·西尔维斯特") +
-            field("customNormal", isPast ? "正常历史走向（选填，留空自动生成）" : "所属未来走向（选填，留空自动生成）", "", "说明未偏离的正常历史中此人原本的结局", "textarea") +
-            field("customCause", isPast ? "导致过去历史变异的原因（选填，留空自动生成）" : "促使其逆流回现世的原因（选填，留空自动生成）", "", "说明究竟是什么变故导致了过去变异或未来逆流", "textarea") +
-            (apiReady() ? `<label class="archive-check"><input type="checkbox" name="useAi" checked>使用当前 AI 模型深度润色强敌档案（关闭则 0 API 秒出）</label>` : ""),
-            isPast ? "生成过去变异强敌" : "生成未来逆流强敌")];
+          const titleMap = { hostile: "发起跨时代「敌对时空变量任务」", ally: "发起跨时代「友军协力变量任务」", neutral: "发起跨时代「摇摆中立变量任务」" };
+          return [titleMap[initStance] || titleMap.hostile, form("spawn-adv",
+            `<p>最多同时激活 2 条原卡 MVU 时空变量任务（无任务 0 占用）。跨时代人物不一定来到现世：默认从「隔空回响（信物/残图/传讯）」起步，随时可在星轨图切换观测/隔空/代理/降临形态！</p>` +
+            `<div class="two">${select("origin", "来源时间方向", [["future", "来自未来时间线"], ["past", "来自过去历史节点"]], initOrigin)}${select("stance", "初始阵营立场", [["hostile", "敌对（来敌危机）"], ["ally", "友军（跨时协力）"], ["neutral", "中立（可筹码拉拢）"]], initStance)}</div>` +
+            select("presenceMode", "初始互动形态（人不必非要来现世）", Object.entries(E.TEMPORAL_MODES).map(([k, v]) => [k, `${v.label} · ${v.desc}`]), "echo") +
+            select("eventId", "锚定过去历史节点（选过去时生效）", pastEvents.map(e => [e.id, `${e.dateLabel} · ${e.title}`]), pastEvents.find(e => e.id === "era_inv2")?.id || pastEvents[0]?.id || "") +
+            select("branchId", "锚定已有未来分支（选未来时可选）", [["", "按下方指定未来时间独立生成"], ...futBranches.map(b => [b.id, `${b.name}（${b.targetDateLabel || "复兴" + b.targetYear + "年"}）`])], futBranches[0]?.id || "") +
+            `<div class="two">${field("futureYear", "来自哪一年的未来（选未来时生效）", String((w.currentYear || 488) + 15), "如 508 / 588 / 988", "number", `min="${(w.currentYear || 488) + 1}" max="99999"`)}${field("futureMonth", "未来月份（1-12，选填）", "", "如 11", "number", 'min="1" max="12"')}</div>` +
+            field("futureDay", "未来日期（1-31，选填）", "", "如 9（留空自动锚定精确到天）", "number", 'min="1" max="31"') +
+            select("polityId", "关联现存政权与城邦", living(w).map(x => [x.id, x.name]), living(w)[0]?.id || "") +
+            field("advName", "人物姓名（选填，留空自动生成）", "", initStance === "ally" ? "例如：星轨守望者·伊芙琳" : initStance === "neutral" ? "例如：时砂鉴物师·马库斯" : "例如：苍银猎手·西尔维斯特") +
+            field("customNormal", "正常历史 / 所属未来走向（选填，留空自动生成）", "", "说明未偏离的正常历史或未来走向", "textarea") +
+            field("customCause", "联络 / 变异 / 逆流缘由（选填，留空自动生成）", "", "说明为何与现世产生跨时代交汇", "textarea") +
+            (apiReady() ? `<label class="archive-check"><input type="checkbox" name="useAi" checked>使用当前 AI 模型深度润色档案（关闭则 0 API 秒出）</label>` : ""),
+            "开启这条 MVU 时空变量任务")];
         }
         case "reconcile-adv": {
           const adv = (w.temporalAdversaries || []).find(a => a.id === id);
@@ -3323,7 +3389,8 @@ const AETHER_UI_MODULE = (() => {
             if (disposed || cleaning || version !== session || w !== live || sandbox() || bridge.getChatId() !== w.chatId) continue;
             if (waitingForMvu()) { waitForLanding(); return; }
             ui.recentStat = snap.statData || {};
-            const res = E.syncFromMvuStatData(w,ui.recentStat,snap.msgId,snap.fingerprint);
+            const latestAiText = bridge.getLatestAiMessageText ? bridge.getLatestAiMessageText(8000) : "";
+            const res = E.syncFromMvuStatData(w,ui.recentStat,snap.msgId,snap.fingerprint,latestAiText);
             if (res.changed) persist(w);
             refreshPrompt();
             renderStoryBar();
@@ -3992,7 +4059,11 @@ const AETHER_UI_MODULE = (() => {
         }
         case "spawn-adv": {
           const origin = val("origin") === "future" ? "future" : "past";
+          const stance = val("stance") || "hostile";
+          const presenceMode = val("presenceMode") || "echo";
           const opts = {
+            stance,
+            presenceMode,
             eventId: val("eventId"),
             branchId: val("branchId"),
             futureYear: val("futureYear") ? Number(val("futureYear")) : undefined,
@@ -4005,9 +4076,11 @@ const AETHER_UI_MODULE = (() => {
           };
           const useAi = q('[name="useAi"]')?.checked && apiReady();
           const adv = E.spawnTemporalAdversary(w, origin, opts);
-          if (!adv) return;
-          ui.tab = "rift"; ui.riftSub = "adversaries";
-          if (!useAi) return saveChange(`已生成${origin === "past" ? "过去变异" : "未来逆流"}强敌「${adv.name}」并同步世界书`);
+          if (!adv) return toast(`当前已达时空变量任务并发上限（${E.MAX_ACTIVE_TEMPORAL_QUESTS || 2} / ${E.MAX_ACTIVE_TEMPORAL_QUESTS || 2}），请先结案其中一条再开启新任务。`);
+          ui.tab = "rift"; ui.riftSub = "adversaries"; ui.selectedTemporalId = adv.id;
+          const stLbl = E.TEMPORAL_STANCES[adv.stance]?.label || "敌对";
+          const mdLbl = E.TEMPORAL_MODES[adv.presenceMode]?.label || "隔空回响";
+          if (!useAi) return saveChange(`已开启时空变量任务「${adv.name}」（${stLbl} · ${mdLbl}）并同步至原卡 MVU`);
           return run(`正在全量读取全部角色与国家设定，深度编修「${adv.name}」…`, async active => {
             let aiOk = false, aiErr = "", wbStat = "";
             try {
@@ -4137,7 +4210,7 @@ const AETHER_UI_MODULE = (() => {
     }
 
     // 后台写入串行执行。翻页、查阅档案和切换人物视角不打断托管。
-    const browseActions = new Set(["close","dismiss","open","tab","settings","auto-sync","rift-sub","nations-sub","people-sub",
+    const browseActions = new Set(["close","dismiss","open","tab","settings","auto-sync","rift-sub","select-temporal","nations-sub","people-sub",
       "history-filter","history-view","history-scope","pano-fit","pano-canon","pano-dir","branch-chapter","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
       "var-bridge","sync-logs","filter-set-polity","filter-story-polity","filter-rel-char","filter-dip-polity","kin-mode",
       "toggle-kin","jump-genealogy","select-branch","compare","flip","more"]);
@@ -4150,6 +4223,15 @@ const AETHER_UI_MODULE = (() => {
         case "rift-sub":
           ui.sheet = null; ui.tab = "rift"; ui.riftSub = id;
           return render(true);
+        case "select-temporal":
+          ui.selectedTemporalId = id;
+          return render();
+        case "temporal-interact": {
+          const [figId, actKind, param] = String(id || "").split("|");
+          const res = E.interactTemporalFigure(w, figId, actKind, { mode: param });
+          if (!res) return;
+          return saveChange(res.summary);
+        }
         case "war-start": case "invade": {
           const branch = action === "invade" ? byId(w.branches,id) : null;
           const scenario = branch ? (branch.kind === "future" ? "future" : "parallel") : id;
@@ -4486,6 +4568,7 @@ const AETHER_UI_MODULE = (() => {
         case "auto-drama": settings.autoTurnDrama = !settings.autoTurnDrama; break;
         case "auto-world-events": settings.autoWorldEvents = settings.autoWorldEvents === false; break;
         case "ecosystem-yield": settings.ecosystemYield = settings.ecosystemYield === false; renderStoryBar(); break;
+        case "mvu-quest-sync": settings.mvuQuestSync = settings.mvuQuestSync === false; break;
         case "auto-update": settings.autoCheckUpdate = settings.autoCheckUpdate === false; break;
         case "check-update": {
           const url = val("updateUrl") || settings.updateManifestUrl || "";

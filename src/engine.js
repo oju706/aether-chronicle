@@ -299,6 +299,9 @@ const AETHER_ENGINE_MODULE = (() => {
     for (const b of world.branches || []) {
       if (b && b.id !== "main") ensureBranchExactDates(world, b);
     }
+    for (const fig of (world.temporalAdversaries || [])) {
+      if (fig && typeof fig === "object") normalizeTemporalFigure(world, fig);
+    }
     return world;
   }
 
@@ -574,6 +577,7 @@ const AETHER_ENGINE_MODULE = (() => {
       autoTurnDrama: true, // 每回合自动顺带演化 1 条背着主角的 NPC/诸国幕后互动暗流（同一趟 API 调用，不多花额外请求！）
       autoWorldEvents: true, // 大变局时后台极克制地自动酝酿 1 条地区风声与绿灯来客（绝不强行拍脸，由正文行动自然触发）
       ecosystemYield: true, // 多插件生态礼让与优势协同（自动跳过外部 EJS 词条、战斗/终局礼让，并与群像助手/任务助手宏观分工联动）
+      mvuQuestSync: true, // 将活跃时空事件作为原卡 MVU 变量任务写入隔离键 stat_data.事件.虚海纪年任务（最多2条，无任务0占用）
       autoSyncEvery: 1, // 每隔几轮 AI 回复自动增量追更一次（1~5）
       worldbookBudget: 120000, // 默认 12 万字全卷直读档（全部角色 + 全部国家 + 历史世界书无损全覆盖，最高支持 100 万字）
       safeTopOffset: false, // 手机端顶栏额外下移 +28px 避让安卓状态栏/刘海
@@ -1980,7 +1984,7 @@ const AETHER_ENGINE_MODULE = (() => {
 
   function archiveSources(statData = {}, recent = "", memory = "", pasted = "", shujuku = "", worldbook = "") {
     const events = statData.事件 || {};
-    const story = Object.entries(events).filter(([k]) => k !== "信号" && k !== "任务情报板" && k !== "群像助手").slice(-36)
+    const story = Object.entries(events).filter(([k]) => k !== "信号" && k !== "任务情报板" && k !== "群像助手" && k !== "虚海纪年任务").slice(-36)
       .map(([k,v]) => typeof v === "object" && v ? [v.标题 || k, v.阶段, v.结束 ? "已结束" : v.开启 ? "进行中" : ""].filter(Boolean).join("·") : "").filter(Boolean);
     const signals = Array.isArray(events.信号) ? events.信号.slice(-48).map(String) : [];
     const player = statData.主角 || statData.玩家;
@@ -2690,11 +2694,11 @@ const AETHER_ENGINE_MODULE = (() => {
     const recent = [...new Set([...events.filter(e => pinned.has("ev:" + e.id)).slice(-2), ...events.slice(-3)])];
     const here = scene?.settlement;
     const war = world.dimensionalWar, paradox = world.temporalParadox;
-    const activeAdvs = (world.temporalAdversaries || []).filter(a => a && a.status === "active");
+    const activeAdvs = (world.temporalAdversaries || []).filter(a => a && a.status === "active").map(a => normalizeTemporalFigure(world, a));
     const yieldState = runtimeCtx.ecosystemYield || null;
     const quietRumor = Boolean(yieldState?.shouldQuietRumor);
-    const rumorAdvs = quietRumor ? [] : activeAdvs.filter(a => a.encounterStage !== "engaged");
-    const engagedAdvs = activeAdvs.filter(a => a.encounterStage === "engaged");
+    const rumorAdvs = quietRumor ? [] : activeAdvs.filter(a => a.presenceMode !== "remote" && a.presenceMode !== "manifest" && a.encounterStage !== "engaged");
+    const engagedAdvs = activeAdvs.filter(a => a.presenceMode === "manifest" || a.encounterStage === "engaged");
     const activeSeepages = quietRumor ? [] : (world.branches || []).filter(b => b.id !== "main" && b.prophecyState !== "shattered" && b.seepageLevel && b.seepageLevel !== "off");
     const cue = world.directorCues?.find(c => c.text);
     const formatOverviewEvent = e => {
@@ -2717,18 +2721,22 @@ const AETHER_ENGINE_MODULE = (() => {
       !war?.active && !quietRumor && world.rift?.stage === 1 && `各地偶见微弱异常征兆：${world.rift.signal || RIFT_STAGES[1]}。`,
       here && scene.exact && active.includes(scene.polity) && `此地为${scene.polity.name}的${here.name}，由${here.lord}掌理。${here.specialty || ""}。${here.rumor || ""}`,
       !quietRumor && yieldState?.synergy?.macroLine,
-      ...rumorAdvs.slice(0, 2).map(a => `地方风声：${formatAdversaryCharacterLayer(a).rumorHook}`),
+      ...rumorAdvs.slice(0, 2).map(a => {
+        const prefix = a.stance === "ally" ? "隔空信物/传讯" : a.stance === "neutral" ? "异域传闻" : a.presenceMode === "proxy" ? "地方暗线动向" : "地方风声";
+        return `${prefix}：${formatAdversaryCharacterLayer(a).rumorHook}`;
+      }),
       ...recent.map(formatOverviewEvent),
       ...(world.worldQuests || []).filter(q => q.status === "active").slice(0, 2).map(q => `《${q.title}》${q.stages?.[q.stageIndex || 0]?.goal || q.premise}`)
     ].filter(Boolean).join("\n");
 
-    // 动态战局与已正面现身强敌区块（纯原生世界书文风，无系统括号说教；风声潜伏期强敌仅以绿灯人物词条 + 1句风声存在，不占常驻蓝灯！）
+    // 动态战局与已正面现身强敌/协力者区块（纯原生世界书文风，无系统括号说教；非降临态绝不硬塞常驻蓝灯！）
     const temporal = [
       war?.active && `【前线战局 · ${war.name}】战区位于${war.city}，${war.commander}率${war.faction}大举进犯。防线 ${war.defense} / 裂隙 ${war.breach} / 和谈 ${war.accord}。${clipClean(scrubInWorldMeta(war.story) || war.story, 160)} ${war.log?.at(-1) || ""}`,
       ...engagedAdvs.slice(0, 3).map(a => {
         const cl = formatAdversaryCharacterLayer(a);
+        const stanceTag = a.stance === "ally" ? "现世协力者" : a.stance === "neutral" ? "中立异客" : "危险强敌";
         const parts = [
-          `${cl.name}（${[a.race, a.tier].filter(Boolean).join(" / ")}，活动于${a.targetCityName}一带）`,
+          `${cl.name}（${[stanceTag, a.race, a.tier].filter(Boolean).join(" / ")}，活动于${a.targetCityName}一带）`,
           `人物印象：${cl.setting}`,
           `内在执念：${cl.subjectiveMemory}`,
           `当前动向：${cl.goal}`,
@@ -2747,6 +2755,41 @@ const AETHER_ENGINE_MODULE = (() => {
       !war?.active && (world.rift?.stage || 0) >= 2 && `高阶异象：${world.rift.signal || RIFT_STAGES[world.rift.stage]}。`,
       activeSeepages.length > 0 && "边地传闻：部分区域偶有陌生纹章与魔导回响闪现，具体源头尚无定论。"
     ].filter(Boolean).join("\n\n");
+
+    // 标准原卡 MVU 任务双条目（仅当存在活跃时空任务且非高潮礼让期才输出，无活跃任务 = 0 Token！）
+    const mvuTasks = activeAdvs.slice(0, MAX_ACTIVE_TEMPORAL_QUESTS);
+    const mvuPlot = (!quietRumor && mvuTasks.length) ? [
+      "以下为阿斯塔利亚当前暗中推进的特别事件脉络（请严格按当前阶段与可见形态自然演绎：观测态暂不在场；隔空回响仅经由信物、残图、旧物或风声传递端倪；隔空代理仅经由当地暗线与旧部显现动向；实体降临后方可在现世正面照面；现世众人仅能知晓已亲眼证实的线索，其余底细成谜）：",
+      ...mvuTasks.map(a => {
+        const cl = formatAdversaryCharacterLayer(a);
+        const q = a.quest;
+        const modeCn = TEMPORAL_MODES[a.presenceMode]?.label || "隔空回响";
+        const stanceCn = TEMPORAL_STANCES[a.stance]?.label || "敌对";
+        const lastDisp = (q.dispatches || []).at(-1);
+        return [
+          `- 《${scrubInWorldMeta(q.title) || cl.name}》｜立场：${stanceCn}｜形态：${modeCn}｜第 ${q.stage}/4 幕（${q.stageTitle}）｜关联地：${a.targetCityName}`,
+          `  当前动向：${scrubInWorldMeta(q.goal) || q.goal}`,
+          `  现场见闻：${a.presenceMode === "manifest" ? cl.setting : cl.rumorHook}`,
+          lastDisp ? `  近期动静：${clipClean(scrubInWorldMeta(lastDisp.text) || lastDisp.text, 100)}` : "",
+          cl.inWorldKnown.length ? `  现世已查明线索：${cl.inWorldKnown.join("；")}` : ""
+        ].filter(Boolean).join("\n");
+      })
+    ].filter(Boolean).join("\n") : "";
+
+    const mvuUpdate = mvuTasks.length ? [
+      "【MVU 变量更新规则 · 虚海纪年时空任务（仅操作 /事件/虚海纪年任务 路径，严禁改动原卡或任务情报板/群像助手字段）】",
+      "每回合请对照本楼已发生的正文，用标准 JSON Patch 更新 `/事件/虚海纪年任务/进行中/<任务名>` 下发生变化的字段（无变化则省略）：",
+      ...mvuTasks.map(a => {
+        const ptr = escapeJsonPtr(a.name);
+        const q = a.quest;
+        return `- 任务键「${a.name}」（路径前缀 /事件/虚海纪年任务/进行中/${ptr}）：当前 阵营=${TEMPORAL_STANCES[a.stance]?.label}、形态=${TEMPORAL_MODES[a.presenceMode]?.label}、阶段=${q.stage}/4、线索度=${q.clueProgress}、敌方根基=${q.enemyBase}、友军协力=${q.allySupport}。`;
+      }),
+      "更新口径：",
+      "1. 角色在正文正面照面/开打或关系列表变为在场时：将 `/形态` replace 为 `实体降临`，`/阶段` 至少推进至 `3`。",
+      "2. 主角调查、解谜、接触信物或问出实情时：提高 `/线索度`（0-100），并将新查明的简短事实追加至 `/已查明线索`（仅限正文已证实事实，严禁剧透）。",
+      "3. 主角在现世破坏其据点/改写城邦或友军牵制时：降低 `/敌方根基`（0-100）；友军协力或拉拢中立时提高 `/友军协力`（0-100）；立场发生明确转变时更新 `/阵营`（敌对/友军/中立）。",
+      "4. 若本楼已明确击败、隔空瓦解、感化归附或缔结盟约结案：将 `/阶段` 设为 `4`、`/状态` 设为 `已结案`、`/结案方式` 设为 `击败|隔空瓦解|感化归附|跨时结盟`。"
+    ].join("\n") : "";
 
     const polities = Object.create(null), characters = Object.create(null);
     for (const p of active) {
@@ -2826,8 +2869,8 @@ const AETHER_ENGINE_MODULE = (() => {
     const nearby = places.filter(({p,entry}) => p === scene?.polity || pinned.has("polity:" + p.id) || matches(entry));
     const distant = places.filter(item => hasLivingRecord(item.p) && !nearby.includes(item));
     const cast = Object.values(characters).filter(x => matches(x) || world.characters[x.id]?.present);
-    const flatFallback = [overview, temporal, ...nearby.map(x => x.entry.text), ...cast.map(x => x.text), ...distant.map(x => x.entry.text)].filter(Boolean).join("\n\n");
-    return { overview, temporal, polities, characters, flatFallback };
+    const flatFallback = [overview, temporal, mvuPlot, ...nearby.map(x => x.entry.text), ...cast.map(x => x.text), ...distant.map(x => x.entry.text)].filter(Boolean).join("\n\n");
+    return { overview, temporal, mvuPlot, mvuUpdate, polities, characters, flatFallback };
   }
 
   const OBJECTIVE_LORE_GUARD = [
@@ -3117,6 +3160,7 @@ const AETHER_ENGINE_MODULE = (() => {
       targetKind: "polity",
       createdAt: Date.now()
     };
+    applyWorldBacklashToTemporalQuests(world, p.id, `${p.name}覆灭，其在现世依托的旧格局彻底瓦解`, 28);
     return p;
   }
 
@@ -3279,6 +3323,7 @@ const AETHER_ENGINE_MODULE = (() => {
             dateLabel: pc.dateLabel || parsed.dateLabel || world.currentDateLabel,
             targetId: target.id, targetKind: "polity", createdAt: Date.now()
           };
+          applyWorldBacklashToTemporalQuests(world, target.id, `${target.name}完成改制（${target.regime}），震动对方原定局势`, 20);
         }
         if (pc.historyNote || hasRegimeShift || pc.newStatus) appendPolityHistory(world, target.id,
           pc.historyNote || `${target.name}（${target.regime} / ${target.status}）`, pc.dateLabel || parsed.dateLabel || parsed.year);
@@ -3584,7 +3629,7 @@ const AETHER_ENGINE_MODULE = (() => {
     }
   }
 
-  function syncFromMvuStatData(world, statData, msgId, floorFingerprint) {
+  function syncFromMvuStatData(world, statData, msgId, floorFingerprint, recentText = "") {
     const notes = [];
     const chain = world.floorChain ||= [];
     let changed = false;
@@ -3602,14 +3647,14 @@ const AETHER_ENGINE_MODULE = (() => {
         changed = true;
       }
     }
-    if (statData && Object.keys(statData).length) {
-      trackFloorChanges(world, () => applyMvuSnapshot(world, statData, notes), () => { changed = true; });
+    if ((statData && Object.keys(statData).length) || recentText) {
+      trackFloorChanges(world, () => applyMvuSnapshot(world, statData || {}, notes, recentText), () => { changed = true; });
     }
     if (changed || notes.length) world.updatedAt = Date.now();
     return { changed: changed || notes.length > 0, notes };
   }
 
-  function applyMvuSnapshot(world, statData, notes) {
+  function applyMvuSnapshot(world, statData, notes, recentText = "") {
     // 1. 时间推进 & 诸位面有理数时钟联动 & 到期延迟余波自动结算（0 AI 调用！）
     const rawTime = statData["世界"]?.["时间"] || statData["当前时间"] || "";
     const rawDays = statData["世界"]?.["天数"] ?? statData["天数"];
@@ -3821,6 +3866,9 @@ const AETHER_ENGINE_MODULE = (() => {
         }
       }
     }
+
+    // 5. 双向同步原卡 MVU 时空变量任务（stat_data.事件.虚海纪年任务）+ 在场角色与正文 {角色名}(状态) 即时同步
+    syncTemporalQuestsFromMvu(world, statData, recentText, notes);
   }
 
   // ===== 真实势力外交与博弈冲突引擎（直接改写世界格局并同步进 L0/L1/编年史！）=====
@@ -6594,6 +6642,7 @@ const AETHER_ENGINE_MODULE = (() => {
       }, "地方易主");
       const lastEv = world.chronicle.at(-1);
       if (lastEv && !lastEv.polityIds.includes(pol.id)) lastEv.polityIds.push(pol.id);
+      applyWorldBacklashToTemporalQuests(world, pol.id, `${st.name}领主易主为「${newLord}」，改变了当地既定控制权`, 18);
       return { summary: `「${st.name}」领主已变更为「${newLord}」并写入编年史因果树！`, settlement: st };
     }
     return null;
@@ -7285,8 +7334,105 @@ const AETHER_ENGINE_MODULE = (() => {
     }
   };
 
+  const MAX_ACTIVE_TEMPORAL_QUESTS = 2;
+  const TEMPORAL_STANCES = {
+    hostile: { label: "敌对", tone: "red", desc: "敌对势力 / 来犯强敌" },
+    ally: { label: "友军", tone: "jade", desc: "跨时代协力者 / 友军" },
+    neutral: { label: "中立", tone: "violet", desc: "摇摆观察者 / 遗物商" }
+  };
+  const TEMPORAL_MODES = {
+    remote: { label: "本时代观测", short: "观测", inPresent: false, desc: "人在所属时代演进，暂不干扰现世正文" },
+    echo: { label: "隔空回响", short: "隔空", inPresent: false, desc: "人不降临现世，仅通过信物/残图/旧物/梦境隔空互动" },
+    proxy: { label: "隔空代理", short: "代理", inPresent: false, desc: "人留彼岸，借现世旧部/遗迹造物/暗线博弈" },
+    manifest: { label: "实体降临", short: "降临", inPresent: true, desc: "亲自现身现世舞台，与主角正面交锋或并肩协力" }
+  };
+  const STANCE_CN_TO_KEY = { "敌对": "hostile", "友军": "ally", "中立": "neutral", hostile: "hostile", ally: "ally", neutral: "neutral" };
+  const MODE_CN_TO_KEY = {
+    "本时代观测": "remote", "观测": "remote", remote: "remote",
+    "隔空回响": "echo", "隔空": "echo", echo: "echo",
+    "隔空代理": "proxy", "代理": "proxy", proxy: "proxy",
+    "实体降临": "manifest", "降临": "manifest", manifest: "manifest"
+  };
+  const QUEST_STAGE_TITLES = {
+    hostile: ["风声与异象", "暗线博弈与溯源", "正面交锋或断根", "因果落定"],
+    ally: ["隔空来信与信物", "彼岸呼应与协力", "破局联手或驰援", "跨时盟约落定"],
+    neutral: ["异域接触与试探", "筹码谈判与博弈", "阵营抉择转折", "尘埃落定"]
+  };
+  const escapeJsonPtr = s => String(s || "").replace(/~/g, "~0").replace(/\//g, "~1");
+  const charNameMatches = (a, b) => {
+    const x = String(a || "").trim(), y = String(b || "").trim();
+    if (!x || !y) return false;
+    if (x === y) return true;
+    const xHead = x.split(/[·・\s（(]/)[0].trim();
+    const yHead = y.split(/[·・\s（(]/)[0].trim();
+    return Boolean(xHead.length >= 2 && yHead.length >= 2 && (xHead === yHead || x.includes(yHead) || y.includes(xHead)));
+  };
+
+  function defaultTemporalQuestGoal(fig) {
+    const city = fig.targetCityName || "目标城邦";
+    const st = fig.stance || "hostile";
+    const mode = fig.presenceMode || "echo";
+    const stage = clamp(Number(fig.quest?.stage) || 1, 1, 4);
+    if (st === "ally") {
+      return [
+        `核验${city}出现的隔空信物/残图线索，与「${fig.name}」建立跨时代默契`,
+        `配合「${fig.name}」的隔空情报调整现世布局，借其牵制敌对势力`,
+        mode === "manifest" ? `与现世驰援的「${fig.name}」并肩应对核心危机` : `汇总双方筹码与线索，准备彻底扭转未来局势`,
+        `巩固跨时代盟约，将协力成果铭刻进现世正史`
+      ][stage - 1];
+    }
+    if (st === "neutral") {
+      return [
+        `在${city}一带接触来自「${fig.name}」的异域传闻与试探信物`,
+        `与「${fig.name}」展开隔空筹码谈判，探明其真正诉求并争取拉拢`,
+        `在关键节点拿出决定性筹码，促使其明确倒向我方或彻底离场`,
+        `结算与「${fig.name}」的跨时代交易与最终立场`
+      ][stage - 1];
+    }
+    return [
+      `在${city}一带追查与「${fig.name}」有关的异常风声与线索`,
+      mode === "proxy" ? `拔除「${fig.name}」在${city}安插的暗线代理，同时从现世削弱其根基` : `查明「${fig.name}」所依赖的现世节点，先手断其根基或筹备迎战`,
+      mode === "manifest" ? `正面拦截现身于${city}的「${fig.name}」，在实战与对质中决定胜负` : `趁对方根基动摇之际隔空瓦解其企图，或防备其狗急跳墙强行降临`,
+      `彻底平息「${fig.name}」引发的时空风波并载入编年史`
+    ][stage - 1];
+  }
+
+  function normalizeTemporalFigure(world, fig) {
+    if (!fig || typeof fig !== "object") return fig;
+    if (!TEMPORAL_STANCES[fig.stance]) fig.stance = "hostile";
+    if (!TEMPORAL_MODES[fig.presenceMode]) {
+      fig.presenceMode = fig.encounterStage === "engaged" ? "manifest" : "echo";
+    }
+    if (fig.presenceMode === "manifest") fig.encounterStage = "engaged";
+    else if (fig.encounterStage !== "engaged") fig.encounterStage = "rumor";
+    fig.inWorldKnown = Array.isArray(fig.inWorldKnown) ? fig.inWorldKnown : [];
+    fig.revealed ||= { origin: false, weakness: false };
+    const stTitles = QUEST_STAGE_TITLES[fig.stance] || QUEST_STAGE_TITLES.hostile;
+    const prevQ = fig.quest && typeof fig.quest === "object" ? fig.quest : {};
+    const stage = clamp(Number(prevQ.stage) || (fig.presenceMode === "manifest" ? 3 : 1), 1, 4);
+    fig.quest = {
+      title: String(prevQ.title || (fig.stance === "ally" ? `跨时协力 · ${fig.name}` : fig.stance === "neutral" ? `虚海交涉 · ${fig.name}` : `时空危局 · ${fig.name}`)).slice(0, 36),
+      stage,
+      stageTitle: String(prevQ.stageTitle || stTitles[stage - 1] || "推进中").slice(0, 24),
+      goal: String(prevQ.goal || "").trim() || defaultTemporalQuestGoal({ ...fig, quest: { stage } }),
+      clueProgress: clamp(Number(prevQ.clueProgress ?? (fig.inWorldKnown.length * 20)), 0, 100),
+      enemyBase: clamp(Number(prevQ.enemyBase ?? (fig.stance === "hostile" ? 80 : 0)), 0, 100),
+      allySupport: clamp(Number(prevQ.allySupport ?? (fig.stance === "ally" ? 55 : fig.stance === "neutral" ? 35 : 0)), 0, 100),
+      dispatches: Array.isArray(prevQ.dispatches) ? prevQ.dispatches.slice(-10) : []
+    };
+    if (typeof fig.counterTargetId !== "string") fig.counterTargetId = "";
+    return fig;
+  }
+
   function spawnTemporalAdversary(world, origin = "past", opts = {}) {
+    world.temporalAdversaries ||= [];
+    const activeNow = world.temporalAdversaries.filter(a => a && a.status === "active");
+    if (!opts.ignoreCap && activeNow.length >= MAX_ACTIVE_TEMPORAL_QUESTS) return null;
     const isPast = origin !== "future";
+    const stance = TEMPORAL_STANCES[opts.stance] ? opts.stance : "hostile";
+    const presenceMode = TEMPORAL_MODES[opts.presenceMode]
+      ? opts.presenceMode
+      : (opts.encounterStage === "engaged" ? "manifest" : "echo");
     const activePols = activePolities(world);
     const targetPol = activePols.find(p => p.id === opts.polityId)
       || resolveActiveSettlement(world, world.currentLocation)?.polity
@@ -7296,7 +7442,7 @@ const AETHER_ENGINE_MODULE = (() => {
       year: world.currentYear || 488,
       dateLabel: world.currentDateLabel,
       useWorldDate: true
-    }, `adv:arrival:${origin}:${Date.now()}`);
+    }, `adv:arrival:${origin}:${stance}:${Date.now()}`);
 
     let adv;
     if (isPast) {
@@ -7304,7 +7450,7 @@ const AETHER_ENGINE_MODULE = (() => {
         || (world.chronicle || []).find(e => e.id === "era_inv2")
         || (world.chronicle || []).find(e => e.isCanonicalSeed && e.year < world.currentYear)
         || (world.chronicle || [])[0];
-      const tpl = PAST_ADVERSARY_TEMPLATES[ev?.id];
+      const tpl = stance === "hostile" ? PAST_ADVERSARY_TEMPLATES[ev?.id] : null;
       const baseYear = ev?.year ?? -230;
       const originExact = resolveExactDate(world, {
         year: baseYear,
@@ -7324,19 +7470,32 @@ const AETHER_ENGINE_MODULE = (() => {
       const customName = shortText(opts.name, 28);
       const customCause = shortText(opts.customCause, 240);
       const customNormal = shortText(opts.customNormal, 240);
-      const name = customName || tpl?.name || `灰烬来客·${(ev?.title || "失落纪元").slice(0, 6)}之影`;
-      const normalHistory = customNormal || tpl?.normalHistory
-        || `在正常历史走向中，${originExact.dateLabel}爆发的「${ev?.title || "古代变局"}」以旧时代势力彻底退场告终：${clipClean(ev?.summary || ev?.views?.official || "该历史节点早已尘埃落定，未对后世留下存续威胁。", 130)}`;
-      const divergenceCause = customCause || tpl?.divergenceCause
-        || `${divExact.dateLabel}，当时尚不知晓自己终将落败或被历史抹去的该强敌，在绝境反扑中强行引爆古代禁忌魔导器（或退入古遗迹静滞阵试图蛰伏东山再起），意外被失控的空间乱流与时间滞留囊泡卷走；历经数百年后，该静滞结界的供能核心自然耗尽解封，他才以当年的全盛野心意外重现于现世。`;
+      const defaultName = stance === "ally" ? `守炬古匠·洛兰` : stance === "neutral" ? `旧纪旅商·阿加莎` : (tpl?.name || `灰烬来客·${(ev?.title || "失落纪元").slice(0, 6)}之影`);
+      const name = customName || defaultName;
+      const normalHistory = customNormal || tpl?.normalHistory || (
+        stance === "ally"
+          ? `在正常历史走向中，${originExact.dateLabel}「${ev?.title || "古代大战"}」期间，此人作为古纪元工匠与守望者在战火中留下了数处应急密匣与残缺魔导图谱后悄然隐退。`
+          : stance === "neutral"
+            ? `在正常历史走向中，${originExact.dateLabel}「${ev?.title || "古纪元变局"}」之际，此人游走于各大城邦之间倒卖古物与情报，从未彻底效忠任何一国。`
+            : `在正常历史走向中，${originExact.dateLabel}爆发的「${ev?.title || "古代变局"}」以旧时代势力彻底退场告终：${clipClean(ev?.summary || ev?.views?.official || "该历史节点早已尘埃落定，未对后世留下存续威胁。", 130)}`
+      );
+      const divergenceCause = customCause || tpl?.divergenceCause || (
+        stance === "ally"
+          ? `${divExact.dateLabel}，为防止当年的关键封印图谱彻底失传，此人将加密星铭密匣封存于${targetCity}地脉深处，设定在魔导潮汐再度逼近临界点时自动向有缘后人发出共鸣回响。`
+          : stance === "neutral"
+            ? `${divExact.dateLabel}，此人在交易一件失控古代遗物时意外触发了跨世纪信标共振，使他的加密商契与藏物密室在数百年后的${targetCity}陆续浮现。`
+            : `${divExact.dateLabel}，当时尚不知晓自己终将落败或被历史抹去的该强敌，在绝境反扑中强行引爆古代禁忌魔导器（或退入古遗迹静滞阵试图蛰伏东山再起），意外被失控的空间乱流与时间滞留囊泡卷走；历经数百年后，该静滞结界的供能核心自然耗尽解封。`
+      );
       adv = {
         id: uid("tadv"),
         origin: "past",
+        stance,
+        presenceMode,
         name,
-        title: shortText(opts.title, 36) || tpl?.title || "旧纪元强敌",
-        faction: shortText(opts.faction, 32) || tpl?.faction || "古代残部",
+        title: shortText(opts.title, 36) || tpl?.title || (stance === "ally" ? "古纪元守望协力者" : stance === "neutral" ? "旧纪元异域旅商" : "旧纪元强敌"),
+        faction: shortText(opts.faction, 32) || tpl?.faction || (stance === "ally" ? "失落星铭工坊" : stance === "neutral" ? "无国界古物商行" : "古代残部"),
         race: shortText(opts.race, 20) || tpl?.race || "古纪元强族",
-        tier: shortText(opts.tier, 24) || tpl?.tier || "四阶巅峰",
+        tier: shortText(opts.tier, 24) || tpl?.tier || (stance === "hostile" ? "四阶巅峰" : "三阶巅峰"),
         sourceEventId: ev?.id || "",
         sourceBranchId: "",
         originDateLabel: originExact.dateLabel,
@@ -7344,17 +7503,57 @@ const AETHER_ENGINE_MODULE = (() => {
         arrivalDateLabel: arrivalExact.dateLabel,
         normalHistory,
         divergenceCause,
-        characterSetting: shortText(opts.characterSetting, 240) || tpl?.characterSetting || `${shortText(opts.race, 20) || tpl?.race || "古纪元强族"}，${shortText(opts.tier, 24) || tpl?.tier || "四阶巅峰"}，性格强硬傲慢、行事极具侵略性，周身萦绕陌生而压迫感极强的古旧魔导气息，战力严格受限于自身阶位。`,
-        subjectiveMemory: shortText(opts.subjectiveMemory, 240) || tpl?.subjectiveMemory || `在他自己的记忆里，不过不久前仍在旧纪元的战火与政争中搏杀；看见如今陌生的国号、新式条约与城邦秩序，满心都是错愕与不屑。`,
-        actionGoal: shortText(opts.actionGoal, 180) || tpl?.actionGoal || `在「${targetPol?.name || "现世"} · ${targetCity}」外围集结武装、联络不满势力，企图颠覆当地秩序并夺取核心魔导资源。`,
-        observableAnomaly: shortText(opts.observableAnomaly, 160) || tpl?.observableAnomaly || "连续催动古旧魔导武装时，其核心徽记会发出刺耳嗡鸣并伴随细微能量失真，外人仅见其象而不知成因。",
-        obsession: shortText(opts.obsession, 160) || tpl?.obsession || `拒绝承认${targetPol?.name || "现世新秩序"}，企图以旧纪元的铁血手腕重新夺权。`,
-        threat: shortText(opts.threat, 160) || `已现身于「${targetPol?.name || "现世"} · ${targetCity}」外围，正集结武装并试图联络当地不满势力。`,
-        weakness: shortText(opts.weakness, 160) || tpl?.weakness || "其核心魔导信标因超载滞留而存在暗伤，集中火力打断共鸣或切断补给可迅速瓦解其优势。",
+        characterSetting: shortText(opts.characterSetting, 240) || tpl?.characterSetting || (
+          stance === "ally"
+            ? "沉稳睿智的古纪元匠师与学者，行事谨慎克制，重视守诺与防患未然，只通过留下的器物、残图与加密星铭向可信之人伸出援手。"
+            : stance === "neutral"
+              ? "圆滑精明、重利守约的跨时代奇物商，对正邪阵营不感兴趣，只看重筹码价值与局势胜算。"
+              : `${shortText(opts.race, 20) || "古纪元强族"}，${shortText(opts.tier, 24) || "四阶巅峰"}，性格强硬傲慢、行事极具侵略性，周身萦绕陌生而压迫感极强的古旧魔导气息，战力严格受限于自身阶位。`
+        ),
+        subjectiveMemory: shortText(opts.subjectiveMemory, 240) || tpl?.subjectiveMemory || (
+          stance === "ally"
+            ? `在他的记忆里，自己正身处旧纪元的漫长苦战之中，竭力把来之不易的防御图谱与警戒信物托付给后世的守护者。`
+            : stance === "neutral"
+              ? `在他看来，不同时代的兴衰更替都是稀缺货源与绝佳商机，谁能拿出更稳妥的筹码就和谁做生意。`
+              : `在他自己的记忆里，不过不久前仍在旧纪元的战火与政争中搏杀；看见如今陌生的国号、新式条约与城邦秩序，满心都是错愕与不屑。`
+        ),
+        actionGoal: shortText(opts.actionGoal, 180) || tpl?.actionGoal || (
+          stance === "ally"
+            ? `在「${targetPol?.name || "现世"} · ${targetCity}」一带通过古密匣与星铭回响寻找可信接应者，移交防务残图并协助稳住当地局势。`
+            : stance === "neutral"
+              ? `在「${targetPol?.name || "现世"} · ${targetCity}」黑市与旧港放出罕见古物风声，物色能与自己等价交换的大买家或势力。`
+              : `在「${targetPol?.name || "现世"} · ${targetCity}」外围集结武装、联络不满势力，企图颠覆当地秩序并夺取核心魔导资源。`
+        ),
+        observableAnomaly: shortText(opts.observableAnomaly, 160) || tpl?.observableAnomaly || (
+          stance === "ally"
+            ? "遗留的古青铜星铭在靠近魔导波动剧烈之地时会泛起温润淡金微光，投映出残缺的地脉与要塞防线刻痕。"
+            : "连续催动古旧魔导武装时，其核心徽记会发出刺耳嗡鸣并伴随细微能量失真，外人仅见其象而不知成因。"
+        ),
+        obsession: shortText(opts.obsession, 160) || tpl?.obsession || (
+          stance === "ally" ? "绝不让昔日的惨痛悲剧在后世重演。"
+            : stance === "neutral" ? "在大变局中换取最高价值的稀世筹码与安身立命之所。"
+            : `拒绝承认${targetPol?.name || "现世新秩序"}，企图以旧纪元的铁血手腕重新夺权。`
+        ),
+        threat: shortText(opts.threat, 160) || (
+          stance === "ally" ? `正通过密匣与隔空星铭向「${targetCity}」传递防务图谱与关键警示。`
+            : stance === "neutral" ? `已在「${targetCity}」暗市放出奇物交易信号，多方势力正试图抢先拉拢。`
+            : `正针对「${targetPol?.name || "现世"} · ${targetCity}」布局施压，试图动摇当地秩序。`
+        ),
+        weakness: shortText(opts.weakness, 160) || tpl?.weakness || (
+          stance === "ally" ? "隔空共鸣通道脆弱且信息残缺，需要现世一方主动核查线索与补齐节点才能发挥最大协力。"
+            : stance === "neutral" ? "极度看重现实筹码与信用，若拿出具有长远价值的城邦特许权或稀缺情报即可稳稳拉拢。"
+            : "其核心魔导信标与现世据点高度绑定，先手改写当地城邦格局或切断补给可迅速瓦解其优势。"
+        ),
         targetPolityId: targetPol?.id || "",
         targetCityName: targetCity,
-        encounterStage: opts.encounterStage === "engaged" ? "engaged" : "rumor",
-        rumorHook: shortText(opts.rumorHook, 120) || `近日${targetCity}一带偶有商旅与守军私下议论，称城外荒野闪现身着古旧甲胄的陌生强者身影，气息压迫感极强。`,
+        encounterStage: presenceMode === "manifest" ? "engaged" : "rumor",
+        rumorHook: shortText(opts.rumorHook, 120) || (
+          stance === "ally"
+            ? `近日${targetCity}古坊与守军工匠中流传着一件怪事：一枚刻有失传星铭的古铜密匣在地下遗迹自发鸣响，似在等待特定之人启封。`
+            : stance === "neutral"
+              ? `近日${targetCity}暗市传闻有神秘掮客放出数件工艺匪夷所思的稀世奇物，只收特定情报与城邦信物。`
+              : `近日${targetCity}一带偶有商旅与守军私下议论，称城外荒野闪现身着古旧甲胄的陌生强者身影，气息压迫感极强。`
+        ),
         inWorldKnown: [],
         revealed: { origin: false, weakness: false },
         status: "active",
@@ -7380,21 +7579,33 @@ const AETHER_ENGINE_MODULE = (() => {
         day: clamp(originExact.day + 5, 1, 28)
       }, `fut:div:${branch?.id || futYear}`);
       const customName = shortText(opts.name, 28);
-      const name = customName || `苍银猎手·西尔维斯特`;
+      const defaultName = stance === "ally" ? `星轨守望者·伊芙琳` : stance === "neutral" ? `时砂鉴物师·马库斯` : `苍银猎手·西尔维斯特`;
+      const name = customName || defaultName;
       const normalHistory = shortText(opts.customNormal, 240)
-        || (branch && !parsedFutYear
-          ? `在原本走向的未来线「${branch.name}」（${originExact.dateLabel}，距今 +${yearsFromNow} 年）中：${clipClean(branch.summary, 150)}。其人正是那场未来动荡里崛起并谋求更大野心的危险角色。`
-          : `在来自「${originExact.dateLabel}」（距今 +${yearsFromNow} 年）的未来时间线中，其人在诸国混战与魔导权柄争夺中失势或野心受挫，决心借禁忌手段回溯至复兴${world.currentYear || 488}年争夺先机。`);
-      const divergenceCause = shortText(opts.customCause, 240)
-        || `${divExact.dateLabel}，为在历史尚未定型前抢夺先机、复仇或改写自己的败局，此人强行启动禁忌的「逆流星锚」，跨越 ${yearsFromNow} 年时光逆行闯入${arrivalExact.dateLabel}，直接针对现世城邦与关键势力掀起风波。`;
+        || (stance === "ally"
+          ? `在来自「${originExact.dateLabel}」（距今 +${yearsFromNow} 年）的未来时间线中，此人是在动荡岁月里坚守自由城邦防线的年轻将领/学者，正率领残部在彼岸苦苦抵抗扩张势力。`
+          : stance === "neutral"
+            ? `在来自「${originExact.dateLabel}」（距今 +${yearsFromNow} 年）的未来时间线中，此人是游走于多方裂隙商路之间的独立情报鉴物师，惯于在各方博弈间押注赢家。`
+            : (branch && !parsedFutYear
+              ? `在原本走向的未来线「${branch.name}」（${originExact.dateLabel}，距今 +${yearsFromNow} 年）中：${clipClean(branch.summary, 150)}。其人正是那场未来动荡里崛起并谋求更大野心的危险角色。`
+              : `在来自「${originExact.dateLabel}」（距今 +${yearsFromNow} 年）的未来时间线中，其人在诸国混战与魔导权柄争夺中失势或野心受挫，决心借禁忌手段干涉复兴${world.currentYear || 488}年争夺先机。`));
+      const divergenceCause = shortText(opts.customCause, 240) || (
+        stance === "ally"
+          ? `${divExact.dateLabel}，为在源头阻止彼岸强敌的崛起与扩张，她冒着信道崩断的风险借虚海潮汐向${arrivalExact.dateLabel}的${targetCity}逆传加密残图与微弱信物，并未亲身穿越，而是企图与现世里应外合扭转乾坤。`
+          : stance === "neutral"
+            ? `${divExact.dateLabel}，他捕捉到通往${arrivalExact.dateLabel}的微弱裂隙商道，先投下数枚带暗号的奇异物件试探现世各方成色，静待值得投资的合作对象。`
+            : `${divExact.dateLabel}，为在历史尚未定型前抢夺先机、复仇或改写自己的败局，此人启动禁忌的「逆流星锚」干涉${arrivalExact.dateLabel}，直接针对现世城邦与关键势力掀起风波。`
+      );
       adv = {
         id: uid("tadv"),
         origin: "future",
+        stance,
+        presenceMode,
         name,
-        title: shortText(opts.title, 36) || `复兴${futYear}年（+${yearsFromNow}年后）· 逆流强敌`,
-        faction: shortText(opts.faction, 32) || (branch?.eraName && !parsedFutYear ? `${branch.eraName}逆流派` : `复兴${futYear}年跨时掠夺团`),
-        race: shortText(opts.race, 20) || "未来魔导战团使",
-        tier: shortText(opts.tier, 24) || "四阶巅峰 · 逆时闯入者",
+        title: shortText(opts.title, 36) || (stance === "ally" ? `复兴${futYear}年（+${yearsFromNow}年后）· 跨时协力者` : stance === "neutral" ? `复兴${futYear}年（+${yearsFromNow}年后）· 摇摆观察者` : `复兴${futYear}年（+${yearsFromNow}年后）· 逆流强敌`),
+        faction: shortText(opts.faction, 32) || (stance === "ally" ? "星海守望同盟" : stance === "neutral" ? "虚海鉴物商团" : (branch?.eraName && !parsedFutYear ? `${branch.eraName}逆流派` : `复兴${futYear}年跨时掠夺团`)),
+        race: shortText(opts.race, 20) || (stance === "ally" ? "未来守望使" : stance === "neutral" ? "虚海鉴物师" : "未来魔导战团使"),
+        tier: shortText(opts.tier, 24) || (stance === "hostile" ? "四阶巅峰 · 逆时闯入者" : "三阶巅峰 · 跨时联络者"),
         sourceEventId: branch?.forkEventId || "era_488",
         sourceBranchId: !parsedFutYear && branch ? branch.id : "",
         futureYearsAhead: yearsFromNow,
@@ -7403,17 +7614,57 @@ const AETHER_ENGINE_MODULE = (() => {
         arrivalDateLabel: arrivalExact.dateLabel,
         normalHistory,
         divergenceCause,
-        characterSetting: shortText(opts.characterSetting, 240) || `${shortText(opts.race, 20) || "魔导战团使"}，${shortText(opts.tier, 24) || "四阶巅峰"}，冷酷果决、行事老辣且带有极强压迫感，习惯用居高临下的讽刺口吻与人周旋，战力严格受限于四阶巅峰上限。`,
-        subjectiveMemory: shortText(opts.subjectiveMemory, 240) || `在他自己的记忆里，仿佛早已与${targetPol?.name || "此地"}的各方人物交过无数次手、背负着尚未清算的惨烈旧怨；他熟知当地防务习惯与某些尚未广为人知的隐秘，武装也呈现现世未曾见过的诡异迭代样式。`,
-        actionGoal: shortText(opts.actionGoal, 180) || `潜入「${targetPol?.name || "现世"} · ${targetCity}」伺机挑动地方动荡、抢夺高阶魔导遗物并针对核心势力展开打击。`,
-        observableAnomaly: shortText(opts.observableAnomaly, 160) || "连续施展诡异迭代魔导术式时，其随身银环或星纹饰物会发出高频裂响并逸出细碎灰白尘砂，令周遭魔力短暂失真。",
-        obsession: shortText(opts.obsession, 160) || `并非什么心怀大义的救世主，而是直奔${targetPol?.name || "核心政权"}的权柄、资源或旧怨而来搞事夺利。`,
-        threat: shortText(opts.threat, 160) || `已现身「${targetPol?.name || "现世"} · ${targetCity}」一带，正策动地方动荡、抢夺魔导资源并刺探各国防务漏洞。`,
-        weakness: shortText(opts.weakness, 160) || "他所持有的只是「单一未来分支」的情报——一旦现世做出超出其预案的联合或变局，其逆流坐标与战术预判将迅速失效。",
+        characterSetting: shortText(opts.characterSetting, 240) || (
+          stance === "ally"
+            ? "冷静坚毅、言辞克制的跨时代守望者，习惯用精炼隐晦的暗号与防务残图传讯，绝不轻率剧透历史，也不替现世之人包办抉择。"
+            : stance === "neutral"
+              ? "目光毒辣、不露声色的神秘奇物商与情报贩子，只认等价交换与长远大势，立场随局势优劣随时摇摆。"
+              : `${shortText(opts.race, 20) || "魔导战团使"}，${shortText(opts.tier, 24) || "四阶巅峰"}，冷酷果决、行事老辣且带有极强压迫感，习惯用居高临下的讽刺口吻与人周旋，战力严格受限于四阶巅峰上限。`
+        ),
+        subjectiveMemory: shortText(opts.subjectiveMemory, 240) || (
+          stance === "ally"
+            ? `在她所处的岁月里，${targetPol?.name || "此地"}正陷入艰难苦战；她不敢直接透露未发生之史，只能凭着对旧日地标与关键节点的记忆，隔空送去点到为止的援助。`
+            : stance === "neutral"
+              ? `他见惯了多个势力的起落兴衰，深知现世每一次小波动都可能改写日后格局，正冷静权衡哪一方更值得下注。`
+              : `在他自己的记忆里，仿佛早已与${targetPol?.name || "此地"}的各方人物交过无数次手、背负着尚未清算的惨烈旧怨；他熟知当地防务习惯与某些尚未广为人知的隐秘，武装也呈现现世未曾见过的诡异迭代样式。`
+        ),
+        actionGoal: shortText(opts.actionGoal, 180) || (
+          stance === "ally"
+            ? `向「${targetPol?.name || "现世"} · ${targetCity}」投递加密防务残图与微弱信物，暗中牵制彼岸敌对势力并与现世有识之士里应外合。`
+            : stance === "neutral"
+              ? `在「${targetPol?.name || "现世"} · ${targetCity}」试探各方势力诚意，待价而沽决定最终倒向哪一阵营。`
+              : `针对「${targetPol?.name || "现世"} · ${targetCity}」伺机挑动地方动荡、抢夺高阶魔导遗物并打击核心势力。`
+        ),
+        observableAnomaly: shortText(opts.observableAnomaly, 160) || (
+          stance === "ally"
+            ? "传来的信物与残图边缘常凝结一层细密星砂微光，在靠近敌意魔导波动或特定城邦徽记时会轻轻震颤示警。"
+            : "连续施展诡异迭代魔导术式时，其随身银环或星纹饰物会发出高频裂响并逸出细碎灰白尘砂，令周遭魔力短暂失真。"
+        ),
+        obsession: shortText(opts.obsession, 160) || (
+          stance === "ally" ? `在彼岸牵制强敌，同时把关键破局的火种递给现世。`
+            : stance === "neutral" ? `在动荡的因果潮汐里押中真正的胜者并赚取最大利益。`
+            : `并非什么心怀大义的救世主，而是直奔${targetPol?.name || "核心政权"}的权柄、资源或旧怨而来搞事夺利。`
+        ),
+        threat: shortText(opts.threat, 160) || (
+          stance === "ally" ? `正隔空向「${targetCity}」传递残图与援助信号，并在彼岸牵制敌对势力。`
+            : stance === "neutral" ? `正围绕「${targetCity}」各方局势待价而沽，若不拉拢可能倒向敌对一方。`
+            : `正针对「${targetPol?.name || "现世"} · ${targetCity}」策动地方动荡、抢夺魔导资源并刺探防务漏洞。`
+        ),
+        weakness: shortText(opts.weakness, 160) || (
+          stance === "ally" ? "跨时联络极度受限于潮汐稳定度，若现世迟迟无响应，信道可能被迫中断。"
+            : stance === "neutral" ? "重利轻义，只要现世给出稳固的格局优势与实际筹码，极易被转化为可靠友军。"
+            : "他所持有的只是「单一未来分支」的情报——一旦现世做出超出其预案的联合或城邦改制，其坐标与根基将迅速瓦解。"
+        ),
         targetPolityId: targetPol?.id || "",
         targetCityName: targetCity,
-        encounterStage: opts.encounterStage === "engaged" ? "engaged" : "rumor",
-        rumorHook: shortText(opts.rumorHook, 120) || `近日${targetCity}外围与航道一带流传着零星目击传闻：有人在夜雾中撞见气息冷冽、武装形制陌生的强者出没，当地防务已暗中戒备。`,
+        encounterStage: presenceMode === "manifest" ? "engaged" : "rumor",
+        rumorHook: shortText(opts.rumorHook, 120) || (
+          stance === "ally"
+            ? `近日${targetCity}港务与旅人之间流传着一件奇事：有人在海风与旧钟楼旁拾到一枚刻着陌生新式纹章的银片残图，微光隐隐指向城防暗角。`
+            : stance === "neutral"
+              ? `近日${targetCity}几家老牌商坊收到匿名奇物估价函，落款纹印前所未见，似在暗中物色可合作的势力。`
+              : `近日${targetCity}外围与航道一带流传着零星目击传闻：有人在夜雾中撞见气息冷冽、武装形制陌生的强者出没，当地防务已暗中戒备。`
+        ),
         inWorldKnown: [],
         revealed: { origin: false, weakness: false },
         status: "active",
@@ -7421,8 +7672,25 @@ const AETHER_ENGINE_MODULE = (() => {
       };
     }
 
-    // 同步登记进人物档案（角色层仅保留角色设定与行动目的，弱点与时空背景锁在观众层防全知）
+    normalizeTemporalFigure(world, adv);
+    // 自动建立跨阵营牵制连线（若场上已有一条敌对线，新建友军自动与之形成牵制；反之亦然）
+    const peerOpposite = activeNow.find(x => (stance === "ally" && x.stance === "hostile") || (stance === "hostile" && x.stance === "ally"));
+    if (peerOpposite) {
+      adv.counterTargetId = peerOpposite.id;
+      if (!peerOpposite.counterTargetId) peerOpposite.counterTargetId = adv.id;
+    }
+    adv.quest.dispatches.push({
+      id: uid("dsp"),
+      dateLabel: arrivalExact.dateLabel,
+      dir: "from_future",
+      text: `${TEMPORAL_MODES[presenceMode].label}启动：${adv.rumorHook}`
+    });
+
+    // 同步登记进人物档案（角色层仅保留角色设定与行动目的，弱点与时空背景锁在观众层防全知；非实体降临态默认 present = false）
     const clInit = formatAdversaryCharacterLayer(adv);
+    const relKind = stance === "ally" ? "ally" : stance === "neutral" ? "neutral" : "rival";
+    const relLabel = stance === "ally" ? "跨时协力者" : stance === "neutral" ? "神秘异客" : "现世强敌";
+    const allegianceDefault = stance === "ally" ? "来历成谜的善意协力者" : stance === "neutral" ? "立场未明的神秘旅人" : "身份不明的危险强敌";
     applyChroniclerExtract(world, {
       changesOnly: true,
       characterUpdates: [{
@@ -7430,36 +7698,37 @@ const AETHER_ENGINE_MODULE = (() => {
         race: adv.race,
         polityId: "",
         originPolityName: isPast ? `过去时间线（${adv.originDateLabel}）` : `未来时间线（${adv.originDateLabel}）`,
-        allegianceNote: "身份不明的危险强敌",
-        initialSetting: scrubInWorldMeta(adv.title) || "身份不明的强敌",
-        newTitle: `${scrubInWorldMeta(adv.title) || "神秘强敌"} · ${adv.faction}`,
-        relation: "现世强敌",
+        allegianceNote: allegianceDefault,
+        initialSetting: scrubInWorldMeta(adv.title) || relLabel,
+        newTitle: `${scrubInWorldMeta(adv.title) || relLabel} · ${adv.faction}`,
+        relation: relLabel,
         objectiveProfile: `角色设定：${clInit.setting}｜行动目的：${clInit.goal}`,
         historicalSummary: `${isPast ? "正常历史走向" : "所属未来"}：${adv.normalHistory}｜${isPast ? "变异原因" : "逆流原因"}：${adv.divergenceCause}`
       }],
       relations: [{
-        from: adv.name, to: "主角", kind: "rival", label: "现世强敌",
-        publicFace: `突然现身于${adv.targetCityName}的危险强敌`,
+        from: adv.name, to: "主角", kind: relKind, label: relLabel,
+        publicFace: stance === "ally" ? `向${adv.targetCityName}传递善意线索的神秘人物` : stance === "neutral" ? `在${adv.targetCityName}待价而沽的神秘观察者` : `针对${adv.targetCityName}的危险强敌`,
         aToB: clInit.goal,
-        bToA: `此人突然现身${adv.targetCityName}且敌意明显，底细与真正目的尚不明朗。`,
-        trust: 10, tension: 88
+        bToA: stance === "ally" ? `对方通过隐晦方式向${adv.targetCityName}传递了善意线索，真正底细尚待查证。` : stance === "neutral" ? `此人立场未明且筹码难测，需谨慎周旋。` : `此人动向指向${adv.targetCityName}且敌意明显，底细与真正目的尚不明朗。`,
+        trust: stance === "ally" ? 58 : stance === "neutral" ? 38 : 10,
+        tension: stance === "ally" ? 20 : stance === "neutral" ? 45 : 88
       }]
     });
     const linked = Object.values(world.characters || {}).find(c => c.name === adv.name);
     if (linked) {
       linked.tier = adv.tier;
-      linked.present = true;
+      linked.present = presenceMode === "manifest";
       adv.characterId = linked.id;
     }
 
-    world.temporalAdversaries ||= [];
     world.temporalAdversaries.unshift(adv);
+    const kindWord = stance === "ally" ? "协力回响" : stance === "neutral" ? "异域接触" : "来敌异动";
     const ev = recordCrossing(world, isPast ? "past_enemy" : "future_enemy",
-      `${isPast ? "过去来敌降临" : "未来来敌降临"} · ${adv.name}`,
-      `${adv.arrivalDateLabel}，${adv.name}（${adv.title}）现身${adv.targetCityName}。${isPast ? "正常历史走向" : "所属未来"}：${adv.normalHistory} ${isPast ? "历史变异原因" : "逆流触发原因"}：${adv.divergenceCause}`,
+      `${isPast ? "过去" : "未来"}${kindWord} · ${adv.name}`,
+      `${adv.arrivalDateLabel}，${adv.name}（${adv.title}，${TEMPORAL_STANCES[stance].label} · ${TEMPORAL_MODES[presenceMode].label}）与${adv.targetCityName}产生因果交汇。${isPast ? "正常历史走向" : "所属未来"}：${adv.normalHistory} ${isPast ? "历史变异原因" : "逆流触发原因"}：${adv.divergenceCause}`,
       [adv.sourceEventId || "era_488"], adv.targetPolityId ? [adv.targetPolityId] : [], { aftermath: adv.threat });
-    ev.inWorldTitle = `不明强敌现身 · ${adv.name}`;
-    ev.inWorldSummary = `${adv.arrivalDateLabel}，身份不明的强敌「${adv.name}」现身${adv.targetCityName}一带，行动目的指向当地核心利益。`;
+    ev.inWorldTitle = `${adv.targetCityName || "边境"}${stance === "ally" ? "神秘信物" : "异象风声"} · ${adv.name}`;
+    ev.inWorldSummary = clInit.rumorHook;
     adv.eventId = ev.id;
     world.updatedAt = Date.now();
     return adv;
@@ -7476,12 +7745,24 @@ const AETHER_ENGINE_MODULE = (() => {
     const { dossier, wbLore } = buildCharacterLoreDossier(world, focusIds, worldbookText, 80);
     const fullWb = String(worldbookText || "").trim();
     const lorePack = fullWb ? (fullWb.length <= 300000 ? fullWb : (wbLore || clipClean(fullWb, 300000))) : wbLore;
+    const stance = TEMPORAL_STANCES[opts.stance] ? opts.stance : "hostile";
+    const presenceMode = TEMPORAL_MODES[opts.presenceMode] ? opts.presenceMode : "echo";
+    const roleDesc = stance === "ally"
+      ? (isPast ? "来自过去、通过古物密匣或星铭回响向现世伸出援手的友军协力者" : "来自未来、隔空传讯或在彼岸牵制强敌的跨时代友军协力者")
+      : stance === "neutral"
+        ? (isPast ? "来自过去、重利守约且立场摇摆的异域观察者/旅商" : "来自未来、在各方筹码间权衡押注的摇摆观察者/鉴物师")
+        : (isPast ? "从过去历史变异后针对现世行动的强敌" : "从未来时间线逆流干涉现世的强敌");
+    const stanceRule = stance === "ally"
+      ? "1. 【跨时代友军铁律】此人为真正可靠但极度克制的友军协力者（而非无脑剧透机）：因信道脆弱或忌惮因果反噬，他只传递隐晦暗号、防务残图、信物或在彼岸牵制敌对势力，绝不直接剧透未来结局！"
+      : stance === "neutral"
+        ? "1. 【摇摆中立铁律】此人不偏袒正邪任何一方，只看筹码价值、信用与现世大势；设定中须写清其核心利益诉求与可被拉拢的条件。"
+        : "1. 严禁强行洗白成「为了消除未来祸根的苦衷好人」：反派就是堂堂正正来搞事情、谋取霸权/复仇/掠夺/挑拨离间的真反派！动机、手段与背景必须首尾完全自洽，绝不允许嘴上喊着“善意/消除未来祸根/拯救世界”手上却干着残暴毁灭的勾当导致逻辑前后打架！";
     const systemPrompt = [
-      `你是《命定之诗与黄昏之歌》的西幻史诗时空编剧。请构想一名「${isPast ? "从过去历史变异后现身于现世的强敌" : "从未来时间线逆流来到现世的强敌"}」。`,
+      `你是《命定之诗与黄昏之歌》的西幻史诗时空编剧。请构想一名「${roleDesc}」（当前互动形态：${TEMPORAL_MODES[presenceMode].label}——${TEMPORAL_MODES[presenceMode].desc}）。`,
       "【文风铁律】严格采用西幻魔导史诗语境（城邦、议会、王庭、星海、魔导兵器、时空裂隙），严禁使用中式古风或武侠词。",
       "【全量世界书与原典角色/国家设定必读铁律（极其重要！）】",
       "0. 动手构想前，必须完整通读下方提供的【全部国家政权详卷】【全量人物档案】与【角色卡本体＋世界书全卷原典】！严禁脱离世界书里已有的各国疆域、制度、现任统治者、历史事件、种族阶位与既有角色设定自说自话；若玩家指定了某个世界书里已有角色、家族或势力，必须 100% 严格遵循其原典外貌、性格、生命层级、能力体系与背景渊源，绝不 OOC 乱编！",
-      "1. 严禁强行洗白成「为了消除未来祸根的苦衷好人」：反派就是堂堂正正来搞事情、谋取霸权/复仇/掠夺/挑拨离间的真反派！动机、手段与背景必须首尾完全自洽，绝不允许嘴上喊着“善意/消除未来祸根/拯救世界”手上却干着残暴毁灭的勾当导致逻辑前后打架！",
+      stanceRule,
       "2. 严格遵守生命层级与实力上限：严禁把既有角色吹成随手“冰封两大帝国/同化全大陆”的离谱灭世神明！其行动手段必须匹配真实阶位（如挑起城邦动乱、策动政变、抢夺具体遗物、刺杀关键人物、截断商路或封锁某座要塞）。",
       "3. 忠实于原典角色设定：若涉及世界书已有角色或其黑化/异化版本，必须先读清下方人物卷宗与世界书原典设定，确保其性格底色、能力体系与私欲逻辑完全吻合，绝不 OOC 乱编分身或莫名其妙的设定。",
       "4. 【正向因果与时间先后铁律（严禁因果倒置！）】必须清晰交代：① 正常的历史走向（或明确到具体年份日期的原本所属未来）；② 合乎正向因果的变异/现身原因：" + (isPast
@@ -7577,9 +7858,370 @@ const AETHER_ENGINE_MODULE = (() => {
   function setAdversaryStage(world, advId, stage = "engaged") {
     const adv = (world.temporalAdversaries || []).find(a => a.id === advId && a.status === "active");
     if (!adv) return null;
+    normalizeTemporalFigure(world, adv);
     adv.encounterStage = stage === "engaged" ? "engaged" : "rumor";
+    adv.presenceMode = adv.encounterStage === "engaged" ? "manifest" : (adv.presenceMode === "manifest" ? "echo" : adv.presenceMode);
+    if (adv.encounterStage === "engaged" && adv.quest.stage < 3) {
+      adv.quest.stage = 3;
+      adv.quest.stageTitle = (QUEST_STAGE_TITLES[adv.stance] || QUEST_STAGE_TITLES.hostile)[2];
+      adv.quest.goal = defaultTemporalQuestGoal(adv);
+    }
+    const ch = adv.characterId ? world.characters?.[adv.characterId] : null;
+    if (ch) ch.present = adv.presenceMode === "manifest";
     world.updatedAt = Date.now();
     return adv;
+  }
+
+  function applyWorldBacklashToTemporalQuests(world, polityId, reasonText, delta = 20) {
+    if (!world || !polityId) return 0;
+    let hits = 0;
+    const nowLabel = world.currentDateLabel || formatChronicleDateLabel(world.currentYear);
+    for (const fig of (world.temporalAdversaries || [])) {
+      if (!fig || fig.status !== "active" || fig.stance !== "hostile") continue;
+      if (fig.targetPolityId !== polityId) continue;
+      normalizeTemporalFigure(world, fig);
+      fig.quest.enemyBase = clamp(fig.quest.enemyBase - Math.abs(delta), 0, 100);
+      fig.quest.clueProgress = clamp(fig.quest.clueProgress + 12, 0, 100);
+      fig.quest.dispatches.push({
+        id: uid("dsp"),
+        dateLabel: nowLabel,
+        dir: "backlash",
+        text: `现世因果反噬：${clipClean(reasonText, 90)}（敌方根基降至 ${fig.quest.enemyBase}%）`
+      });
+      fig.quest.dispatches = fig.quest.dispatches.slice(-10);
+      if (fig.quest.stage < 3) {
+        fig.quest.stage = Math.min(3, fig.quest.stage + 1);
+        fig.quest.stageTitle = QUEST_STAGE_TITLES.hostile[fig.quest.stage - 1];
+        fig.quest.goal = defaultTemporalQuestGoal(fig);
+      }
+      hits++;
+    }
+    return hits;
+  }
+
+  function interactTemporalFigure(world, figId, action, opts = {}) {
+    const fig = (world.temporalAdversaries || []).find(a => a && a.id === figId && a.status === "active");
+    if (!fig) return null;
+    normalizeTemporalFigure(world, fig);
+    const q = fig.quest;
+    const nowLabel = world.currentDateLabel || formatChronicleDateLabel(world.currentYear);
+    const stTitles = QUEST_STAGE_TITLES[fig.stance] || QUEST_STAGE_TITLES.hostile;
+    const pushDispatch = (dir, text) => {
+      q.dispatches.push({ id: uid("dsp"), dateLabel: nowLabel, dir, text: clipClean(text, 140) });
+      q.dispatches = q.dispatches.slice(-10);
+    };
+    const bumpStage = (minStage) => {
+      if (q.stage < minStage) {
+        q.stage = clamp(minStage, 1, 4);
+        q.stageTitle = (QUEST_STAGE_TITLES[fig.stance] || stTitles)[q.stage - 1];
+        q.goal = defaultTemporalQuestGoal(fig);
+      }
+    };
+
+    if (action === "shift_mode") {
+      const nextMode = TEMPORAL_MODES[opts.mode] ? opts.mode : "echo";
+      fig.presenceMode = nextMode;
+      fig.encounterStage = nextMode === "manifest" ? "engaged" : "rumor";
+      const ch = fig.characterId ? world.characters?.[fig.characterId] : null;
+      if (ch) ch.present = nextMode === "manifest";
+      if (nextMode === "manifest") bumpStage(3);
+      else if (nextMode === "proxy") bumpStage(2);
+      pushDispatch("from_present", `互动形态切换为「${TEMPORAL_MODES[nextMode].label}」：${TEMPORAL_MODES[nextMode].desc}`);
+      world.updatedAt = Date.now();
+      return { fig, summary: `「${fig.name}」已切换为「${TEMPORAL_MODES[nextMode].label}」` };
+    }
+
+    if (action === "aid") {
+      q.allySupport = clamp(q.allySupport + 18, 0, 100);
+      q.clueProgress = clamp(q.clueProgress + 16, 0, 100);
+      const hostilePeer = (world.temporalAdversaries || []).find(x => x && x.status === "active" && x.stance === "hostile" && (x.id === fig.counterTargetId || x.id !== fig.id));
+      let extra = "";
+      if (hostilePeer) {
+        normalizeTemporalFigure(world, hostilePeer);
+        hostilePeer.quest.enemyBase = clamp(hostilePeer.quest.enemyBase - 18, 0, 100);
+        fig.counterTargetId = hostilePeer.id;
+        hostilePeer.quest.dispatches.push({
+          id: uid("dsp"),
+          dateLabel: nowLabel,
+          dir: "backlash",
+          text: `遭到彼岸友军「${fig.name}」隔空牵制，势力根基降至 ${hostilePeer.quest.enemyBase}%`
+        });
+        hostilePeer.quest.dispatches = hostilePeer.quest.dispatches.slice(-10);
+        extra = `，并在彼岸牵制「${hostilePeer.name}」（其根基降至 ${hostilePeer.quest.enemyBase}%）`;
+      }
+      const clue = `收到「${fig.name}」隔空传来的加密防务残图与星砂信物（${fig.targetCityName}方向）`;
+      if (!fig.inWorldKnown.includes(clue)) fig.inWorldKnown = [...fig.inWorldKnown, clue].slice(-8);
+      if (fig.presenceMode === "remote") fig.presenceMode = "echo";
+      bumpStage(q.allySupport >= 75 ? 3 : 2);
+      pushDispatch("from_future", `隔空援助送达：${clue}${extra}`);
+      world.updatedAt = Date.now();
+      return { fig, summary: `已获得「${fig.name}」隔空援助（协力 ${q.allySupport}%${extra}）` };
+    }
+
+    if (action === "undermine") {
+      q.enemyBase = clamp(q.enemyBase - 25, 0, 100);
+      q.clueProgress = clamp(q.clueProgress + 15, 0, 100);
+      const note = shortText(opts.note, 90) || `依托现世${fig.targetCityName}的局势变动，率先切断了对方在现世与彼岸的补给支点`;
+      pushDispatch("backlash", `现世断其根基：${note}（敌方根基降至 ${q.enemyBase}%）`);
+      if (!fig.inWorldKnown.some(s => s.includes("补给支点"))) {
+        fig.inWorldKnown = [...fig.inWorldKnown, `现世反制已动摇其在${fig.targetCityName}一带的布局与补给支点`].slice(-8);
+      }
+      bumpStage(q.enemyBase <= 30 ? 3 : 2);
+      if (q.enemyBase <= 0 && opts.autoResolve !== false) {
+        const res = resolveTemporalAdversary(world, fig.id, "dissolved", {
+          note: `凭借现世因果反噬彻底抽空了「${fig.name}」的立足根基，其在未降临（或彻底失势）状态下于彼岸土崩瓦解。`
+        });
+        return { fig, resolved: true, event: res?.event, summary: `敌方根基归零！「${fig.name}」已被隔空瓦解并铭刻入编年正史！` };
+      }
+      world.updatedAt = Date.now();
+      return { fig, summary: `现世因果反噬生效！「${fig.name}」根基降至 ${q.enemyBase}%` };
+    }
+
+    if (action === "parley") {
+      q.allySupport = clamp(q.allySupport + 22, 0, 100);
+      q.clueProgress = clamp(q.clueProgress + 18, 0, 100);
+      let converted = false;
+      if (fig.stance === "neutral" && q.allySupport >= 65) {
+        fig.stance = "ally";
+        converted = true;
+        const ch = fig.characterId ? world.characters?.[fig.characterId] : null;
+        if (ch) { ch.relationToPlayer = "跨时协力者（已拉拢）"; ch.allegianceNote = "已倒向现世的跨时代友军"; }
+        const hostilePeer = (world.temporalAdversaries || []).find(x => x && x.status === "active" && x.stance === "hostile" && x.id !== fig.id);
+        if (hostilePeer) fig.counterTargetId = hostilePeer.id;
+        q.title = `跨时协力 · ${fig.name}`;
+        q.stageTitle = QUEST_STAGE_TITLES.ally[Math.min(3, q.stage - 1)];
+        q.goal = defaultTemporalQuestGoal(fig);
+        pushDispatch("from_present", `筹码谈判大获成功！「${fig.name}」正式倒向我方，转为跨时代友军！`);
+      } else {
+        bumpStage(2);
+        pushDispatch("from_present", `已向「${fig.name}」抛出跨时代交涉筹码（协力意向升至 ${q.allySupport}%）`);
+      }
+      world.updatedAt = Date.now();
+      return { fig, converted, summary: converted ? `拉拢成功！「${fig.name}」已正式转为跨时代友军！` : `隔空交涉推进，「${fig.name}」协力意向升至 ${q.allySupport}%` };
+    }
+
+    if (action === "advance_stage") {
+      const nextSt = clamp(q.stage + 1, 1, 4);
+      q.stage = nextSt;
+      q.stageTitle = stTitles[nextSt - 1];
+      q.goal = defaultTemporalQuestGoal(fig);
+      q.clueProgress = clamp(q.clueProgress + 20, 0, 100);
+      pushDispatch("from_present", `任务推进至第 ${nextSt}/4 幕（${q.stageTitle}）`);
+      world.updatedAt = Date.now();
+      return { fig, summary: `任务《${q.title}》推进至第 ${nextSt}/4 幕：${q.stageTitle}` };
+    }
+
+    if (action === "cue_dispatch") {
+      const latest = q.dispatches.at(-1)?.text || formatAdversaryCharacterLayer(fig).rumorHook;
+      const cueTxt = fig.presenceMode === "manifest"
+        ? `现世动向（${fig.targetCityName}）：${fig.name}已在附近现身，当前目标——${q.goal}`
+        : `隔空回响（${fig.targetCityName} · 人未降临）：${latest}`;
+      world.directorCues ||= [];
+      if (!world.directorCues.some(c => c.text === cueTxt)) {
+        world.directorCues.unshift({ id: uid("cue"), text: cueTxt, once: true });
+      }
+      world.updatedAt = Date.now();
+      return { fig, summary: `已将「${fig.name}」的最新动向投入下幕导演纸条` };
+    }
+    return null;
+  }
+
+  function buildMvuTemporalQuestPayload(world) {
+    const active = (world?.temporalAdversaries || [])
+      .filter(a => a && a.status === "active")
+      .slice(0, MAX_ACTIVE_TEMPORAL_QUESTS)
+      .map(a => normalizeTemporalFigure(world, a));
+    if (!active.length) return null;
+    const ongoing = {};
+    for (const fig of active) {
+      const q = fig.quest;
+      ongoing[fig.name] = {
+        id: fig.id,
+        标题: q.title,
+        来源: `${fig.origin === "past" ? "过去" : "未来"} · ${fig.originDateLabel}`,
+        阵营: TEMPORAL_STANCES[fig.stance]?.label || "敌对",
+        形态: TEMPORAL_MODES[fig.presenceMode]?.label || "隔空回响",
+        阶段: q.stage,
+        阶段名: q.stageTitle,
+        当前目标: q.goal,
+        线索度: q.clueProgress,
+        敌方根基: q.enemyBase,
+        友军协力: q.allySupport,
+        目标城邦: fig.targetCityName,
+        已查明线索: (fig.inWorldKnown || []).slice(-6),
+        状态: "进行中"
+      };
+    }
+    const done = (world?.temporalAdversaries || [])
+      .filter(a => a && a.status !== "active")
+      .slice(0, 5)
+      .map(a => ({ 名称: a.name, 结局: a.status, 摘要: clipClean(a.resolution || "", 60) }));
+    return {
+      版本: "5.2.0",
+      进行中: ongoing,
+      已结案: done
+    };
+  }
+
+  function extractStoryPresentActors(recentText = "") {
+    const text = String(recentText || "");
+    if (!text) return [];
+    const sysPanelRe = /^(?:战前资源推演|资源总结|战况总览|行动顺序|战术动作|攻击行动|战斗结算|系统提示|状态栏|属性|旁白|系统|事件|任务|提示|地点|时间|摘要|总结|备注|说明|标题|选项|旁注|判定|检定)$/;
+    const hits = new Map();
+    // 匹配《命定之诗》标准角色演出格式：{角色名}(情绪/状态)
+    const re = /\{([^{}\n]{2,24})\}\s*[（(]([^（）()\n]{1,18})[）)]/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const nm = String(m[1] || "").trim();
+      const mood = String(m[2] || "").trim();
+      if (!nm || sysPanelRe.test(nm) || /系统|总结|结算|推演|总览|顺序|指令/.test(nm)) continue;
+      hits.set(nm, mood);
+    }
+    return Array.from(hits.entries()).map(([name, mood]) => ({ name, mood }));
+  }
+
+  function syncTemporalQuestsFromMvu(world, statData = {}, recentText = "", notes = []) {
+    if (!world || typeof world !== "object") return 0;
+    let changed = 0;
+    const sd = statData && typeof statData === "object" ? statData : {};
+    const activeFigs = (world.temporalAdversaries || []).filter(a => a && a.status === "active").map(a => normalizeTemporalFigure(world, a));
+
+    // 1. 反向吸收原卡 MVU 节点 stat_data.事件.虚海纪年任务.进行中 的实时 Patch 变更！
+    const mvuQuestNode = sd["事件"]?.["虚海纪年任务"];
+    const mvuOngoing = mvuQuestNode && typeof mvuQuestNode === "object" && mvuQuestNode["进行中"] && typeof mvuQuestNode["进行中"] === "object"
+      ? mvuQuestNode["进行中"] : null;
+    if (mvuOngoing && activeFigs.length) {
+      for (const [key, rec] of Object.entries(mvuOngoing)) {
+        if (!rec || typeof rec !== "object" || key === "$meta") continue;
+        const fig = activeFigs.find(f => f.id === rec.id || charNameMatches(f.name, key) || (rec["关联人物"] && charNameMatches(f.name, rec["关联人物"])));
+        if (!fig) continue;
+        const q = fig.quest;
+        const nextStance = STANCE_CN_TO_KEY[String(rec["阵营"] || "").trim()];
+        if (nextStance && nextStance !== fig.stance) { fig.stance = nextStance; changed++; }
+        const nextMode = MODE_CN_TO_KEY[String(rec["形态"] || "").trim()];
+        if (nextMode && nextMode !== fig.presenceMode) {
+          fig.presenceMode = nextMode;
+          fig.encounterStage = nextMode === "manifest" ? "engaged" : "rumor";
+          changed++;
+        }
+        if (Number.isFinite(Number(rec["阶段"]))) {
+          const st = clamp(Math.trunc(Number(rec["阶段"])), 1, 4);
+          if (st !== q.stage) {
+            q.stage = st;
+            q.stageTitle = String(rec["阶段名"] || (QUEST_STAGE_TITLES[fig.stance] || QUEST_STAGE_TITLES.hostile)[st - 1]);
+            changed++;
+          }
+        }
+        if (typeof rec["当前目标"] === "string" && rec["当前目标"].trim() && rec["当前目标"].trim() !== q.goal) {
+          q.goal = clipClean(rec["当前目标"].trim(), 120);
+          changed++;
+        }
+        if (Number.isFinite(Number(rec["线索度"]))) {
+          const v = clamp(Math.round(Number(rec["线索度"])), 0, 100);
+          if (v !== q.clueProgress) { q.clueProgress = v; changed++; }
+        }
+        if (Number.isFinite(Number(rec["敌方根基"]))) {
+          const v = clamp(Math.round(Number(rec["敌方根基"])), 0, 100);
+          if (v !== q.enemyBase) { q.enemyBase = v; changed++; }
+        }
+        if (Number.isFinite(Number(rec["友军协力"]))) {
+          const v = clamp(Math.round(Number(rec["友军协力"])), 0, 100);
+          if (v !== q.allySupport) { q.allySupport = v; changed++; }
+        }
+        if (Array.isArray(rec["已查明线索"])) {
+          for (const rawClue of rec["已查明线索"]) {
+            const c = clipClean(String(rawClue || "").trim(), 120);
+            if (c && !fig.inWorldKnown.includes(c)) { fig.inWorldKnown.push(c); changed++; }
+          }
+          fig.inWorldKnown = fig.inWorldKnown.slice(-8);
+        }
+        const stStr = String(rec["状态"] || "").trim();
+        if (/已结案|完结|完成|结束/.test(stStr)) {
+          const how = String(rec["结案方式"] || "").trim();
+          const outKey = /隔空瓦解|瓦解/.test(how) ? "dissolved"
+            : /结盟|盟约/.test(how) ? "allied"
+            : /归附|感化|和解/.test(how) ? "reconciled"
+            : "defeated";
+          resolveTemporalAdversary(world, fig.id, outKey);
+          notes.push(`MVU 任务《${q.title}》已自动结案`);
+          changed++;
+        }
+      }
+    }
+
+    // 2. 收集本楼真正出场的全部角色名（MVU 关系列表在场 + 正文 {角色名}(状态) + 群像/任务助手活跃角色）
+    const presentNames = new Map();
+    const rels = sd["关系列表"];
+    if (rels && typeof rels === "object") {
+      for (const [k, v] of Object.entries(rels)) {
+        if (!v || typeof v !== "object" || k === "$meta" || !v["在场"]) continue;
+        const nm = String(v["姓名"] || k).trim();
+        if (nm) presentNames.set(nm, String(v["状态"] || v["心境"] || "在场").trim());
+      }
+    }
+    const storyActors = extractStoryPresentActors(recentText);
+    for (const actor of storyActors) {
+      if (!presentNames.has(actor.name)) presentNames.set(actor.name, actor.mood);
+    }
+
+    // 3. 修复「MVU 在场了 / 正文出场了，但时空任务与人物表表现不同步」
+    for (const [nm, mood] of presentNames.entries()) {
+      // 3a. 同步活跃时空任务：只要本人已在 MVU 关系列表在场或正文 {姓名}(状态) 亲自开口，立刻切为「实体降临 + 已现身」！
+      const hitFig = activeFigs.find(f => f.status === "active" && charNameMatches(f.name, nm));
+      if (hitFig) {
+        if (hitFig.presenceMode !== "manifest" || hitFig.encounterStage !== "engaged") {
+          hitFig.presenceMode = "manifest";
+          hitFig.encounterStage = "engaged";
+          if (hitFig.quest.stage < 3) {
+            hitFig.quest.stage = 3;
+            hitFig.quest.stageTitle = (QUEST_STAGE_TITLES[hitFig.stance] || QUEST_STAGE_TITLES.hostile)[2];
+            hitFig.quest.goal = defaultTemporalQuestGoal(hitFig);
+          }
+          hitFig.quest.dispatches.push({
+            id: uid("dsp"),
+            dateLabel: world.currentDateLabel || formatChronicleDateLabel(world.currentYear),
+            dir: "from_future",
+            text: `已在现世正式照面出场（${mood || "在场"}），任务自动切入实体降临阶段`
+          });
+          hitFig.quest.dispatches = hitFig.quest.dispatches.slice(-10);
+          notes.push(`时空任务人物「${hitFig.name}」已在现世出场，自动同步状态`);
+          changed++;
+        }
+      }
+      // 3b. 同步人物表：已有角色标为在场 + 更新状态；正文 {姓名}(状态) 明确新登场的剧情角色自动补建轻量档案
+      const existingCh = Object.values(world.characters || {}).find(c => c && c.id !== "player" && charNameMatches(c.name, nm));
+      if (existingCh) {
+        if (!existingCh.present) { existingCh.present = true; changed++; }
+        if (mood && mood !== "在场" && existingCh.mvuMood !== mood) { existingCh.mvuMood = mood; changed++; }
+      } else if (storyActors.some(a => a.name === nm)) {
+        const cid = "npc_st_" + fastHash(nm);
+        if (!world.characters[cid]) {
+          world.characters[cid] = {
+            id: cid,
+            name: nm,
+            race: "未知",
+            tier: "",
+            level: 1,
+            polityId: resolveActiveSettlement(world, world.currentLocation)?.polity?.id || "",
+            house: inferHouseName(nm, ""),
+            relationToPlayer: "剧情出场角色",
+            present: true,
+            mvuMood: mood || "",
+            mvuLocation: world.currentLocation || "",
+            initialSetting: "剧情新登场",
+            currentHistoricalTitle: "剧情新登场",
+            titleEvolution: [`${world.currentYear}年 剧情出场`],
+            objectiveProfile: "",
+            historicalSummary: `于${world.currentDateLabel || formatChronicleDateLabel(world.currentYear)}在正文剧情中现身（状态：${mood || "出场"}）。`,
+            folkloreSummary: "",
+            knownTruths: []
+          };
+          notes.push(`同步正文新出场剧情角色：${nm}`);
+          changed++;
+        }
+      }
+    }
+    return changed;
   }
 
   function toggleAdversaryReveal(world, advId, slot = "origin") {
@@ -7640,32 +8282,40 @@ const AETHER_ENGINE_MODULE = (() => {
       }
       return null;
     }
-    const valid = ["defeated", "reconciled", "dismissed"].includes(outcome) ? outcome : "defeated";
+    const valid = ["defeated", "reconciled", "dissolved", "allied", "dismissed"].includes(outcome) ? outcome : "defeated";
+    normalizeTemporalFigure(world, adv);
     adv.status = valid;
+    adv.quest.stage = 4;
+    adv.quest.stageTitle = (QUEST_STAGE_TITLES[adv.stance] || QUEST_STAGE_TITLES.hostile)[3];
     const targetPol = opts.polityId ? activePolities(world).find(p => p.id === opts.polityId) : null;
     const note = shortText(opts.note, 180) || (
       valid === "reconciled"
         ? `经过交锋与对质，${adv.name}放下执念并选择与现世达成和解${targetPol ? `，正式加入「${targetPol.name}」` : ""}。`
-        : valid === "defeated"
-          ? `${adv.name}在现世决战中被击败，其跨时空魔导锚点彻底崩解，时间排异将其逐回虚海。`
-          : `围绕「${adv.name}」的时空风波已平息归档。`
+        : valid === "dissolved"
+          ? `现世格局变动与因果反噬彻底抽空了「${adv.name}」的立足根基，其在彼岸土崩瓦解，未及彻底祸乱现世便宣告落幕。`
+          : valid === "allied"
+            ? `与跨时代友军「${adv.name}」圆满完成协力与约定，这段跨越时空的同盟被正式铭刻入现世正史。`
+            : valid === "defeated"
+              ? `${adv.name}在现世决战中被击败，其跨时空魔导锚点彻底崩解，时间排异将其逐回虚海。`
+              : `围绕「${adv.name}」的时空风波已平息归档。`
     );
     adv.resolution = note;
     const ch = adv.characterId ? world.characters?.[adv.characterId] : null;
     if (ch) {
-      if (valid === "reconciled") {
-        ch.relationToPlayer = "化敌为友 · 现世协力者";
+      if (valid === "reconciled" || valid === "allied") {
+        ch.relationToPlayer = valid === "allied" ? "跨时代盟友" : "化敌为友 · 现世协力者";
         updateCharacterNationality(world, ch.id, {
           polityId: targetPol?.id || "",
           originPolityName: ch.originPolityName || (adv.origin === "past" ? "过去时间线" : "未来时间线"),
-          allegianceNote: targetPol ? `归附${targetPol.name}（原跨时空来敌）` : "现世中立协力者"
+          allegianceNote: targetPol ? `归附${targetPol.name}（原跨时代人物）` : (valid === "allied" ? "跨时代盟友（留守彼岸/协力）" : "现世中立协力者")
         });
-      } else if (valid === "defeated") {
+      } else if (valid === "defeated" || valid === "dissolved") {
         ch.present = false;
-        ch.allegianceNote = "已败退 / 逐回时空裂隙";
+        ch.allegianceNote = valid === "dissolved" ? "已隔空瓦解 / 根基崩解" : "已败退 / 逐回时空裂隙";
       }
     }
-    const ev = recordCrossing(world, "settled", `时空来敌落幕 · ${adv.name}`, note, [adv.eventId || "era_488"],
+    const endLabel = valid === "allied" ? "跨时盟约落定" : valid === "dissolved" ? "时空危机隔空瓦解" : "时空任务落幕";
+    const ev = recordCrossing(world, "settled", `${endLabel} · ${adv.name}`, note, [adv.eventId || "era_488"],
       targetPol ? [targetPol.id] : (adv.targetPolityId ? [adv.targetPolityId] : []));
     world.updatedAt = Date.now();
     return { adv, event: ev };
@@ -7814,7 +8464,11 @@ const AETHER_ENGINE_MODULE = (() => {
     clipClean, activePolities, markPolityFallen, restorePolityActive, updateCharacterNationality, buildLivingTruthContext, compileWorldbookPromptBundle,
     setRiftTension, startDimensionalWar, advanceDimensionalWar, resolveDimensionalWar, WAR_ACTIONS, warOutcomes,
     enterPlane, returnFromPlane, rewritePast, undoPastRewrite, interveneFromFuture, settleParadox,
-    PAST_ADVERSARY_TEMPLATES, spawnTemporalAdversary, buildTemporalAdversaryPrompts, applyTemporalAdversaryAiPatch, toggleAdversaryReveal, setAdversaryStage, applyAdversaryIntelUpdates, formatAdversaryCharacterLayer, resolveTemporalAdversary,
+    PAST_ADVERSARY_TEMPLATES, MAX_ACTIVE_TEMPORAL_QUESTS, TEMPORAL_STANCES, TEMPORAL_MODES,
+    normalizeTemporalFigure, spawnTemporalAdversary, buildTemporalAdversaryPrompts, applyTemporalAdversaryAiPatch,
+    toggleAdversaryReveal, setAdversaryStage, applyAdversaryIntelUpdates, formatAdversaryCharacterLayer,
+    interactTemporalFigure, applyWorldBacklashToTemporalQuests, buildMvuTemporalQuestPayload, syncTemporalQuestsFromMvu,
+    extractStoryPresentActors, resolveTemporalAdversary,
     formatExactCalendarDate, resolveExactDate, ensureBranchExactDates,
     simulateIfLocally, simulateAuWorldLocally, AU_WORLD_PRESETS, refineBranch, addLineage, settleConflict, exportWorld, restoreWorld,
     STORAGE_PREFIX,

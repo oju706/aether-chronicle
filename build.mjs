@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "5.1.11";
+const VERSION = "5.2.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · API 调用与本楼记载实时悬浮提示 + 全链路打开秒开与性能优化（热更新外壳缓存秒开+并行竞速、世界书 60s 采集缓存、轻量化楼层快照环）。`,
+  notes: `${TAG} · 原卡 MVU 时空变量任务体系（[mvu_plot]+[mvu_update] JSON Patch，写入隔离键 stat_data.事件.虚海纪年任务，最多2条并发，无任务0占用）+ 友军/中立/敌对动态阵营与隔空4形态 + 未来互动星轨图 SVG + MVU 在场与正文出场实时同步。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

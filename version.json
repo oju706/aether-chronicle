@@ -1,8 +1,8 @@
 {
-  "version": "5.1.11",
-  "tag": "v5.1.11",
+  "version": "5.2.0",
+  "tag": "v5.2.0",
   "releasedAt": "2027-01-01",
-  "notes": "v5.1.11 · API 调用与本楼记载实时悬浮提示 + 全链路打开秒开与性能优化（热更新外壳缓存秒开+并行竞速、世界书 60s 采集缓存、轻量化楼层快照环）。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v5.1.11/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v5.1.11.json"
+  "notes": "v5.2.0 · 原卡 MVU 时空变量任务体系（[mvu_plot]+[mvu_update] JSON Patch，写入隔离键 stat_data.事件.虚海纪年任务，最多2条并发，无任务0占用）+ 友军/中立/敌对动态阵营与隔空4形态 + 未来互动星轨图 SVG + MVU 在场与正文出场实时同步。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v5.2.0/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v5.2.0.json"
 }
