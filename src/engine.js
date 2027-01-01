@@ -1252,8 +1252,9 @@ const AETHER_ENGINE_MODULE = (() => {
   }
 
   async function fetchTimed(api, url, init, timeoutMs) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // 关键修复：AbortController 必须与 hostFetch 处于同一 window 域，否则跨 iframe 调用 hostWin.fetch 必抛 TypeError！
+    const controller = typeof api?.createAbortController === "function" ? api.createAbortController() : new AbortController();
+    const timer = setTimeout(() => { try { controller.abort(); } catch (_) {} }, timeoutMs);
     try {
       const opts = { ...init, signal: controller.signal };
       const res = api?.hostFetch ? await api.hostFetch(url, opts) : await fetch(url, opts);
@@ -1261,7 +1262,7 @@ const AETHER_ENGINE_MODULE = (() => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return text;
     } catch (err) {
-      if (controller.signal.aborted) throw new Error("连接超时");
+      if (controller.signal?.aborted) throw new Error("连接超时");
       // 不回显第三方响应正文、请求头、URL 参数或可能夹带 Key 的浏览器报错。
       throw new Error(/^HTTP \d{3}$/.test(err?.message) ? err.message : "网络或 CORS 拦截");
     } finally {
@@ -4545,7 +4546,7 @@ const AETHER_ENGINE_MODULE = (() => {
     ];
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.3", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.4", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     const isCustomNonOfficial = Boolean(rawUrl && !rawUrl.includes(OFFICIAL_REPO));
     const candidates = [];

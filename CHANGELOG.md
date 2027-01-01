@@ -1,5 +1,12 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》更新记录（Changelog）
 
+## v3.8.4
+- **根治酒馆助手 iframe 下热更新与网络请求失败的隐蔽根因（跨 Window 域 `AbortController` `TypeError`）**：
+  - 此前在酒馆助手 iframe 中用 iframe 的 `new AbortController()` 传给父窗口 `window.parent.fetch()`，浏览器会直接抛出跨 realm `TypeError: Failed to convert value to 'AbortSignal'`，导致所有云端更新节点被误判为「网络或 CORS 拦截」；现已全面改为同域 `fetchWin.AbortController`（同步惠及拉取模型与全部 API 请求！）。
+  - 同时为热更新外壳和原地热更新新增与《命定任务助手》同源的 **原生动态 ES Module `import()`** 通道，彻底无视 CORS 与 `unsafe-eval` 限制。
+- **彻底移除启动/刷新时的「虚空自动调用 AI」**：
+  - 启动、刷新与切换聊天时仅做 100% 本地零消耗同步（MVU / 本地世界书政权同步），严禁私自触发 AI 请求；自动同步仅在**存在真实玩家消息且 AI 正文刚回复结束**后按设定轮数执行。
+
 ## v3.8.3
 - **彻底修复云端自动热更新与设置页「立即原地热更新」失效问题**：
   - 修复此前 `checkPluginUpdate` 遗漏返回 `scriptUrl/tag`、导致拉取到旧 `@main` 缓存，以及点击一次「立即原地热更新」后把旧版本 URL 写死进 `localStorage` 造成后续永远无法自动升级的 Bug；

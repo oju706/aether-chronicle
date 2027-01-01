@@ -1,8 +1,8 @@
 {
-  "version": "3.8.3",
-  "tag": "v3.8.3",
+  "version": "3.8.4",
+  "tag": "v3.8.4",
   "releasedAt": "2027-01-01",
-  "notes": "v3.8.3：彻底修复云端热更新与设置页「立即原地热更新」——新增 jsDelivr 实时标签测速（0 缓存延迟）、清除旧版死锁 URL、支持四节点容灾 + 抗 CORS/CSP 原生 script 标签双引擎热更，并在顶栏清晰显示当前版本号。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v3.8.3/dist/aether-chronicle.js",
+  "notes": "v3.8.4：根治热更新跨 iframe AbortController TypeError 导致全部节点误判失败的致命 Bug，新增与《命定任务助手》同源的动态 ES Module import() 热更通道；彻底移除启动/刷新时的虚空自动调用 AI（仅在真实玩家对话回复结束后自动同步）。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v3.8.4/dist/aether-chronicle.js",
   "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json"
 }

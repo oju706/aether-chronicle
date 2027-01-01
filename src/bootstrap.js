@@ -314,12 +314,32 @@
     },
     getChatId: getChatIdSafe,
     isHotUpdateLoader: Boolean(hostWin.__aetherChronicleFromLoader),
+    hasRealUserTurns() {
+      try {
+        const chat = getStContext()?.chat;
+        if (Array.isArray(chat)) return chat.some(m => m && m.is_user && !m.is_system && String(m.mes || "").trim().length > 0);
+      } catch (_) {}
+      try {
+        const last = getLastMsgIdSafe();
+        if (typeof last === "number" && last >= 1) return true;
+      } catch (_) {}
+      return false;
+    },
     execInScriptScope(code) {
       if (!code || !code.includes("AETHER_UI_MODULE")) return false;
       (new Function(code))();
       return true;
     },
-    loadScriptTagInIframe(url, timeoutMs = 9000) {
+    async loadScriptTagInIframe(url, timeoutMs = 9000) {
+      const bust = url + (url.includes("?") ? "&" : "?") + "_t=" + Date.now();
+      // 优先使用原生动态 ES Module import()（与《命定任务助手》同源机制，0 CORS 拦截、0 unsafe-eval 依赖！）
+      try {
+        await Promise.race([
+          import(/* webpackIgnore: true */ bust),
+          new Promise((_, rej) => setTimeout(() => rej(new Error("import 超时")), timeoutMs))
+        ]);
+        return true;
+      } catch (_) {}
       return new Promise((resolve, reject) => {
         const s = document.createElement("script");
         let done = false;
@@ -331,14 +351,25 @@
         };
         const timer = setTimeout(() => { s.remove(); finish(false, new Error("脚本加载超时")); }, timeoutMs);
         s.async = true;
-        s.src = url + (url.includes("?") ? "&" : "?") + "_t=" + Date.now();
+        s.src = bust;
         s.onload = () => finish(true);
         s.onerror = () => { s.remove(); finish(false, new Error("脚本节点加载失败")); };
         (document.head || document.documentElement || document.body).appendChild(s);
       });
     },
+    createAbortController() {
+      const AC = (typeof hostWin.fetch === "function" && typeof hostWin.AbortController === "function")
+        ? hostWin.AbortController : AbortController;
+      return new AC();
+    },
     hostFetch(url, init) {
-      const fn = typeof hostWin.fetch === "function" ? hostWin.fetch.bind(hostWin) : fetch;
+      const useHost = typeof hostWin.fetch === "function";
+      const fn = useHost ? hostWin.fetch.bind(hostWin) : fetch;
+      if (useHost && init && init.signal && typeof hostWin.AbortSignal === "function" && !(init.signal instanceof hostWin.AbortSignal)) {
+        const safeInit = { ...init };
+        delete safeInit.signal;
+        return fn(url, safeInit);
+      }
       return fn(url, init);
     },
     isInSillyTavern() {

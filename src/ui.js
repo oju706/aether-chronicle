@@ -473,7 +473,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.8.3";
+    const CURRENT_VERSION = "3.8.4";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
@@ -1776,20 +1776,8 @@ const AETHER_UI_MODULE = (() => {
         } while (pendingSync && !disposed);
       })().finally(() => {
         syncJob = null;
-        Promise.resolve(probeExternalSources()).finally(() => {
-          // 全自动首次建档：真实存档尚未建档且已接通 API/酒馆主连接时，后台静默完成初始编年，免手动点按钮！
-          if (disposed || sandbox() || bridge.preview || ui.autoBooted || ui.busy || live.archiveInitialized) return;
-          if (!settings.autoRealtimeSync || !apiReady()) return;
-          const hasAnySource = Object.keys(ui.recentStat || {}).length > 0 || ui.shujuku.detected || ui.worldbook.entryCount > 0 || !!bridge.getRecentChatText(2);
-          if (!hasAnySource) return;
-          ui.autoBooted = true;
-          clearTimeout(autoTimer);
-          autoTimer = setTimeout(() => {
-            if (!disposed && !ui.busy && !sandbox() && !live.archiveInitialized) {
-              syncArchive("", { silent: true });
-            }
-          }, 1500);
-        });
+        // 启动/切聊天只做 100% 本地只读探测（世界书政权同步 + 龙血数据库检测），严禁启动时虚空自动调用 AI！
+        Promise.resolve(probeExternalSources()).catch(() => {});
       });
       return syncJob;
     }
@@ -2934,9 +2922,9 @@ const AETHER_UI_MODULE = (() => {
         clearTimeout(syncDelay);
         syncDelay = setTimeout(() => {
           Promise.resolve(safeSyncMvu()).finally(() => {
-            // 全自动闭环：首次未建档自动跑「世界书+龙血数据库/记忆」建档；已建档则按设定轮数自动跑「世界书+最新正文」追更！
+            // 仅在存在真实玩家对话回合、且 AI 正文刚生成完毕后才按设定轮数自动同步，绝不虚空调用！
             if (!completed || disposed || sandbox() || bridge.preview || !settings.autoRealtimeSync) return;
-            if (!apiReady()) return;
+            if (!apiReady() || bridge.hasRealUserTurns?.() === false) return;
             // 连续失败 2 次自动冷却 3 轮，防止失控狂刷 API
             if (ui.autoFailStreak >= 2) {
               ui.autoTurns++;

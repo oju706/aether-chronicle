@@ -2632,8 +2632,9 @@ const AETHER_ENGINE_MODULE = (() => {
   }
 
   async function fetchTimed(api, url, init, timeoutMs) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    // 关键修复：AbortController 必须与 hostFetch 处于同一 window 域，否则跨 iframe 调用 hostWin.fetch 必抛 TypeError！
+    const controller = typeof api?.createAbortController === "function" ? api.createAbortController() : new AbortController();
+    const timer = setTimeout(() => { try { controller.abort(); } catch (_) {} }, timeoutMs);
     try {
       const opts = { ...init, signal: controller.signal };
       const res = api?.hostFetch ? await api.hostFetch(url, opts) : await fetch(url, opts);
@@ -2641,7 +2642,7 @@ const AETHER_ENGINE_MODULE = (() => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return text;
     } catch (err) {
-      if (controller.signal.aborted) throw new Error("连接超时");
+      if (controller.signal?.aborted) throw new Error("连接超时");
       // 不回显第三方响应正文、请求头、URL 参数或可能夹带 Key 的浏览器报错。
       throw new Error(/^HTTP \d{3}$/.test(err?.message) ? err.message : "网络或 CORS 拦截");
     } finally {
@@ -5925,7 +5926,7 @@ const AETHER_ENGINE_MODULE = (() => {
     ];
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.3", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.4", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     const isCustomNonOfficial = Boolean(rawUrl && !rawUrl.includes(OFFICIAL_REPO));
     const candidates = [];
@@ -7069,7 +7070,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.8.3";
+    const CURRENT_VERSION = "3.8.4";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
@@ -8372,20 +8373,8 @@ const AETHER_UI_MODULE = (() => {
         } while (pendingSync && !disposed);
       })().finally(() => {
         syncJob = null;
-        Promise.resolve(probeExternalSources()).finally(() => {
-          // 全自动首次建档：真实存档尚未建档且已接通 API/酒馆主连接时，后台静默完成初始编年，免手动点按钮！
-          if (disposed || sandbox() || bridge.preview || ui.autoBooted || ui.busy || live.archiveInitialized) return;
-          if (!settings.autoRealtimeSync || !apiReady()) return;
-          const hasAnySource = Object.keys(ui.recentStat || {}).length > 0 || ui.shujuku.detected || ui.worldbook.entryCount > 0 || !!bridge.getRecentChatText(2);
-          if (!hasAnySource) return;
-          ui.autoBooted = true;
-          clearTimeout(autoTimer);
-          autoTimer = setTimeout(() => {
-            if (!disposed && !ui.busy && !sandbox() && !live.archiveInitialized) {
-              syncArchive("", { silent: true });
-            }
-          }, 1500);
-        });
+        // 启动/切聊天只做 100% 本地只读探测（世界书政权同步 + 龙血数据库检测），严禁启动时虚空自动调用 AI！
+        Promise.resolve(probeExternalSources()).catch(() => {});
       });
       return syncJob;
     }
@@ -9530,9 +9519,9 @@ const AETHER_UI_MODULE = (() => {
         clearTimeout(syncDelay);
         syncDelay = setTimeout(() => {
           Promise.resolve(safeSyncMvu()).finally(() => {
-            // 全自动闭环：首次未建档自动跑「世界书+龙血数据库/记忆」建档；已建档则按设定轮数自动跑「世界书+最新正文」追更！
+            // 仅在存在真实玩家对话回合、且 AI 正文刚生成完毕后才按设定轮数自动同步，绝不虚空调用！
             if (!completed || disposed || sandbox() || bridge.preview || !settings.autoRealtimeSync) return;
-            if (!apiReady()) return;
+            if (!apiReady() || bridge.hasRealUserTurns?.() === false) return;
             // 连续失败 2 次自动冷却 3 轮，防止失控狂刷 API
             if (ui.autoFailStreak >= 2) {
               ui.autoTurns++;
@@ -9885,12 +9874,32 @@ const AETHER_UI_MODULE = (() => {
     },
     getChatId: getChatIdSafe,
     isHotUpdateLoader: Boolean(hostWin.__aetherChronicleFromLoader),
+    hasRealUserTurns() {
+      try {
+        const chat = getStContext()?.chat;
+        if (Array.isArray(chat)) return chat.some(m => m && m.is_user && !m.is_system && String(m.mes || "").trim().length > 0);
+      } catch (_) {}
+      try {
+        const last = getLastMsgIdSafe();
+        if (typeof last === "number" && last >= 1) return true;
+      } catch (_) {}
+      return false;
+    },
     execInScriptScope(code) {
       if (!code || !code.includes("AETHER_UI_MODULE")) return false;
       (new Function(code))();
       return true;
     },
-    loadScriptTagInIframe(url, timeoutMs = 9000) {
+    async loadScriptTagInIframe(url, timeoutMs = 9000) {
+      const bust = url + (url.includes("?") ? "&" : "?") + "_t=" + Date.now();
+      // 优先使用原生动态 ES Module import()（与《命定任务助手》同源机制，0 CORS 拦截、0 unsafe-eval 依赖！）
+      try {
+        await Promise.race([
+          import(/* webpackIgnore: true */ bust),
+          new Promise((_, rej) => setTimeout(() => rej(new Error("import 超时")), timeoutMs))
+        ]);
+        return true;
+      } catch (_) {}
       return new Promise((resolve, reject) => {
         const s = document.createElement("script");
         let done = false;
@@ -9902,14 +9911,25 @@ const AETHER_UI_MODULE = (() => {
         };
         const timer = setTimeout(() => { s.remove(); finish(false, new Error("脚本加载超时")); }, timeoutMs);
         s.async = true;
-        s.src = url + (url.includes("?") ? "&" : "?") + "_t=" + Date.now();
+        s.src = bust;
         s.onload = () => finish(true);
         s.onerror = () => { s.remove(); finish(false, new Error("脚本节点加载失败")); };
         (document.head || document.documentElement || document.body).appendChild(s);
       });
     },
+    createAbortController() {
+      const AC = (typeof hostWin.fetch === "function" && typeof hostWin.AbortController === "function")
+        ? hostWin.AbortController : AbortController;
+      return new AC();
+    },
     hostFetch(url, init) {
-      const fn = typeof hostWin.fetch === "function" ? hostWin.fetch.bind(hostWin) : fetch;
+      const useHost = typeof hostWin.fetch === "function";
+      const fn = useHost ? hostWin.fetch.bind(hostWin) : fetch;
+      if (useHost && init && init.signal && typeof hostWin.AbortSignal === "function" && !(init.signal instanceof hostWin.AbortSignal)) {
+        const safeInit = { ...init };
+        delete safeInit.signal;
+        return fn(url, safeInit);
+      }
       return fn(url, init);
     },
     isInSillyTavern() {
