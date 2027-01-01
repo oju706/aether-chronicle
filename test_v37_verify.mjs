@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.5" && verJson.tag === "v5.1.5" && E.compareSemver("5.1.6", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.6" && verJson.tag === "v5.1.6" && E.compareSemver("5.1.7", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.5" && bundled.includes('CURRENT_VERSION = "5.1.5"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.6" && bundled.includes('CURRENT_VERSION = "5.1.6"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1053,12 +1053,12 @@ const dedicatedHost = mockTavern({ autoCheckUpdate: false }, true, () => {}, ({ 
     Mvu: { getMvuData: stat, events: { VARIABLE_UPDATE_STARTED: "mvu_start", VARIABLE_UPDATE_ENDED: "mvu_end" }, isDuringExtraAnalysis: () => false },
     getVariables: stat,
     updateVariablesWith: (fn, opt) => { const next = fn(stat(opt)); floors.set(opt.message_id, next); return next; },
-    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.5"] }),
+    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.6"] }),
     getChatWorldbookName: () => "",
     getGlobalWorldbookNames: () => [],
-    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.5" ? dedicatedEntries : primaryOrig,
+    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.6" ? dedicatedEntries : primaryOrig,
     updateWorldbookWith: async (name, fn) => {
-      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.5", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
+      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.6", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
       dedicatedEntries = await fn(dedicatedEntries);
       return dedicatedEntries;
     },
@@ -1242,5 +1242,18 @@ assert(pastPrompts16.systemPrompt.includes("绝对不可能预先知道未来") 
 assert(Object.values(E.PAST_ADVERSARY_TEMPLATES).every(t => !/提前泄露了现世|倒映回复兴元年|现世近期|现世封印区震动/.test(t.divergenceCause) && t.characterSetting && t.subjectiveMemory && t.actionGoal && t.observableAnomaly),
   "所有过去强敌内置模板均严格遵守正向因果、独立触发机制，且自带完整四件套角色层设定");
 
-console.log("[PASS] 16. 三维隔离（主观私有记忆 × 因果盲区 × 副 API 自动滚动现世已知白名单 × 0 剧透）与过去角色正向因果铁律");
-console.log("\nALL 16 v5.1.5 VERIFICATION SUITES PASSED!");
+// 16D. 验证强敌生成 100% 读入全部国家详卷 + 角色卡本体 + 无[角色]括号的普通世界书词条(otherLore)
+const rawMixedEntries = [
+  { bookName: "命定主书", title: "艾莉希雅补充志", keys: ["艾莉希雅"], constant: false, content: "艾莉希雅是东海龙脊遗留下的古老冰霜龙裔，极度珍视自由，绝不甘心沦为傀儡。" },
+  { bookName: "命定主书", title: "[历史]白焰港前传", keys: ["白焰港"], constant: false, content: "白焰港原为精灵与人类商船交汇的自由贸易深水良港。" }
+];
+const fullPicked16 = E.selectWorldbookBuckets(rawMixedEntries, { mode: "balanced", charLimit: 120000, focusText: "" });
+assert(fullPicked16.text.includes("艾莉希雅补充志") && fullPicked16.text.includes("[历史]白焰港前传"),
+  "selectWorldbookBuckets 新增 otherLore 兜底桶，无[角色]括号且无冒号字段的普通角色/历史词条也 100% 不再被静默丢弃");
+const advLorePrompt16 = E.buildTemporalAdversaryPrompts(w15, "future", { futureYear: 503, name: "艾莉希雅", polityId: "solentis" }, "", "[世界书·角色卡本体 / 命定之诗]\n主角团正在阿斯塔利亚大陆冒险。\n\n" + fullPicked16.text);
+assert(advLorePrompt16.userPrompt.includes("角色卡本体") && advLorePrompt16.userPrompt.includes("艾莉希雅是东海龙脊") &&
+  advLorePrompt16.userPrompt.includes("[历史]白焰港前传") && advLorePrompt16.userPrompt.includes("现世全部国家政权详卷"),
+  "生成强敌时完整送入角色卡本体 + 全部国家政权详卷 + 全量世界书角色与历史词条，绝不漏读设定");
+
+console.log("[PASS] 16. 三维隔离（主观私有记忆 × 因果盲区 × 副 API 自动滚动现世已知白名单 × 0 剧透）、过去正向因果与全量角色/国家设定直读");
+console.log("\nALL 16 v5.1.6 VERIFICATION SUITES PASSED!");

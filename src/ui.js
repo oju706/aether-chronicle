@@ -718,7 +718,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.5";
+    const CURRENT_VERSION = "5.1.6";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -2312,7 +2312,7 @@ const AETHER_UI_MODULE = (() => {
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
         ${toggle("auto-drama",settings.autoTurnDrama ? "同步演化幕后暗流 · 开" : "同步演化幕后暗流 · 关","eye",settings.autoTurnDrama)}
         ${select("autoEvery","每几轮同步一次",[1,2,3,4,5].map(n => [String(n), "每 " + n + " 轮 AI 正文回复"]), String(settings.autoSyncEvery))}
-        ${select("wbBudget", "世界书设定读取深度（防漏设定 × 支持最高 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 标准全量档（推荐）"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 巨型直读档"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 22000))}
+        ${select("wbBudget", "世界书设定读取深度（默认 12 万字全读角色+诸国 · 最高支持 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 轻载档"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 全部角色与诸国全卷档（推荐）"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 120000))}
         <details><summary>高级操作 · 重建档案与手动补记${icon("down")}</summary>
           <div class="toolbar">${act("rebuild","重读史料建档","book")}${act("record","手动补记","quill")}</div>
           ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON（最高支持 100 万字上下文无损读入）",ui.pasted,"直接粘贴任意长篇前情、表格或史料 JSON…","textarea",'required') +
@@ -3000,18 +3000,21 @@ const AETHER_UI_MODULE = (() => {
         if (!disposed && id === task) busy("");
       }
     }
-    async function readSmartWorldbook(extraFocus = "", scale = 1) {
+    async function readSmartWorldbook(extraFocus = "", scale = 1, minFloor = 0) {
       if (sandbox() || !bridge.readActiveWorldbooks) return { bookCount:0, entryCount:0, scannedCount:0, polityCount:0, matchedCount:0, chars:0, text:"" };
       const w = world();
-      const baseBudget = Number(settings.worldbookBudget) || 22000;
+      const rawBudget = Number(settings.worldbookBudget) || 120000;
+      const baseBudget = minFloor > 0 && rawBudget >= 22000 ? Math.max(rawBudget, minFloor) : rawBudget;
       const limit = E.clamp(Math.round(baseBudget * scale), 8000, 1000000);
       const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 6000 }) : "";
-      // 把全部已知角色（含未在场角色！）+ 各国现任领导人都送入匹配池，确保未触发绿灯角色设定 100% 能被抓出来防 OOC！
-      const knownCharNames = Object.values(w.characters || {}).filter(c => c && c.id !== "player" && c.name).slice(0, 60).map(c => c.name);
-      const leaderNames = living(w).flatMap(p => (p.leaders || []).map(l => l.name)).filter(Boolean);
-      const focusText = [w.currentLocation || "", ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""].filter(Boolean).join(" ");
+      // 把全部已知角色（含未在场角色！）+ 全部政权名/领导人/城邦名都送入匹配池，确保全部角色与国家设定 100% 读全！
+      const knownCharNames = Object.values(w.characters || {}).filter(c => c && c.id !== "player" && c.name).slice(0, 100).map(c => c.name);
+      const polityNames = (w.polities || []).map(p => p.name).filter(Boolean);
+      const leaderNames = (w.polities || []).flatMap(p => (p.leaders || []).map(l => l.name)).filter(Boolean);
+      const focusArr = [w.currentLocation || "", ...polityNames, ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""].filter(Boolean);
+      const focusText = focusArr.join(" ");
       const wb = bridge.readCharacterWorldbookCore
-        ? await bridge.readCharacterWorldbookCore([w.currentLocation || "", ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""], limit)
+        ? await bridge.readCharacterWorldbookCore(focusArr, limit)
         : await bridge.readActiveWorldbooks(limit, focusText);
       if (wb) {
         if (wb.text && E.extractCharacterWorldbookProfiles) E.extractCharacterWorldbookProfiles(w, wb.text);
@@ -3715,17 +3718,33 @@ const AETHER_UI_MODULE = (() => {
           if (!adv) return;
           ui.tab = "rift"; ui.riftSub = "adversaries";
           if (!useAi) return saveChange(`已生成${origin === "past" ? "过去变异" : "未来逆流"}强敌「${adv.name}」并同步世界书`);
-          return run(`正在请 AI 深度编修「${adv.name}」的历史走向与变异因果…`, async active => {
+          return run(`正在全量读取全部角色与国家设定，深度编修「${adv.name}」…`, async active => {
+            let aiOk = false, aiErr = "", wbStat = "";
             try {
-              const wb = await readSmartWorldbook(`${adv.name} ${opts.customCause || ""}`, 0.85);
-              const prompts = E.buildTemporalAdversaryPrompts(w, origin, opts, recentStory(), wb?.text || "");
+              const targetPol = (w.polities || []).find(p => p.id === opts.polityId);
+              const anchorEv = (w.chronicle || []).find(e => e.id === opts.eventId);
+              const anchorBr = (w.branches || []).find(b => b.id === opts.branchId);
+              const focusExtra = [opts.name, adv.name, targetPol?.name, anchorEv?.title, anchorBr?.name, opts.customNormal, opts.customCause].filter(Boolean).join(" ");
+              // 强敌生成强制至少 120,000 字全量直读全部角色+全部国家+历史设定（若用户设了 30 万/100 万档则按更高档位读满！）
+              const wb = await readSmartWorldbook(focusExtra, 1.4, 120000);
+              wbStat = wb?.chars ? `已读 ${wb.entryCount || 0} 条世界书（约 ${(wb.chars / 10000).toFixed(1)} 万字）` : "未读到世界书";
+              const prompts = E.buildTemporalAdversaryPrompts(w, origin, opts, "", wb?.text || "");
               const raw = await E.callChroniclerAI({...settings}, prompts.systemPrompt, prompts.userPrompt, bridge);
               const parsed = E.repairAndParseJson(raw);
               if (!active()) return;
-              if (parsed) E.applyTemporalAdversaryAiPatch(w, adv, parsed);
-            } catch (_) { /* 保留本地已生成的完整西幻强敌档案 */ }
+              if (parsed) {
+                E.applyTemporalAdversaryAiPatch(w, adv, parsed);
+                aiOk = true;
+              } else {
+                aiErr = "返回内容无法解析为 JSON";
+              }
+            } catch (e) {
+              aiErr = e?.message || "AI 请求异常";
+            }
             if (!active()) return;
-            saveChange(`已生成${origin === "past" ? "过去变异" : "未来逆流"}强敌「${adv.name}」并同步世界书`);
+            saveChange(aiOk
+              ? `已生成「${adv.name}」（${wbStat}，已严格按全量角色与国家设定编修）`
+              : `已生成「${adv.name}」本地兜底模板（AI 编修未成功：${aiErr}；${wbStat}）`);
           }, true);
         }
         case "reconcile-adv": {

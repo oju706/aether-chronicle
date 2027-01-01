@@ -572,7 +572,7 @@ const AETHER_ENGINE_MODULE = (() => {
       autoRealtimeSync: true, // 自动全托管，仅在新正文完成时计数
       autoTurnDrama: true, // 每回合自动顺带演化 1 条背着主角的 NPC/诸国幕后互动暗流（同一趟 API 调用，不多花额外请求！）
       autoSyncEvery: 1, // 每隔几轮 AI 回复自动增量追更一次（1~5）
-      worldbookBudget: 22000, // 每次 AI 推演/更新读取世界书的字符上限（约 1.4 万 Token：10国核心全覆盖 + 全库关键词精准狙击，绝不炸 30 万！）
+      worldbookBudget: 120000, // 默认 12 万字全卷直读档（全部角色 + 全部国家 + 历史世界书无损全覆盖，最高支持 100 万字）
       safeTopOffset: false, // 手机端顶栏额外下移 +28px 避让安卓状态栏/刘海
       autoCheckUpdate: true, // 打开时自动静默检查 GitHub 仓库新版本
       updateManifestUrl: "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@main/version.json" // 默认指向官方仓库更新清单
@@ -2621,9 +2621,10 @@ const AETHER_ENGINE_MODULE = (() => {
     "3. 若同时提供了世界书原典人物设定，以原典底色 + 现世已发生的真实经历共同作为推演前提。"
   ].join("\n");
 
-  function extractCharacterWorldbookLore(worldbookText, charNames = [], limit = 60000) {
+  function extractCharacterWorldbookLore(worldbookText, charNames = [], limit = 240000) {
     const wb = String(worldbookText || "").trim();
     if (!wb) return "";
+    if (wb.length <= limit) return wb;
     const blocks = wb.split(/(?=\[世界书·)/).map(s => s.trim()).filter(Boolean);
     const expandedNames = [];
     for (const raw of (charNames || [])) {
@@ -2637,19 +2638,25 @@ const AETHER_ENGINE_MODULE = (() => {
     const scored = [];
     for (const blk of blocks) {
       const firstLine = blk.split("\n")[0] || "";
-      let score = 0;
-      if (expandedNames.some(nm => nm && blk.includes(nm))) score += 100;
-      if (/\[角色\]|\[人物\]|\[NPC\]|人物志|角色档案|\[势力\]势力概览|\[世界设定\]|\[组织\]/.test(firstLine)) score += 45;
-      if (/(?:姓名|性格|生命层级|外貌|背景设定)\s*[:：]/.test(blk.slice(0, 420))) score += 55;
-      if (/\[势力\]\[/.test(firstLine)) score += 30;
-      if (score > 0) scored.push({ blk, score });
+      let score = 10; // 所有非空设定词条保底保留，绝不因标题格式不同而被静默丢弃！
+      if (/\[世界书·角色卡本体/.test(firstLine)) score += 220;
+      if (expandedNames.some(nm => nm && blk.includes(nm))) score += 110;
+      if (/\[角色\]|\[人物\]|\[NPC\]|人物志|角色档案|列传|\[势力\]势力概览|\[世界设定\]|\[组织\]|\[历史\]|\[时间线\]|\[种族\]/.test(firstLine)) score += 55;
+      if (/(?:姓名|性格|生命层级|外貌|背景设定|种族|身份|能力)\s*[:：]/.test(blk.slice(0, 520))) score += 60;
+      if (/\[势力\]\[|势力-|国家-|政权-/.test(firstLine)) score += 45;
+      scored.push({ blk, score });
     }
     scored.sort((a, b) => b.score - a.score);
     const hits = [];
     let used = 0;
+    const perMax = limit >= 180000 ? 12000 : 6000;
     for (const { blk } of scored) {
-      const piece = blk.slice(0, 3200);
-      if (used + piece.length > limit) break;
+      const piece = blk.slice(0, perMax);
+      if (used + piece.length > limit) {
+        const rem = limit - used;
+        if (rem > 400) hits.push(clipClean(piece, rem));
+        break;
+      }
       hits.push(piece);
       used += piece.length + 2;
     }
@@ -2716,7 +2723,7 @@ const AETHER_ENGINE_MODULE = (() => {
       ].filter(Boolean);
       return "- " + parts.join("｜");
     });
-    const wbLore = extractCharacterWorldbookLore(worldbookText, list.map(c => c.name), 60000);
+    const wbLore = extractCharacterWorldbookLore(worldbookText, list.map(c => c.name), 240000);
     return { dossier: lines.join("\n"), wbLore };
   }
 
@@ -5315,6 +5322,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const worldCore = [];
     const charEntries = [];
     const localMatched = [];
+    const otherLore = [];
     const acuEntries = [];
 
     for (const e of entries) {
@@ -5326,6 +5334,9 @@ const AETHER_ENGINE_MODULE = (() => {
       if (mScore > 0) { localMatched.push({ ...e, _mScore: mScore }); continue; }
       if (isWorldCore(e)) { worldCore.push(e); continue; }
       if (isCharOrHouse(e)) { charEntries.push(e); continue; }
+      if (!isGiantCosmicOrSys(e) && !/开始$|结束$/.test(String(e.title || ""))) {
+        otherLore.push(e);
+      }
     }
 
     // 势力概览置顶；世界设定/组织概览置顶；精准命中按命中分降序；ACU 按编号倒序取最新！
@@ -5366,20 +5377,21 @@ const AETHER_ENGINE_MODULE = (() => {
       return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount: 0, chars: used, text: out.join("\n\n") };
     }
 
-    // 自适应五桶配额（支持 12K 省流档直至 100 万字满载档，绝不漏读未触发的角色设定！）
-    const perPol = charLimit >= 200000 ? 6000 : charLimit >= 60000 ? 2800 : 1200;
-    const perMatch = charLimit >= 200000 ? 5000 : charLimit >= 60000 ? 2600 : 1100;
-    const perChar = charLimit >= 200000 ? 5000 : charLimit >= 60000 ? 2600 : 1100;
-    const perWorld = charLimit >= 200000 ? 16000 : charLimit >= 60000 ? 4500 : 1200;
+    // 自适应五桶配额 + 全量兜底回补（支持 12K 省流档直至 100 万字满载档，绝不漏读任何角色/国家/历史设定！）
+    const perPol = charLimit >= 200000 ? 8000 : charLimit >= 60000 ? 3600 : 1400;
+    const perMatch = charLimit >= 200000 ? 8000 : charLimit >= 60000 ? 3600 : 1400;
+    const perChar = charLimit >= 200000 ? 8000 : charLimit >= 60000 ? 3600 : 1400;
+    const perWorld = charLimit >= 200000 ? 20000 : charLimit >= 60000 ? 6000 : 1600;
     takeBucket(polityCore, Math.floor(charLimit * 0.34), perPol, "polity");
     takeBucket(localMatched, Math.floor(charLimit * 0.28), perMatch, "match");
     takeBucket(charEntries, Math.floor(charLimit * 0.22), perChar, "match");
     takeBucket(worldCore, Math.floor(charLimit * 0.12), perWorld);
     takeBucket(acuEntries, Math.floor(charLimit * 0.04), 1200);
-    // 若某桶条目较少未用满（或处于高上下文 120K-100万档），将全部剩余未触发角色/世界设定/细条全部回补读全！
+    // 全量无损回补：把剩余的未触发角色、国家、世界设定、历史与普通设定词条（otherLore）全部装入，直至预算上限！
     if (used < charLimit - 400) {
       const pickedSet = new Set(out.map(x => x.split("\n")[0]));
-      const rest = [...charEntries, ...localMatched, ...worldCore, ...polityCore].filter(e => !pickedSet.has(`[世界书·${e.bookName}${e.title ? " / " + e.title : ""}]`));
+      const rest = [...polityCore, ...charEntries, ...localMatched, ...worldCore, ...otherLore]
+        .filter(e => !pickedSet.has(`[世界书·${e.bookName}${e.title ? " / " + e.title : ""}]`));
       takeBucket(rest, charLimit - used, perChar);
     }
     return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount, chars: used, text: out.join("\n\n") };
@@ -7218,11 +7230,18 @@ const AETHER_ENGINE_MODULE = (() => {
     const isPast = origin !== "future";
     const ev = (world.chronicle || []).find(e => e.id === opts.eventId);
     const branch = (world.branches || []).find(b => b.id === opts.branchId);
-    const { dossier, wbLore } = buildCharacterLoreDossier(world, [], worldbookText, 16);
+    const targetPol = activePolities(world).find(p => p.id === opts.polityId);
+    const focusIds = Object.values(world.characters || {})
+      .filter(c => c && c.id !== "player" && opts.name && (opts.name.includes(c.name) || c.name.includes(opts.name)))
+      .map(c => c.id);
+    const { dossier, wbLore } = buildCharacterLoreDossier(world, focusIds, worldbookText, 80);
+    const fullWb = String(worldbookText || "").trim();
+    const lorePack = fullWb ? (fullWb.length <= 300000 ? fullWb : (wbLore || clipClean(fullWb, 300000))) : wbLore;
     const systemPrompt = [
-      `你是《命定之诗与黄昏之歌》的西幻史诗时空编剧。请构想一名「${isPast ? "从过去历史变异后逆流来到现世的强敌" : "从未来时间线逆流来到现世的强敌"}」。`,
+      `你是《命定之诗与黄昏之歌》的西幻史诗时空编剧。请构想一名「${isPast ? "从过去历史变异后现身于现世的强敌" : "从未来时间线逆流来到现世的强敌"}」。`,
       "【文风铁律】严格采用西幻魔导史诗语境（城邦、议会、王庭、星海、魔导兵器、时空裂隙），严禁使用中式古风或武侠词。",
-      "【反强行洗白、反前后打架与战力上限铁律（极其重要！）】",
+      "【全量世界书与原典角色/国家设定必读铁律（极其重要！）】",
+      "0. 动手构想前，必须完整通读下方提供的【全部国家政权详卷】【全量人物档案】与【角色卡本体＋世界书全卷原典】！严禁脱离世界书里已有的各国疆域、制度、现任统治者、历史事件、种族阶位与既有角色设定自说自话；若玩家指定了某个世界书里已有角色、家族或势力，必须 100% 严格遵循其原典外貌、性格、生命层级、能力体系与背景渊源，绝不 OOC 乱编！",
       "1. 严禁强行洗白成「为了消除未来祸根的苦衷好人」：反派就是堂堂正正来搞事情、谋取霸权/复仇/掠夺/挑拨离间的真反派！动机、手段与背景必须首尾完全自洽，绝不允许嘴上喊着“善意/消除未来祸根/拯救世界”手上却干着残暴毁灭的勾当导致逻辑前后打架！",
       "2. 严格遵守生命层级与实力上限：严禁把既有角色吹成随手“冰封两大帝国/同化全大陆”的离谱灭世神明！其行动手段必须匹配真实阶位（如挑起城邦动乱、策动政变、抢夺具体遗物、刺杀关键人物、截断商路或封锁某座要塞）。",
       "3. 忠实于原典角色设定：若涉及世界书已有角色或其黑化/异化版本，必须先读清下方人物卷宗与世界书原典设定，确保其性格底色、能力体系与私欲逻辑完全吻合，绝不 OOC 乱编分身或莫名其妙的设定。",
@@ -7238,15 +7257,18 @@ const AETHER_ENGINE_MODULE = (() => {
       "只输出严格合法纯 JSON（以 { 开头以 } 结尾）：",
       '{"name":"西幻姓名与称号","title":"≤24字头衔","faction":"≤20字所属势力","race":"种族","tier":"真实生命层级如四阶巅峰","characterSetting":"100-200字角色层设定：外貌气质、性格底线、言行风格与实力上限","subjectiveMemory":"100-180字反派主观私有记忆与时代错位感（绝不变现代人，但严禁出现未来分支/时间排异/逆流星锚等系统词）","actionGoal":"80-150字角色层行动目的：当下在现世具体想干什么、针对谁或夺取什么","observableAnomaly":"60-120字外在可观测异常（只写战斗/施法时可见的物理或魔导现象，严禁写原因与攻略弱点）","originMonth":6,"originDay":14,"divYear":null,"divMonth":8,"divDay":3,"normalHistory":"100-220字观众层档案：在未偏离的正常历史走向中此事件与人物本该迎来的结局","divergenceCause":"100-220字观众层档案：独立且合乎正向因果的具体原因，严禁强行绑定当下剧情","obsession":"≤100字核心执念","threat":"≤100字符合其实力层级的具体现世威胁（针对某城邦/人物/条约，禁止夸张毁灭多国）","weakness":"≤100字观众层档案：合乎世界观逻辑的破局线索与弱点答案"}'
     ].join("\n");
-    // 严禁把最近一两回合的微剧情 recentText 喂给来敌起源生成，避免 AI 强行把古代/未来机制硬蹭到当下剧情！
+    // 严禁把最近一两回合的微剧情 recentText 喂给来敌起源生成，避免 AI 强行把古代/未来机制硬蹭到当下剧情；但全部国家与全部角色/世界书设定必须完整送入！
     const userPrompt = [
       buildLivingTruthContext(world, ""),
-      buildPolityLoreDossier(world, { detailed: false }),
-      "--- 客观人物设定与世界书原典卷宗（严禁角色 OOC 或无脑黑化！）---\n" + dossier,
-      wbLore ? "--- 世界书原典角色细条参考 ---\n" + wbLore : "",
-      isPast && ev ? `锚定古代历史节点：${ev.dateLabel}《${ev.title}》— ${clipClean(ev.summary || ev.views?.official, 300)}` : "",
-      !isPast && branch ? `锚定未来分支：${branch.name}（${branch.targetDateLabel || "复兴" + branch.targetYear + "年"}）— ${clipClean(branch.summary, 240)}` : "",
+      "--- 现世全部国家政权详卷（含已覆灭旧国、新建/改制国、现任领导人、城邦与国史，严禁违背！）---\n" + buildPolityLoreDossier(world, { detailed: true }),
+      "--- 全量已录人物客观档案（含国籍、阶位、关系网与世界书原典摘要，严禁 OOC！）---\n" + dossier,
+      lorePack ? "--- 角色卡本体 ＋ 世界书全部角色/国家/历史设定全卷（务必先读清再创作，严禁无视原典设定！）---\n" + lorePack : "",
+      targetPol ? `目标活动政权：${targetPol.name}（${targetPol.regime}，现状：${targetPol.status}）` : "",
+      opts.name ? `玩家指定的强敌姓名/原型：${opts.name}（若世界书或人物卷宗中已有该角色/势力设定，必须 100% 严格贴合其原典设定！）` : "",
+      isPast && ev ? `锚定古代历史节点：${ev.dateLabel}《${ev.title}》— ${clipClean(ev.summary || ev.views?.official, 320)}` : "",
+      !isPast && branch ? `锚定未来分支：${branch.name}（${branch.targetDateLabel || "复兴" + branch.targetYear + "年"}）— ${clipClean(branch.summary, 280)}` : "",
       !isPast && Number.isFinite(Number(opts.futureYear)) ? `玩家指定来自的未来时间：复兴纪元 ${opts.futureYear} 年${opts.futureMonth ? ` · ${opts.futureMonth}月${opts.futureDay || ""}日` : ""}（必须围绕该具体未来年代构想其来历与时代背景！）` : "",
+      opts.customNormal ? `玩家指定的正常历史/原未来参考：${opts.customNormal}` : "",
       opts.customCause ? `玩家指定的变异/逆流灵感：${opts.customCause}` : "",
       "直接以 { 开头以 } 结尾输出纯 JSON。"
     ].filter(Boolean).join("\n\n");
