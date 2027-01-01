@@ -1,4 +1,4 @@
-// src/ui.js · 虚海纪年仪 v4.1.0
+// src/ui.js · 虚海纪年仪 v5.0.0
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -47,7 +47,7 @@ const AETHER_UI_MODULE = (() => {
     .danger,.danger .sigil { color:var(--red) } .primary .sigil,.selected .sigil { color:currentColor }
     .selected { color:var(--gold); border-color:var(--gold); background:var(--glint) }
     .btn:active,.link:active,.folio:active { transform:translateY(1px) }
-    .launch { position:fixed; z-index:2147483600; bottom:calc(86px + env(safe-area-inset-bottom)); right:14px; width:48px; height:48px; display:grid; place-items:center; background:var(--stage); border:1px solid var(--gold); outline:1px solid var(--line); outline-offset:3px; border-radius:50%; box-shadow:0 4px 22px #0005 }
+    .launch { position:fixed; z-index:2147483600; bottom:32%; right:14px; width:48px; height:48px; display:grid; place-items:center; background:var(--stage); border:1px solid var(--gold); outline:1px solid var(--line); outline-offset:3px; border-radius:50%; box-shadow:0 4px 22px #0005 }
     .shell {
       position:fixed; inset:var(--viewport-top,0px) 0 auto; z-index:2147483645;
       height:100vh; height:var(--vh,100dvh); isolation:isolate; display:grid;
@@ -303,7 +303,17 @@ const AETHER_UI_MODULE = (() => {
     .pov-quote { padding:10px 12px; border-left:3px solid var(--gold); background:var(--base); font-size:13px; line-height:1.65; color:var(--ink) }
     .pov-reply { padding:7px 10px; border-left:2px solid var(--line); background:var(--glint); font-size:12px; line-height:1.55; color:var(--soft) }
     .mini-timeline { display:flex; flex-direction:column; gap:8px; padding-left:14px; border-left:2px solid var(--gold) }
-    .mini-tl-item { position:relative; padding:7px 10px; border:1px solid var(--line); background:var(--base); font-size:13px; line-height:1.6; color:var(--soft) }
+  .fallen-shelf { margin-top:22px; border:1px solid #89664b; border-radius:12px; background:#2a211e; color:#e4c6a5; padding:12px }
+  .fallen-shelf summary { color:#dfb083; cursor:pointer; font-weight:650 }
+  .fallen-shelf .folio { background:#342822; border:1px solid #775437; color:#f0d6b6; gap:8px }
+  .fallen-shelf .folio small { color:#d0b396 }
+  .fallen-mark { display:inline-block; padding:4px 10px; font-size:13px; line-height:1.6; color:#ebc698; background:#392b22; border:1px solid #996e4a; border-radius:8px; overflow-wrap:anywhere }
+  .living-lore { padding:14px 16px; border-left:3px solid var(--gold); background:var(--base); white-space:pre-wrap; overflow-wrap:anywhere; line-height:1.8 }
+  .living-lore b { display:block; margin-bottom:5px; color:var(--gold) }
+  .purge-button { white-space:normal; height:auto; line-height:1.5; padding:11px; width:100% }
+  .archive-check { display:flex; align-items:center; gap:8px; line-height:1.6 }
+  .archive-check input { width:18px; height:18px; flex:none }
+    .mini-tl-item { position:relative; white-space:pre-wrap; overflow-wrap:anywhere; padding:7px 10px; border:1px solid var(--line); background:var(--base); font-size:13px; line-height:1.6; color:var(--soft) }
     .mini-tl-item:before { content:""; position:absolute; left:-20px; top:13px; width:8px; height:8px; border-radius:50%; background:var(--gold) }
     .gen-banner { padding:16px 18px; margin:8px 0 14px; border:1px solid var(--gold); border-top:3px solid var(--gold); background:linear-gradient(112deg,var(--glint),transparent 65%),var(--stage); display:flex; flex-direction:column; gap:8px }
     .gen-banner h3 { margin:0; font:600 20px/1.35 var(--serif); color:var(--gold) }
@@ -393,6 +403,11 @@ const AETHER_UI_MODULE = (() => {
     select::picker-icon { display:none!important }
     option { color:var(--ink); background:var(--base) }
     input[type=range] { padding:0; min-height:36px; accent-color:var(--gold); cursor:pointer }
+    .radio-options { margin:0; padding:0; border:0; min-width:0; display:grid; gap:6px }
+    .radio-options legend { color:var(--soft); font-size:14px; margin-bottom:6px }
+    .radio-options label { padding:9px 11px; display:flex; align-items:center; gap:10px; border:1px solid var(--line); cursor:pointer; line-height:1.55; font-size:14px }
+    .radio-options label:has(:checked) { border-color:var(--gold); color:var(--gold) }
+    .radio-options input { flex:0 0 17px; width:17px; min-height:0; height:17px; accent-color:var(--gold); margin:0 }
     textarea { min-height:110px; resize:vertical } input::placeholder,textarea::placeholder { color:var(--faint) }
     .two { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
     .packet,.diag,.inset { white-space:pre-wrap; overflow-wrap:anywhere; padding:14px 16px; font:14px/1.8 var(--mono); color:var(--soft); border-left:2px solid var(--gold); background:var(--glint) }
@@ -495,11 +510,73 @@ const AETHER_UI_MODULE = (() => {
     .advanced .toolbar { margin-top:10px }
     .advanced p { width:100%; margin:0 }
     .tactics button:disabled { opacity:.53; cursor:default }
+    .adv-card { padding:16px 18px; border:1px solid rgba(173,146,219,.45); border-left:4px solid #ad92db; background:linear-gradient(135deg,rgba(104,76,158,.16),var(--stage)); display:flex; flex-direction:column; gap:10px; margin-bottom:14px }
+    .adv-card.past { border-color:rgba(214,183,124,.5); border-left-color:var(--gold); background:linear-gradient(135deg,rgba(181,134,63,.16),var(--stage)) }
+    .adv-card.future { border-color:rgba(130,178,232,.48); border-left-color:#74b3ee; background:linear-gradient(135deg,rgba(56,108,176,.16),var(--stage)) }
+    .adv-dates { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:12px; color:var(--gold) }
+    .adv-compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+    .adv-box { padding:10px 12px; border:1px solid var(--line); background:rgba(7,11,20,.45); font-size:13px; line-height:1.65 }
+    .parchment .adv-box { background:rgba(255,250,240,.65) }
+    .adv-box b { display:block; margin-bottom:4px; color:var(--gold); font-size:12px; letter-spacing:.04em }
+    .nat-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border:1px solid rgba(214,183,124,.45); background:rgba(214,183,124,.1); color:var(--gold); font-size:12px }
     @media (max-width:620px) {
-      .front-grid { grid-template-columns:minmax(0,1fr); gap:9px }
+      .front-grid,.adv-compare { grid-template-columns:minmax(0,1fr); gap:9px }
       .rift-steps,.tactics { grid-template-columns:repeat(2,minmax(0,1fr)) }
       .tactics .set-card { padding:10px; font-size:13px }
       .tactics small { font-size:11px }
+    }
+  `;
+
+  // 独立 Shadow DOM 正文特殊互动微卡样式（原创西幻星金美学，0 污染酒馆 CSS）
+  const STORY_BAR_ID = "aether-chronicle-story-bar";
+  const storyBarStyles = `
+    :host { display:block; width:100%; max-width:920px; margin:0 auto 8px; box-sizing:border-box; font:13px/1.55 "Noto Serif SC","Songti SC",Georgia,serif; color:#ebe4d3; z-index:40 }
+    :host([data-floating="1"]) { position:fixed; left:14px; bottom:74px; width:min(420px,calc(100vw - 28px)); z-index:2147482000; margin:0 }
+    * { box-sizing:border-box }
+    .sb-wrap { border:1px solid rgba(214,183,124,.46); background:linear-gradient(160deg,rgba(15,21,36,.95),rgba(10,14,25,.97)); box-shadow:0 8px 24px rgba(0,0,0,.42),inset 0 1px 0 rgba(244,225,184,.18); border-radius:8px; overflow:hidden; transition:border-color .2s }
+    .sb-wrap.war { border-color:rgba(222,108,104,.68); background:linear-gradient(155deg,rgba(46,16,22,.96),rgba(16,13,22,.97)) }
+    .sb-wrap.temporal { border-color:rgba(173,146,219,.66); background:linear-gradient(155deg,rgba(26,19,44,.96),rgba(12,15,28,.97)) }
+    .sb-wrap.shift { border-color:rgba(214,183,124,.66); background:linear-gradient(155deg,rgba(32,26,18,.96),rgba(13,17,27,.97)) }
+    .sb-wrap.parchment { color:#261e15; background:linear-gradient(160deg,rgba(249,243,230,.97),rgba(239,229,209,.98)); border-color:rgba(152,116,58,.55) }
+    .sb-ribbon { display:flex; align-items:center; gap:9px; min-height:44px; padding:7px 10px 7px 12px; cursor:pointer; user-select:none }
+    .sb-emblem { width:24px; height:24px; flex:none; display:grid; place-items:center; border-radius:50%; border:1px solid rgba(214,183,124,.5); color:#e6c98e; background:rgba(214,183,124,.12) }
+    .war .sb-emblem { border-color:rgba(230,118,114,.65); color:#ffaaa4; background:rgba(215,98,96,.18) }
+    .temporal .sb-emblem { border-color:rgba(182,155,228,.65); color:#d8c4f8; background:rgba(152,118,214,.18) }
+    .sb-head { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px }
+    .sb-kicker { font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:#d6b77c; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    .war .sb-kicker { color:#ff9f99 }
+    .temporal .sb-kicker { color:#cbb4f4 }
+    .parchment .sb-kicker { color:#8b6427 }
+    .sb-title { font-weight:700; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    .sb-mini-btns { display:flex; align-items:center; gap:4px; flex:none }
+    .sb-iconbtn { appearance:none; border:1px solid rgba(214,183,124,.28); background:rgba(255,255,255,.04); color:inherit; border-radius:5px; height:28px; min-width:28px; padding:0 7px; font:12px/1 inherit; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:4px }
+    .sb-iconbtn:hover { border-color:rgba(214,183,124,.75); background:rgba(214,183,124,.14) }
+    .sb-body { padding:0 12px 12px; border-top:1px solid rgba(214,183,124,.2); display:flex; flex-direction:column; gap:9px }
+    .sb-desc { margin:9px 0 0; font-size:12.5px; line-height:1.65; opacity:.94 }
+    .sb-meters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+    .sb-meter { padding:6px 8px; border:1px solid rgba(214,183,124,.24); border-radius:5px; background:rgba(0,0,0,.22); font-size:11.5px }
+    .parchment .sb-meter { background:rgba(120,88,40,.08) }
+    .sb-meter-top { display:flex; justify-content:space-between; margin-bottom:4px }
+    .sb-bar { height:5px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden }
+    .sb-bar i { display:block; height:100%; background:#d6b77c }
+    .sb-bar.breach i { background:#e26d6b }
+    .sb-bar.accord i { background:#7bc8a4 }
+    .sb-duo { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+    .sb-note { padding:7px 9px; border:1px solid rgba(214,183,124,.24); border-radius:5px; background:rgba(0,0,0,.2); font-size:11.5px; line-height:1.55 }
+    .parchment .sb-note { background:rgba(120,88,40,.07) }
+    .sb-note b { display:block; color:#d6b77c; margin-bottom:2px; font-size:11px }
+    .parchment .sb-note b { color:#8b6427 }
+    .sb-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:2px }
+    .sb-btn { appearance:none; border:1px solid rgba(214,183,124,.45); background:rgba(214,183,124,.1); color:inherit; border-radius:5px; padding:6px 10px; font:12px/1.2 inherit; cursor:pointer; display:inline-flex; align-items:center; gap:5px }
+    .sb-btn:hover { background:rgba(214,183,124,.24); border-color:#e8cb8f }
+    .sb-btn.primary { background:linear-gradient(135deg,#c9a259,#a47a34); color:#141008; border-color:#ebd098; font-weight:700 }
+    .sb-btn.primary:hover { filter:brightness(1.08) }
+    .sb-btn.danger { border-color:rgba(226,109,107,.65); background:rgba(215,98,96,.16); color:#ffb8b3 }
+    .parchment .sb-btn.danger { color:#8f2726 }
+    .sb-foot { display:flex; justify-content:space-between; align-items:center; font-size:11px; opacity:.72 }
+    @media (max-width:600px) {
+      .sb-meters,.sb-duo { grid-template-columns:1fr }
+      .sb-btn { flex:1 1 auto; justify-content:center }
     }
   `;
 
@@ -516,6 +593,13 @@ const AETHER_UI_MODULE = (() => {
     ];
     const byId = (list,id) => list.find(item => item.id === id);
     const altLines = w => w.branches.filter(b => b.kind === "if" || b.kind === "future");
+    const living = w => E.activePolities(w);
+    const activeTies = w => {
+      const ids = new Set(living(w).map(p => p.id));
+      return w.diplomacy.filter(d => ids.has(d.fromId) && ids.has(d.toId));
+    };
+    const fallenMark = p => `<span class="fallen-mark">已覆灭 · 后继：${esc(p.successorName || "未定")}</span>`;
+    const recentStory = () => sandbox() || bridge.preview ? "" : bridge.getRecentChatText(3, { maxTotal: 14000 });
     const act = (action, label, sym, id = "", cls = "btn", extra = "") =>
       `<button type="button" class="${cls}" data-act="${action}" data-id="${esc(id)}" ${extra}>${sym ? icon(sym,18) : ""}${esc(label)}</button>`;
     const glyph = (action, label, name) =>
@@ -529,6 +613,9 @@ const AETHER_UI_MODULE = (() => {
     const select = (name, label, entries, selected, attrs = "") =>
       `<label class="field">${esc(label)}<select name="${name}" ${attrs}>${entries.map(([k,v]) =>
         `<option value="${esc(k)}" ${selected === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>`;
+    const radios = (name, label, entries, selected) =>
+      `<fieldset class="radio-options"><legend>${esc(label)}</legend>${entries.map(([k,v]) =>
+        `<label><input type="radio" name="${esc(name)}" value="${esc(k)}" ${selected === k ? "checked" : ""}>${esc(v)}</label>`).join("")}</fieldset>`;
     const form = (action, html, label, danger = false) =>
       `<form data-form="${action}">${html}<button type="submit" class="btn ${danger ? "danger" : "primary"}">${icon("check",18)}${esc(label)}</button></form>`;
     const sandbox = () => settings.mode === "sandbox";
@@ -564,12 +651,17 @@ const AETHER_UI_MODULE = (() => {
         }
       } catch (_) {}
       s.apiProvider = "auto";
-      s.version = 41;
+      s.version = 50;
+      s.promptMode = s.promptMode === "inject" ? "inject" : "worldbook";
+      s.polityTrigger = s.polityTrigger === "constant" ? "constant" : "selective";
+      s.enableCharEntries = s.enableCharEntries !== false;
+      s.retentionFloors = Math.trunc(E.clamp(s.retentionFloors ?? 15, 1, 9999));
       s.mode = bridge.preview ? "sandbox" : "live";
       s.directorCues = [];
       s.tokenBudget = Math.trunc(E.clamp(s.tokenBudget, 0, E.MAX_TOKEN_BUDGET || 12000));
       s.autoRealtimeSync = s.autoRealtimeSync !== false;
       s.autoTurnDrama = s.autoTurnDrama !== false;
+      s.showStoryBar = s.showStoryBar !== false;
       s.autoSyncEvery = Math.trunc(E.clamp(s.autoSyncEvery ?? 1, 1, 5));
       if (!Array.isArray(s.fetchedModels)) s.fetchedModels = [];
       return s;
@@ -591,8 +683,8 @@ const AETHER_UI_MODULE = (() => {
       return D.createFreshWorldState(id);
     }
     const settings = config();
-    let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "4.1.1";
+    let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
+    const CURRENT_VERSION = "5.0.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"tree", settlementPolityFilter:"__all__",
@@ -601,18 +693,53 @@ const AETHER_UI_MODULE = (() => {
       ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
       genCharId:"player", genSpan:350, genHouseInput:"", genHintInput:"",
       updateInfo:null, updateChecked:false,
-      shujuku:{ detected:false, tableCount:0, rowCount:0, via:"" },
-      worldbook:{ bookCount:0, entryCount:0 }
+      worldbook:{ bookCount:0, entryCount:0 },
+      storyBarExpanded:false, dismissedStoryKeys:new Set()
     };
     const route = () => E.archiveRoute(settings, sandbox() ? { preview: true } : bridge);
     const apiReady = () => route() !== "local";
     const routeLabel = () => ({ custom: "独立 API · " + settings.apiModel, tavern: "酒馆当前主连接", local: "本地正文与变量联动" })[route()];
     let generation = null;
     const pendingReplies = new Set();
-    const validReply = key => !!key && !disposed && !sandbox() && !bridge.preview && settings.enabled && settings.autoRealtimeSync &&
+    const validReply = key => !!key && !disposed && !cleaning && !sandbox() && !bridge.preview && settings.enabled && settings.autoRealtimeSync &&
       bridge.getChatId() === live.chatId && bridge.hasRealUserTurns?.() === true && bridge.latestReplyKey?.() === key;
     let disposed = false, session = 0, task = 0, syncJob = null, pendingSync = false, syncDelay = 0, autoTimer = 0;
     let receipt, appliedPacket = "", opener = null, sheetOpener = null;
+    let loading = null, cleaning = false, publishJob = Promise.resolve(), publication = 0, retryMvu = 0, lastMirror = "";
+    const mirroring = () => !cleaning && !disposed && !bridge.preview && !sandbox() && settings.promptMode === "worldbook";
+    const waitingForMvu = () => !!bridge.isMvuBusy?.();
+    async function loadWorld() {
+      const id = bridge.getChatId(), version = session;
+      bridge.suspendBook?.();
+      bridge.purgeAllPluginInjections?.();
+      publication++;
+      lastMirror = appliedPacket = "";
+      const job = (async () => {
+        let restored;
+        const valid = () => !disposed && !cleaning && version === session && bridge.getChatId() === id;
+        while (valid() && mirroring() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
+        if (!valid()) return;
+        if (mirroring()) {
+          try {
+            const a = await bridge.readFloorArchive?.();
+            if (a?.world) restored = E.restoreWorld(a.world, id, true);
+          } catch (_) { /* 尝试本机旧档，仍需经过同一份验证。 */ }
+        }
+        if (!valid()) return;
+        live = restored || readWorld(id);
+        E.sanitizeWorldData(live);
+        if (restored) { storageWarning = ""; persist(live); }
+      })();
+      loading = job;
+      await job;
+      if (loading !== job) return;
+      loading = null;
+      if (disposed || cleaning || version !== session) return;
+      await safeSyncMvu();
+      if (disposed || cleaning || version !== session) return;
+      refreshPrompt();
+      render(true);
+    }
     doc.getElementById(ROOT_ID)?.remove();
     const host = doc.createElement("div");
     host.id = ROOT_ID;
@@ -623,6 +750,263 @@ const AETHER_UI_MODULE = (() => {
     const root = doc.createElement("div");
     shadow.appendChild(style);
     shadow.appendChild(root);
+    // 独立 Shadow DOM 正文下方特殊互动微卡（仅在真正重大事件时克制浮现，0 改思维链，0 改正文）
+    doc.getElementById(STORY_BAR_ID)?.remove();
+    const storyBarHost = doc.createElement("div");
+    storyBarHost.id = STORY_BAR_ID;
+    const storyBarShadow = storyBarHost.attachShadow({ mode: "open" });
+    const storyBarStyleEl = doc.createElement("style");
+    storyBarStyleEl.textContent = storyBarStyles;
+    const storyBarRoot = doc.createElement("div");
+    storyBarShadow.appendChild(storyBarStyleEl);
+    storyBarShadow.appendChild(storyBarRoot);
+
+    function mountStoryBarHost() {
+      if (disposed || cleaning || !settings.showStoryBar) {
+        if (storyBarHost.isConnected) storyBarHost.remove();
+        return false;
+      }
+      const sendForm = doc.getElementById("send_form") || doc.getElementById("form_sheld");
+      if (sendForm && sendForm.parentNode) {
+        storyBarHost.removeAttribute?.("data-floating");
+        if (storyBarHost.parentNode !== sendForm.parentNode || storyBarHost.nextSibling !== sendForm) {
+          sendForm.parentNode.insertBefore(storyBarHost, sendForm);
+        }
+        return true;
+      }
+      if (!bridge.preview) {
+        if (storyBarHost.isConnected) storyBarHost.remove();
+        return false;
+      }
+      storyBarHost.setAttribute("data-floating", "1");
+      if (!storyBarHost.isConnected) doc.body.appendChild(storyBarHost);
+      return true;
+    }
+
+    function activeStoryCard(w) {
+      if (!w || !settings.showStoryBar || cleaning || disposed) return null;
+      const war = w.dimensionalWar;
+      if (war?.active) {
+        const key = "war:" + war.id;
+        if (!ui.dismissedStoryKeys.has(key)) return { kind: "war", key, war };
+      }
+      const adv = (w.temporalAdversaries || []).find(a => a && a.status === "active");
+      if (adv) {
+        const key = "adv:" + adv.id;
+        if (!ui.dismissedStoryKeys.has(key)) return { kind: "adversary", key, adv };
+      }
+      const paradox = w.temporalParadox;
+      if (paradox?.active) {
+        const key = "paradox:" + paradox.id;
+        if (!ui.dismissedStoryKeys.has(key)) return { kind: "paradox", key, paradox };
+      }
+      const shift = w.lastWorldShift;
+      if (shift && shift.id && !ui.dismissedStoryKeys.has("shift:" + shift.id)) {
+        return { kind: "shift", key: "shift:" + shift.id, shift };
+      }
+      return null;
+    }
+
+    function renderStoryBar() {
+      if (disposed || cleaning) { storyBarHost.remove(); return; }
+      const w = world();
+      const card = activeStoryCard(w);
+      if (!card || !mountStoryBarHost()) {
+        storyBarRoot.innerHTML = "";
+        if (storyBarHost.isConnected) storyBarHost.remove();
+        return;
+      }
+      const paperCls = settings.theme === "parchment" ? " parchment" : "";
+      const exp = ui.storyBarExpanded;
+      const chevron = exp ? "收起" : "展开互动";
+      if (card.kind === "war") {
+        const { war } = card;
+        storyBarRoot.innerHTML = `<div class="sb-wrap war${paperCls}">
+          <div class="sb-ribbon" data-sb="toggle">
+            <span class="sb-emblem">${icon("swords", 15)}</span>
+            <div class="sb-head">
+              <span class="sb-kicker">次元战局 · ${esc(war.city)} · 防线 ${war.defense} / 裂隙 ${war.breach} / 和谈 ${war.accord}</span>
+              <span class="sb-title">${esc(war.name)}（${esc(war.commander)} · ${esc(war.faction)}）</span>
+            </div>
+            <div class="sb-mini-btns">
+              <button type="button" class="sb-iconbtn" data-sb="toggle">${chevron}</button>
+              <button type="button" class="sb-iconbtn" data-sb="dismiss" data-key="${esc(card.key)}" title="本幕收起">×</button>
+            </div>
+          </div>
+          ${exp ? `<div class="sb-body">
+            <p class="sb-desc">${esc(war.log?.at(-1) || war.story)}</p>
+            <div class="sb-meters">
+              <div class="sb-meter"><div class="sb-meter-top"><span>城防线</span><b>${war.defense}</b></div><div class="sb-bar"><i style="width:${war.defense}%"></i></div></div>
+              <div class="sb-meter"><div class="sb-meter-top"><span>裂隙张力</span><b>${war.breach}</b></div><div class="sb-bar breach"><i style="width:${war.breach}%"></i></div></div>
+              <div class="sb-meter"><div class="sb-meter-top"><span>和谈进度</span><b>${war.accord}</b></div><div class="sb-bar accord"><i style="width:${war.accord}%"></i></div></div>
+            </div>
+            <div class="sb-actions">
+              <button type="button" class="sb-btn primary" data-sb="fill-war" data-mode="guard">填入坚守阵线</button>
+              <button type="button" class="sb-btn danger" data-sb="fill-war" data-mode="raid">填入突袭裂隙</button>
+              <button type="button" class="sb-btn" data-sb="fill-war" data-mode="parley">填入阵前谈判</button>
+              <button type="button" class="sb-btn" data-sb="open-war">打开战局指挥台</button>
+            </div>
+            <div class="sb-foot"><span>仅填入输入框供修改，绝不自动发送 · 不改动思维链</span></div>
+          </div>` : ""}
+        </div>`;
+        return;
+      }
+      if (card.kind === "adversary") {
+        const { adv } = card;
+        const isPast = adv.origin !== "future";
+        storyBarRoot.innerHTML = `<div class="sb-wrap temporal${paperCls}">
+          <div class="sb-ribbon" data-sb="toggle">
+            <span class="sb-emblem">${icon("hour", 15)}</span>
+            <div class="sb-head">
+              <span class="sb-kicker">${isPast ? "过去逆行来敌" : "未来逆流来敌"} · 降临于 ${esc(adv.arrivalDateLabel)} · 目标 ${esc(adv.targetCityName)}</span>
+              <span class="sb-title">${esc(adv.name)}（${esc(adv.title)}）</span>
+            </div>
+            <div class="sb-mini-btns">
+              <button type="button" class="sb-iconbtn" data-sb="toggle">${chevron}</button>
+              <button type="button" class="sb-iconbtn" data-sb="dismiss" data-key="${esc(card.key)}" title="本幕收起">×</button>
+            </div>
+          </div>
+          ${exp ? `<div class="sb-body">
+            <div class="sb-duo">
+              <div class="sb-note"><b>${isPast ? "正常历史走向" : "所属未来走向"}（${esc(adv.originDateLabel)}）</b>${esc(E.clipClean(adv.normalHistory, 110))}</div>
+              <div class="sb-note"><b>${isPast ? "历史变异原因" : "逆流触发原因"}（${esc(adv.divergenceDateLabel)}）</b>${esc(E.clipClean(adv.divergenceCause, 110))}</div>
+            </div>
+            <p class="sb-desc"><b>当前威胁：</b>${esc(adv.threat)}<br><b>破局线索：</b>${esc(adv.weakness)}</p>
+            <div class="sb-actions">
+              <button type="button" class="sb-btn danger" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="fight">填入正面交锋</button>
+              <button type="button" class="sb-btn primary" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="parley">填入谈判对质</button>
+              <button type="button" class="sb-btn" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="persuade">填入尝试说服</button>
+              <button type="button" class="sb-btn" data-sb="open-adv">查看时空宿敌档案</button>
+            </div>
+            <div class="sb-foot"><span>仅填入输入框供修改，绝不自动发送 · 不改动思维链</span></div>
+          </div>` : ""}
+        </div>`;
+        return;
+      }
+      if (card.kind === "paradox") {
+        const { paradox } = card;
+        storyBarRoot.innerHTML = `<div class="sb-wrap temporal${paperCls}">
+          <div class="sb-ribbon" data-sb="toggle">
+            <span class="sb-emblem">${icon("rift", 15)}</span>
+            <div class="sb-head">
+              <span class="sb-kicker">时空异动 · 历史回响</span>
+              <span class="sb-title">${esc(E.clipClean(paradox.effect, 44))}</span>
+            </div>
+            <div class="sb-mini-btns">
+              <button type="button" class="sb-iconbtn" data-sb="toggle">${chevron}</button>
+              <button type="button" class="sb-iconbtn" data-sb="dismiss" data-key="${esc(card.key)}" title="本幕收起">×</button>
+            </div>
+          </div>
+          ${exp ? `<div class="sb-body">
+            <p class="sb-desc">${esc(paradox.effect)}<br>${esc(paradox.rule || "")}</p>
+            <div class="sb-actions">
+              <button type="button" class="sb-btn primary" data-sb="fill-paradox" data-id="${esc(paradox.id)}">填入正文介入此异动</button>
+              <button type="button" class="sb-btn" data-sb="settle-paradox" data-id="${esc(paradox.id)}">平息异动</button>
+              <button type="button" class="sb-btn" data-sb="open-branches">查看时空面板</button>
+            </div>
+            <div class="sb-foot"><span>仅填入输入框供修改，绝不自动发送 · 不改动思维链</span></div>
+          </div>` : ""}
+        </div>`;
+        return;
+      }
+      const { shift } = card;
+      storyBarRoot.innerHTML = `<div class="sb-wrap shift${paperCls}">
+        <div class="sb-ribbon" data-sb="toggle">
+          <span class="sb-emblem">${icon("crown", 15)}</span>
+          <div class="sb-head">
+            <span class="sb-kicker">纪年变动 · ${esc(shift.dateLabel || w.currentDateLabel)}</span>
+            <span class="sb-title">${esc(shift.title)}</span>
+          </div>
+          <div class="sb-mini-btns">
+            <button type="button" class="sb-iconbtn" data-sb="toggle">${chevron}</button>
+            <button type="button" class="sb-iconbtn" data-sb="dismiss" data-key="${esc(card.key)}" title="本幕收起">×</button>
+          </div>
+        </div>
+        ${exp ? `<div class="sb-body">
+          <p class="sb-desc">${esc(shift.summary)}</p>
+          <div class="sb-actions">
+            <button type="button" class="sb-btn primary" data-sb="fill-shift">带入下幕正文互动</button>
+            <button type="button" class="sb-btn" data-sb="open-shift">打开对应档案</button>
+            <button type="button" class="sb-btn" data-sb="dismiss" data-key="${esc(card.key)}">已知晓并收起</button>
+          </div>
+          <div class="sb-foot"><span>重大变局仅提示一次，收起后日常剧情保持隐身</span></div>
+        </div>` : ""}
+      </div>`;
+    }
+
+    storyBarRoot.addEventListener("click", ev => {
+      ev.stopPropagation();
+      const btn = ev.target.closest("[data-sb]");
+      if (!btn) return;
+      const actType = btn.dataset.sb;
+      const w = world();
+      if (actType === "toggle") {
+        ui.storyBarExpanded = !ui.storyBarExpanded;
+        renderStoryBar();
+        return;
+      }
+      if (actType === "dismiss") {
+        if (btn.dataset.key) ui.dismissedStoryKeys.add(btn.dataset.key);
+        ui.storyBarExpanded = false;
+        renderStoryBar();
+        return;
+      }
+      const fillOrNotify = (text, label) => {
+        if (bridge.fillChatInput?.(text)) {
+          toast(`已将「${label}」填入输入框，可自由修改后发送。`);
+          return;
+        }
+        w.directorCues.unshift({ id: E.uid("cue"), once: true, text });
+        saveChange(`当前为预览/无输入框环境，已将「${label}」写入下幕导演纸条`);
+      };
+      if (actType === "fill-war" && w.dimensionalWar?.active) {
+        const war = w.dimensionalWar, m = btn.dataset.mode;
+        const promptMap = {
+          guard: `我赶往${war.city}前线整肃城防、稳定民心，与当地守军合力抵御${war.commander}率领的${war.faction}攻势。`,
+          raid: `我决定亲率精锐突袭${war.city}上空的次元裂隙核心，直面${war.commander}并切断${war.faction}的跨界补给线。`,
+          parley: `我向${war.commander}发出停火谈判讯号，在${war.city}阵前提出以双界共存条约取代无休止的跨界战争。`
+        };
+        fillOrNotify(promptMap[m] || promptMap.guard, m === "raid" ? "突袭裂隙" : m === "parley" ? "阵前谈判" : "坚守阵线");
+        return;
+      }
+      if (actType === "fill-adv") {
+        const adv = (w.temporalAdversaries || []).find(a => a.id === btn.dataset.id);
+        if (!adv) return;
+        const m = btn.dataset.mode;
+        const isPast = adv.origin !== "future";
+        const promptMap = {
+          fight: `我前往${adv.targetCityName}迎战来自${isPast ? "过去" : "未来"}的强敌「${adv.name}」（${adv.title}），抓住其破局线索（${E.clipClean(adv.weakness, 60)}）展开正面交锋。`,
+          parley: `我在${adv.targetCityName}约见跨时空来敌「${adv.name}」，当面摊开${isPast ? "正常历史走向与历史变异的真相" : "其所属未来分支并非唯一结局的事实"}，与之展开谈判对质。`,
+          persuade: `面对携带执念降临现世的「${adv.name}」，我尝试向其展示现世诸国的真实变化，说服其放弃毁灭计划并考虑与现世合作。`
+        };
+        fillOrNotify(promptMap[m] || promptMap.parley, adv.name);
+        return;
+      }
+      if (actType === "fill-paradox" && w.temporalParadox?.active) {
+        fillOrNotify(`我察觉到周围隐约浮现的时空异动迹象（${E.clipClean(w.temporalParadox.effect, 80)}），随即向身边同伴试探并着手调查这场历史回响的源头。`, "时空异动互动");
+        return;
+      }
+      if (actType === "settle-paradox") {
+        if (E.settleParadox(w, btn.dataset.id)) saveChange("时空回响已平息，现世后果保留");
+        return;
+      }
+      if (actType === "fill-shift" && w.lastWorldShift) {
+        fillOrNotify(`借着「${w.lastWorldShift.title}」在大陆引发的新局势（${E.clipClean(w.lastWorldShift.summary, 80)}），我着手处理各方随之而来的反应与后续安排。`, w.lastWorldShift.title);
+        ui.dismissedStoryKeys.add("shift:" + w.lastWorldShift.id);
+        ui.storyBarExpanded = false;
+        renderStoryBar();
+        return;
+      }
+      if (actType === "open-war") { ui.tab = "rift"; ui.riftSub = "war"; openPanel(); return; }
+      if (actType === "open-adv") { ui.tab = "rift"; ui.riftSub = "adversaries"; openPanel(); return; }
+      if (actType === "open-branches") { ui.tab = "rift"; ui.riftSub = "branches"; openPanel(); return; }
+      if (actType === "open-shift" && w.lastWorldShift) {
+        const s = w.lastWorldShift;
+        ui.tab = s.targetKind === "person" ? "people" : "nations";
+        openPanel();
+        if (s.targetId) showSheet(s.targetKind === "person" ? "person" : "polity", s.targetId);
+      }
+    });
     const q = selector => root.querySelector(selector);
     const qa = selector => Array.from(root.querySelectorAll(selector));
     const val = name => q(`[name="${name}"]`)?.value?.trim() || "";
@@ -643,55 +1027,130 @@ const AETHER_UI_MODULE = (() => {
       ui.toastTimer = setTimeout(() => el.remove(), 3600);
     }
     function saveSettings() {
-      // 密钥仅留在本机，不进入可能随角色脚本分享的 script 变量、导出文件或诊断。
+      if (cleaning || disposed) return;
+      // 密钥仅留在本机，不进入角色脚本、楼层镜像或导出文件。
       const { directorCues, mode, ...prefs } = settings;
       try { win.localStorage.setItem(E.SETTINGS_KEY, JSON.stringify(prefs)); }
       catch (_) { toast("浏览器无法保存设置，当前会话仍可使用。"); }
-      if (!bridge.preview) {
-        try {
-          const { apiKey, apiBaseUrl, apiProvider, apiModel, fetchedModels, ...publicPrefs } = prefs;
-          Promise.resolve(bridge.updateVariablesWith(v => ({ ...v, ac_settings:E.deepClone(publicPrefs) }), { type:"script" })).catch(() => {});
-        } catch (_) {}
-      }
     }
     function persist(w = world()) {
       w.updatedAt = Date.now();
-      if (w !== live || storageWarning) return;
+      if (w !== live || storageWarning || cleaning || disposed) return;
       try { win.localStorage.setItem(E.STORAGE_PREFIX + w.chatId, JSON.stringify(w)); }
       catch (_) { toast("本地空间不足，进度暂存于内存，请导出备份。"); }
     }
     function compile(w) {
-      return E.compilePromptPacket(w, settings, {
-        currentLocation:w.currentLocation, recentUserText:w === live ? bridge.getLatestUserInput() : ""
-      });
+      const context = { currentLocation: w.currentLocation, recentUserText: w === live ? bridge.getLatestUserInput() : "",
+        recentText: w === live ? bridge.getRecentChatText(1, { maxTotal: 1600 }) : "" };
+      const budget = Math.trunc(E.clamp(settings.tokenBudget, 0, E.MAX_TOKEN_BUDGET));
+      const bundle = E.compileWorldbookPromptBundle(w, context);
+      const packet = settings.enabled && budget >= 60 ? E.trimToTokenLimit(bundle.flatFallback, budget) : "";
+      const metric = E.measureText(packet);
+      return { budget, bundle, packet, usedTokens: metric.tokens, usedBytes: metric.bytes, dormant: !packet,
+        reason: packet ? "" : "已暂停正文反哺。动态模式仍会保存楼层快照。",
+        cueId: packet && w.directorCues?.[0]?.text && packet.includes(w.directorCues[0].text) ? w.directorCues[0].id : "",
+        focusSummary: packet ? "内存注入预览 · 世界书启用时按条目触发" : "" };
+    }
+    function injectFallback(packet, force = false) {
+      if (!force && appliedPacket === packet) return;
+      try {
+        bridge.purgeAllPluginInjections();
+        if (packet) bridge.injectPrompts([{
+          id:E.PROMPT_ID, position:"in_chat", depth:E.clamp(settings.injectDepth,0,8),
+          role:settings.injectRole || "system", content:packet, should_scan:false
+        }], { once:false });
+        appliedPacket = packet;
+      } catch (_) {
+        appliedPacket = "";
+        receipt.error = "宿主未能注入正文，请检查酒馆助手。";
+      }
     }
     function refreshPrompt(force = false) {
-      if (disposed) return;
+      if (disposed || cleaning) return;
       receipt = compile(world());
-      const packet = sandbox() || bridge.preview ? "" : receipt.packet;
-      if (force || packet !== appliedPacket) {
+      if (loading || !mirroring()) {
+        publication++; lastMirror = "";
+        bridge.suspendBook?.();
+        return injectFallback(loading || sandbox() || bridge.preview ? "" : receipt.packet, force);
+      }
+      const { bundle, packet } = receipt;
+      const token = bridge.floorToken(), w = live;
+      if (!packet) bridge.suspendBook();
+      const key = JSON.stringify([token, w.updatedAt, !!packet, settings.retentionFloors, settings.polityTrigger, settings.enableCharEntries, E.fastHash(JSON.stringify(bundle))]);
+      if (!bridge.bookActive()) injectFallback(packet, force);
+      if (waitingForMvu()) { waitForLanding(); return; }
+      if (key === lastMirror && !force) return;
+      lastMirror = key;
+      const rev = ++publication;
+      const current = () => rev === publication && w === live && mirroring() && bridge.floorToken() === token;
+      publishJob = publishJob.catch(() => {}).then(async () => {
+        if (!current()) return;
+        let ok = false;
         try {
-          bridge.uninjectPrompts([E.PROMPT_ID, ...(E.LEGACY_PROMPT_IDS || [])]);
-          if (packet) bridge.injectPrompts([{
-            id:E.PROMPT_ID, position:"in_chat", depth:E.clamp(settings.injectDepth,0,8),
-            role:settings.injectRole || "system", content:packet, should_scan:false
-          }], { once:false });
-          appliedPacket = packet;
-        } catch (_) {
-          appliedPacket = "";
-          receipt.error = "宿主未能注入正文，请检查酒馆助手。";
+          if (!storageWarning && await bridge.commitFloorArchive(w, bundle, settings.retentionFloors, current) && current()) {
+            if (packet) ok = await bridge.syncWorldbookEntries(bundle, settings, current);
+            else await bridge.purgeWorldbookEntries();
+          }
+        } catch (e) {
+          if (current()) receipt.error = "世界书或楼层同步失败，已转内存注入。" + (e.message || "");
         }
-        // 反向暴露只读联动脉搏变量 ac_world_pulse + 合规同步《命定任务助手》qa_event_hooks（绝不碰 stat_data！）
-        if (!sandbox() && !bridge.preview) {
-          try {
-            const pulse = E.buildWorldPulseVariable(live, receipt);
-            Promise.resolve(bridge.updateVariablesWith(v => ({ ...(v || {}), ac_world_pulse: pulse }), { type: "chat" })).catch(() => {});
-          } catch (_) {}
-          try {
-            bridge.syncQuestAssistantHooks?.(E.buildQuestAssistantHookPatch(live));
-          } catch (_) {}
+        if (!current()) return;
+        if (ok) appliedPacket = "";
+        else {
+          bridge.suspendBook();
+          injectFallback(packet);
+          if (waitingForMvu()) { lastMirror = ""; waitForLanding(); }
+        }
+      });
+    }
+    function waitForLanding() {
+      clearTimeout(retryMvu);
+      retryMvu = setTimeout(() => {
+        if (!disposed && !cleaning && !sandbox()) safeSyncMvu();
+      }, 350);
+    }
+
+    // 串行排在已发出的宿主事务之后。清理期间不允许回调写回快照或重新安装条目。
+    async function clearResiduals(all) {
+      if (waitingForMvu()) return toast("MVU 正在写入，请在更新结束后清理。");
+      const id = bridge.getChatId();
+      publication++; lastMirror = "";
+      bridge.suspendBook();
+      if (all) {
+        cleaning = true;
+        resetView();
+        clearTimeout(retryMvu);
+        bridge.stopMirroring();
+        bridge.purgeAllPluginInjections();
+      }
+      busy("正在移除纪年仪资料…");
+      await publishJob.catch(() => {});
+      if (disposed || bridge.getChatId() !== id) return;
+      const tasks = [bridge.purgeWorldbookEntries(), bridge.purgeFloorArchives()];
+      if (all) tasks.push(bridge.clearScriptSettings());
+      const results = await Promise.allSettled(tasks);
+      const errors = results.filter(r => r.status === "rejected").map(r => r.reason?.message || "宿主清理失败");
+      if (all && !errors.length) {
+        const storage = win.localStorage;
+        const keys = E.inspectCachePollution(storage);
+        for (const key of [...keys.legacyKeys, ...keys.currentKeys]) {
+          try { storage.removeItem(key); } catch (_) { errors.push("本地缓存清理失败"); }
         }
       }
+      if (disposed) return;
+      busy("");
+      if (errors.length) {
+        ui.sheet = { kind: all ? "purge-all" : "settings" };
+        render();
+        return toast("清理未完成，请重试。" + errors.join(" / "));
+      }
+      if (all) {
+        win.__aetherChronicleDispose?.();
+        return;
+      }
+      refreshPrompt(true);
+      renderSheet();
+      toast("已清空当前主书专属条目和本聊天楼层镜像，改用内存注入。");
     }
     function saveChange(message, sheet = null) {
       persist();
@@ -707,7 +1166,7 @@ const AETHER_UI_MODULE = (() => {
         `<span class="stat">${label}<span class="meter"><i style="width:${E.clamp(p[k],0,100)}%"></i></span><span class="num">${E.clamp(p[k],0,100)}</span></span>`).join("")}</span>`;
     }
     function badges(w,p,full = false) {
-      const ties = w.diplomacy.filter(d => d.fromId === p.id || d.toId === p.id);
+      const ties = activeTies(w).filter(d => d.fromId === p.id || d.toId === p.id);
       const icons = { ally:"shield", embargo:"ban", war:"swords", vassal:"crown", neutral:"seal" };
       return `<span class="badges">${ties.map(d => {
         const other = byId(w.polities, d.fromId === p.id ? d.toId : d.fromId);
@@ -725,9 +1184,14 @@ const AETHER_UI_MODULE = (() => {
       settings.autoRealtimeSync ? "gear" : "stars", "", settings.autoRealtimeSync ? "btn" : "btn primary");
     function temporalStrip(w) {
       const t = w.temporalParadox;
-      return t?.active ? `<div class="auto-banner paradox"><div><b>时空变迁 · ${esc(byId(w.chronicle,t.eventId)?.title)}</b>
+      const adv = (w.temporalAdversaries || []).find(a => a && a.status === "active");
+      const paradoxHtml = t?.active ? `<div class="auto-banner paradox"><div><b>时空变迁 · ${esc(byId(w.chronicle,t.eventId)?.title)}</b>
         <small>${esc(t.effect)}<br>${esc(t.rule)}</small></div>
-        ${act("chronicle-node","查看因果","tree",t.eventId,"link")}${act("settle-time","余波落定","check",t.id)}</div>` : "";
+        <div class="inline">${act("chronicle-node","查看因果","tree",t.eventId,"link")}${act("undo-rewrite","撤销改写","close",t.id,"link")}${act("settle-time","平息异动","check",t.id)}</div></div>` : "";
+      const advHtml = adv ? `<div class="auto-banner paradox"><div><b>${adv.origin === "past" ? "过去逆行来敌活跃" : "未来逆流来敌活跃"} · ${esc(adv.name)}</b>
+        <small>降临日 ${esc(adv.arrivalDateLabel)} · 目标 ${esc(adv.targetCityName)} · ${esc(E.clipClean(adv.divergenceCause, 72))}</small></div>
+        ${act("rift-sub","前往应对","swords","adversaries","btn danger")}</div>` : "";
+      return advHtml + paradoxHtml;
     }
     function gapCard(w) {
       const gap = w.lastTimeGap;
@@ -751,7 +1215,7 @@ const AETHER_UI_MODULE = (() => {
       const war = w.dimensionalWar, lines = altLines(w);
       if (!war?.active) {
         const local = E.resolveActiveSettlement(w, w.currentLocation, sandbox() ? "" : bridge.getRecentChatText?.(1));
-        const all = w.polities.flatMap(p => (p.settlements || []).map(s => [s.id, p.name + " · " + s.name + " / " + s.lord]));
+        const all = living(w).flatMap(p => (p.settlements || []).map(s => [s.id, p.name + " · " + s.name + " / " + s.lord]));
         return temporalStrip(w) + (war?.outcome ? `<section class="radar-card">
           <span class="rubric">上次战役 · ${esc(war.city)}</span><h3>${esc(E.warOutcomes[war.outcome])}</h3>
           <p>${esc(war.log.at(-1))}</p><div class="inline">${act("chronicle-node","战后纪事","book",war.endEventId,"link")}
@@ -822,16 +1286,12 @@ const AETHER_UI_MODULE = (() => {
     function renderOverview(w) {
       const changes = w.chronicle.filter(e => !e.isCanonicalSeed);
       const latest = changes.at(-1);
-      const summary = latest?.summary || latest?.views?.official || (w.polities.find(p => p.changed)?.summary) || w.chronicle.at(-1)?.views?.official || "群星静候新一卷历史。";
+      const summary = latest?.summary || latest?.views?.official || (living(w).find(p => p.changed)?.summary) || w.chronicle.at(-1)?.views?.official || "群星静候新一卷历史。";
       const detectedParts = [];
-      if (ui.shujuku.detected) detectedParts.push(`龙血数据库（${ui.shujuku.tableCount}表·${ui.shujuku.rowCount}条）`);
       if (ui.worldbook.entryCount) detectedParts.push(`世界书（${ui.worldbook.entryCount}条）`);
       const mvuCount = Object.keys(ui.recentStat?.关系列表 || {}).length;
-      const qaInfo = E.extractQuestAssistantData(ui.recentStat);
       const activeQuests = (w.worldQuests || []).filter(q => q && q.status === "active");
       const doneQuests = (w.worldQuests || []).filter(q => q && q.status === "completed");
-      const hookCount = activeQuests.filter(q => q.syncToQuestAssistant !== false).length;
-      const rs = receipt?.routingStats;
 
       const hasHistory = !sandbox() && bridge.hasRealUserTurns?.() === true;
       const intro = firstRun(w) ? `<section class="welcome">
@@ -840,18 +1300,18 @@ const AETHER_UI_MODULE = (() => {
         <p>${hasHistory ? "可立即整理已有聊天、世界书与人物关系。打开或刷新面板不会请求模型。" : "开始聊天后，纪年仪会从真实回复中读取人物与世界的变化。"}</p>
         ${detectedParts.length ? `<span class="source-pill">${icon("check",15)}${esc(detectedParts.join(" · "))}</span>` : ""}
         <div class="toolbar">${hasHistory ? act("sync","一键建档 · 接续现有聊天","sync","","btn primary") : ""}${pilotToggle()}</div>
-        <small>${settings.autoRealtimeSync ? "自动全托管 · 每 " + settings.autoSyncEvery + " 轮" : "手动精控"} · ${esc(routeLabel())} · ${apiReady() ? "每次同步最多一次模型调用" : "不调用模型"}</small>
+        <small>${settings.autoRealtimeSync ? "自动全托管 · 每 " + settings.autoSyncEvery + " 轮" : "手动精控"} · ${esc(routeLabel())} · ${apiReady() ? "仅格式错误时重试一次" : "不调用模型"}</small>
       </section>` : `<section class="era"><div>
         <span class="rubric">AETHER CHRONICLE // ERA ${esc(w.currentYear)} <span>${esc(w.currentDateLabel)}</span></span>
-        <h1>${esc(w.currentEraName)}</h1><p>${esc(String(summary).slice(0,165))}</p></div>${dial(w.divergencePct)}</section>`;
+        <h1>${esc(w.currentEraName)}</h1><p>${esc(E.clipClean(summary,165))}</p></div>${dial(w.divergencePct)}</section>`;
 
       const presentCount = Object.values(w.characters || {}).filter(c => c && c.id !== "player" && c.present).length;
       const totalNpc = Object.values(w.characters || {}).filter(c => c && c.id !== "player").length;
-      const changedPols = (w.polities || []).filter(p => p.changed).length;
-      const totalSettlements = (w.polities || []).reduce((sum, p) => sum + (p.settlements?.length || 0), 0);
+      const changedPols = living(w).filter(p => p.changed).length;
+      const totalSettlements = living(w).reduce((sum, p) => sum + (p.settlements?.length || 0), 0);
       const houseCount = Object.keys(E.getAllHouseGenealogies(w)).length;
       const kpiStrip = `<section class="kpi-strip">
-        <div class="kpi-tile"><span>诸国与城邦</span><b>${w.polities.length} 国</b><small>${totalSettlements} 座城邦领地${changedPols ? ` · 变局 ${changedPols}` : ""}</small></div>
+        <div class="kpi-tile"><span>诸国与城邦</span><b>${living(w).length} 国</b><small>${totalSettlements} 座城邦领地${changedPols ? ` · 变局 ${changedPols}` : ""}</small></div>
         <div class="kpi-tile"><span>在录人物</span><b>${totalNpc} 人</b><small>${presentCount ? `当前在场 ${presentCount} 人 · ` : ""}${houseCount} 族血谱</small></div>
         <div class="kpi-tile"><span>因果技能树</span><b>${w.chronicle.length} 节</b><small>含你亲历点亮 ${changes.length} 节</small></div>
         <div class="kpi-tile"><span>平行世界</span><b>${altLines(w).length} 条</b><small>${(w.npcUndercurrents || []).length} 条暗流 · ${(w.nationStories || []).length} 篇家国</small></div>
@@ -887,7 +1347,7 @@ const AETHER_UI_MODULE = (() => {
 
       const smartAction = !sandbox() && !firstRun(w) ? `<div class="auto-banner">
         <div><b>${settings.autoRealtimeSync ? "自动全托管 · 每 " + settings.autoSyncEvery + " 轮" : "手动精控"} · ${esc(routeLabel())}</b>
-        <small>${apiReady() ? "一次同步最多调用一次模型，合并记录史事、国政、战果和人物关系。" : "主连接不可用，按正文与结构化变量同步可核实的变化。"}</small></div>
+            <small>${apiReady() ? "一批合并记录史事、国政、战果和人物关系。仅格式出错时会额外请求一次。" : "主连接不可用，按正文与结构化变量同步可核实的变化。"}</small></div>
         ${pilotToggle()}${act("sync","立即同步","sync","","btn primary")}</div>` : "";
       const war = w.dimensionalWar;
       const crossing = `<div class="auto-banner"><div><b>${war?.active ? esc(war.city) + " · 次元战区" : "时空与战争 · " + esc(D.RIFT_STAGES[w.rift.stage])}</b>
@@ -904,14 +1364,13 @@ const AETHER_UI_MODULE = (() => {
       const varStrip = `<div class="var-strip">
         <button class="var-chip ${latestLog?.status === "error" ? "danger" : (settings.autoRealtimeSync && apiReady()) || latestLog ? "" : "off"}" data-act="sync-logs" title="点击查看完整 API 调用与更新记录">${icon("sync",14)}${esc(logChipText)} ›</button>
         <span class="var-chip ${mvuCount || sandbox() ? "" : "off"}">${icon("check",14)}MVU 变量：${sandbox() ? "示范数据已对齐" : mvuCount ? `已对齐（${mvuCount}角色·时间/地点/神国）` : "等待读取"}</span>
-        <span class="var-chip ${qaInfo.detected || hookCount ? "" : "off"}">${icon("scroll",14)}任务助手：${qaInfo.detected ? `已读日记${qaInfo.diaryCount}/余波${qaInfo.aftermathCount}` : "待检测"}${hookCount ? ` · 挂载 ${hookCount} 条主线` : ""}</span>
-        ${rs ? `<span class="var-chip">${icon("echo",14)}动态省流：本轮滤除 ${rs.savedPct}% 无关档案（${receipt.usedTokens} Token）</span>` : `<span class="var-chip">${icon("echo",14)}对外变量：ac_world_pulse</span>`}
+        <span class="var-chip">${icon("echo",14)}${sandbox() ? "沙盒预览" : !receipt.packet ? "反哺已静音" : bridge.bookActive() ? "主世界书动态条目" : "内存注入"}</span>
         ${ui.updateInfo?.hasUpdate ? act("settings", `发现新版本 v${ui.updateInfo.latestVersion}`, "stars", "", "link") : ""}
         ${act("var-bridge","变量详情","eye","","link")}
       </div>`;
 
       const questSection = heading("世界剧情任务线","scroll",`<span class="inline">${act("gen-quest","一键生成世界主线","stars","","btn primary")}${act("new-quest","自定义主题生成","add","","btn")}</span>`) +
-        `<p class="hint">反向用当前世界格局、诸国矛盾或你的点子生成一条 3 幕世界主线；开启后 AI 会在跑团正文里自然抛出线索并推进，同时可挂载到《命定任务助手》事件链（qa_event_hooks）。</p>` +
+        `<p class="hint">从诸国矛盾或你的点子展开三幕主线。线索随剧情自然出现，编年时依据正文更新进度。</p>` +
         (activeQuests.length ? activeQuests.map(q => {
           const stages = q.stages || [];
           const idx = E.clamp(q.stageIndex || 0, 0, Math.max(0, stages.length - 1));
@@ -932,19 +1391,17 @@ const AETHER_UI_MODULE = (() => {
             </div>`).join("")}</div>
             ${cur.clue ? `<div class="focus-bar">当前已注入正文的线索：${esc(cur.clue)}</div>` : ""}
             <div class="toolbar">
-              ${act("quest-advance", isLast ? "结案并写入历史编年" : "推进到下一幕", "check", q.id, "btn primary")}
-              ${!isLast ? act("quest-finish", "提前结案入史", "seal", q.id, "btn") : ""}
-              ${act("quest-qa-toggle", q.syncToQuestAssistant !== false ? "联动任务助手：已开启" : "联动任务助手：已关闭", "scroll", q.id, q.syncToQuestAssistant !== false ? "btn selected" : "btn")}
+              ${act("quest-advance", isLast ? "完结并写入历史编年" : "推进到下一幕", "check", q.id, "btn primary")}
+              ${!isLast ? act("quest-finish", "提前完结入史", "seal", q.id, "btn") : ""}
               ${act("quest-del", "移除此线", "close", q.id, "link danger")}
             </div>
-            <small>说明：开启「联动任务助手」会通过聊天变量 qa_event_hooks（仅 ac_wq_* 命名空间）同步给《命定任务助手》，关闭则仅由本插件在正文提示词中驱动；自动编史检测到剧情达成时也会自动推进。</small>
           </article>`;
         }).join("") : `<p class="empty">暂无进行中的世界剧情任务线。点击上方「一键生成世界主线」，系统会根据当前各国冲突自动为你生成一条可玩主线！</p>`) +
         (doneQuests.length ? `<details style="margin-top:8px"><summary>已完结的世界主线（${doneQuests.length} 条）${icon("down")}</summary>${doneQuests.map(q => `<p><b>《${esc(q.title)}》</b>：${esc(q.finalOutcome || q.rewardOutcome)}</p>`).join("")}</details>` : "");
 
       const quickNav = heading("世界档案速览（分模块查阅，互不干扰）","book","") +
         `<div class="grid">
-          <button class="folio" data-act="tab" data-id="nations"><span class="row">${icon("crown",26)}<span><b class="serif">诸国与家国故事集</b><small>${w.polities.length} 个势力 · ${(w.diplomacy || []).length} 条外交 · ${(w.nationStories || []).length} 篇家国故事</small></span>${icon("next",18)}</span><span class="detail">查看国家间公开姿态与私下盘算、推演诸国风云，阅览个人与国家的羁绊故事。</span></button>
+          <button class="folio" data-act="tab" data-id="nations"><span class="row">${icon("crown",26)}<span><b class="serif">诸国与家国故事集</b><small>${living(w).length} 个势力 · ${activeTies(w).length} 条外交 · ${(w.nationStories || []).length} 篇家国故事</small></span>${icon("next",18)}</span><span class="detail">查看国家间公开姿态与私下盘算、推演诸国风云，阅览个人与国家的羁绊故事。</span></button>
           <button class="folio" data-act="tab" data-id="people"><span class="row">${icon("eye",26)}<span><b class="serif">人物立体关系与暗流</b><small>${Object.keys(w.characters || {}).length} 位人物 · ${(w.npcUndercurrents || []).filter(u => !u.exposed).length} 条未露马脚暗流</small></span>${icon("next",18)}</span><span class="detail">细看 NPC 彼此间的双向真实态度与秘密，推演背着主角发生的私下互动。</span></button>
           <button class="folio" data-act="rift-sub" data-id="branches"><span class="row">${icon("fork",26)}<span><b class="serif">平行 IF 与未来</b><small>共 ${altLines(w).length} 条平行及未来世界线</small></span>${icon("next",18)}</span><span class="detail">从旧事分叉、开辟异界 AU，或让未来的警报传回今天。</span></button>
           <button class="folio" data-act="tab" data-id="history"><span class="row">${icon("quill",26)}<span><b class="serif">全自动历史编年轴</b><small>已录 ${w.chronicle.length} 条史事（世界书原典 + 剧情表现）</small></span>${icon("next",18)}</span><span class="detail">干净清爽的编年时间轴，随剧情推进后台全自动入史。</span></button>
@@ -955,22 +1412,25 @@ const AETHER_UI_MODULE = (() => {
 
     // ===== 2. 诸国与家国（分段子标签：十国总览 | 城邦与领主 | 国家视角外交 | 家国故事集）=====
     function renderNations(w) {
-      const totalSets = (w.polities || []).reduce((s, p) => s + (p.settlements?.length || 0), 0);
+      const polList = living(w), fallen = w.polities.filter(p => p.lifecycle === "fallen");
+      const ties = activeTies(w);
+      if (!byId(polList, ui.settlementPolityFilter)) ui.settlementPolityFilter = "__all__";
+      const totalSets = polList.reduce((s, p) => s + (p.settlements?.length || 0), 0);
       const activeSetId = E.resolveActiveSettlement(w, w.currentLocation)?.settlement?.id || "";
       const subTabs = `<nav class="sub-tabs" aria-label="诸国子分区">
-        <button class="sub-tab ${ui.nationsSub === "overview" ? "active" : ""}" data-act="nations-sub" data-id="overview">诸国总览 (${w.polities.length})</button>
+        <button class="sub-tab ${ui.nationsSub === "overview" ? "active" : ""}" data-act="nations-sub" data-id="overview">诸国总览 (${polList.length})</button>
         <button class="sub-tab ${ui.nationsSub === "settlements" ? "active" : ""}" data-act="nations-sub" data-id="settlements">城邦与领主 (${totalSets})</button>
-        <button class="sub-tab ${ui.nationsSub === "diplomacy" ? "active" : ""}" data-act="nations-sub" data-id="diplomacy">国家视角外交 (${(w.diplomacy || []).length})</button>
+        <button class="sub-tab ${ui.nationsSub === "diplomacy" ? "active" : ""}" data-act="nations-sub" data-id="diplomacy">国家视角外交 (${ties.length})</button>
         <button class="sub-tab ${ui.nationsSub === "stories" ? "active" : ""}" data-act="nations-sub" data-id="stories">家国故事集 (${(w.nationStories || []).length})</button>
       </nav>`;
 
-      const setPols = ui.settlementPolityFilter === "__all__" ? w.polities : w.polities.filter(p => p.id === ui.settlementPolityFilter);
-      const targetPolForAdd = ui.settlementPolityFilter !== "__all__" ? ui.settlementPolityFilter : (w.polities[0]?.id || "augustum");
+      const setPols = ui.settlementPolityFilter === "__all__" ? polList : polList.filter(p => p.id === ui.settlementPolityFilter);
+      const targetPolForAdd = ui.settlementPolityFilter !== "__all__" ? ui.settlementPolityFilter : (polList[0]?.id || "augustum");
       const settlementsSection = heading("城邦与领主","shield") + advanced("扩充版图",act("ai-settlements","从世界书补全城镇","stars",targetPolForAdd)+act("new-settlement","新增领地或分封","add",targetPolForAdd)) +
         `<p class="hint">点选城邦可投资、设防、渗透或册封领主。红色标记代表次元战区。</p>
         <div class="char-pills">
           <button class="char-pill ${ui.settlementPolityFilter === "__all__" ? "selected" : ""}" data-act="filter-set-polity" data-id="__all__">全部国家 (${totalSets})</button>
-          ${w.polities.map(p => `<button class="char-pill ${ui.settlementPolityFilter === p.id ? "selected" : ""}" data-act="filter-set-polity" data-id="${esc(p.id)}">${esc(p.name.slice(0, 7))} · ${(p.settlements || []).length}</button>`).join("")}
+          ${polList.map(p => `<button class="char-pill ${ui.settlementPolityFilter === p.id ? "selected" : ""}" data-act="filter-set-polity" data-id="${esc(p.id)}">${esc(p.name.slice(0, 7))} · ${(p.settlements || []).length}</button>`).join("")}
         </div>` +
         setPols.map(p => {
           const list = p.settlements || [];
@@ -992,12 +1452,11 @@ const AETHER_UI_MODULE = (() => {
 
       const sky = ui.narrow ? "" : `<section class="diplomatic">
         ${heading("诸界势力外交星阵","stars",'<span class="rubric">DIPLOMATIC ORBITS</span>')}
-        <div class="stage">${V.renderFactionConstellationSvg(w)}<div class="legend">
-          ${Object.entries(D.DIPLOMACY).filter(([k]) => w.diplomacy.some(d => d.status === k)).map(([k,label])=>`<span class="${k}">${label}</span>`).join("")}
+        <div class="stage">${V.renderFactionConstellationSvg({...w, polities:polList, diplomacy:ties})}<div class="legend">
+          ${Object.entries(D.DIPLOMACY).filter(([k]) => ties.some(d => d.status === k)).map(([k,label])=>`<span class="${k}">${label}</span>`).join("")}
         </div></div></section>`;
 
       const icons = { ally:"shield", embargo:"ban", war:"swords", vassal:"crown", neutral:"seal" };
-      const polList = w.polities || [];
       if (ui.dipFilterPolity === "__auto__" || !byId(polList, ui.dipFilterPolity)) {
         const rankedPol = polList.slice().sort((a, b) => E.getPolityPerspectiveRelations(w, b.id).length - E.getPolityPerspectiveRelations(w, a.id).length);
         ui.dipFilterPolity = rankedPol[0]?.id || polList[0]?.id || "";
@@ -1070,15 +1529,15 @@ const AETHER_UI_MODULE = (() => {
           </article>`;
         }).join("")}</div>` : '<p class="empty">该国家暂无家国故事篇章。点击上方「生成一篇新家国故事」立刻结合当前剧情与人物补写！</p>'}`;
 
-      const polCards = heading("诸国势力总览","crown") + advanced("高级国政操作",act("sync-polity-wb","重读世界书政权","book")+act("create","创立新势力","add")+act("politics-turn","推演新一季","sync")) +
+      const polCards = heading("现存诸国势力总览 (" + polList.length + ")","crown") + advanced("高级国政操作",act("sync-polity-wb","重读世界书政权","book")+act("create","创立新势力","add")+act("politics-turn","推演新一季","sync")) +
         `<p class="hint">每张国家卡集中呈现现任最高领导人、四维国力、内部权力分布彩条、最新两段国史沿革与关联人物；点击任意国家展开完整外交与国政抽屉。</p>` +
-        `<div class="grid">${w.polities.map(p => {
+        `<div class="grid">${polList.map(p => {
           const figs = polityFigures(w, p.id);
           const leaders = Array.isArray(p.leaders) ? p.leaders : [];
           const pd = Array.isArray(p.powerDistribution) ? p.powerDistribution : [];
           const recentHist = (p.historyChain || []).slice(-2);
           return `<button class="folio" data-act="polity" data-id="${esc(p.id)}">
-          <span class="row">${crest(p.id)}<span><b class="serif">${esc(p.name)}</b><small>${esc(p.regime)}${p.worldbookSynced ? " · 原典已校准" : ""}</small></span>${icon("next",18)}</span>
+          <span class="row">${crest(p.id)}<span><b class="serif">${esc(p.name)}</b><small>${esc(p.regime)}${p.lifecycle === "reformed" ? " · 已改制" : !p.changed && p.worldbookSynced ? " · 原典已校准" : ""}</small></span>${icon("next",18)}</span>
           ${leaders.length ? `<span class="leader-line">领导人：${leaders.slice(0,2).map(l => `${esc(l.name)}（${esc(l.title)}）`).join(" · ")}</span>` : ""}
           <span class="stat-row-4">
             <span class="stat-cell"><span>国力</span><b>${E.clamp(p.power,0,100)}</b></span>
@@ -1087,18 +1546,23 @@ const AETHER_UI_MODULE = (() => {
             <span class="stat-cell"><span>民心</span><b>${E.clamp(p.morale,0,100)}</b></span>
           </span>
           ${pd.length ? `<div><span class="pd-bar" title="国家内部权力分布">${pd.map(x => `<i style="width:${E.clamp(x.share,2,100)}%;background:${esc(x.color || "#d6b77c")}"></i>`).join("")}</span><small style="margin-top:4px">${pd.slice(0,3).map(x => `${esc(x.faction)} ${x.share}%`).join(" · ")}</small></div>` : ""}
-          <span class="detail">${esc(p.status)}${p.summary ? " — " + esc(p.summary.slice(0, 68)) : ""}</span>
+          <span class="detail">${esc(p.status)}${p.customLore || p.summary ? " — " + esc(E.clipClean(p.customLore || p.summary, 140)) : ""}</span>
           ${recentHist.length ? `<small style="color:var(--soft);line-height:1.55">${recentHist.map(h => `• ${esc(h)}`).join("<br>")}</small>` : ""}
           ${(p.settlements || []).length ? `<small style="color:var(--gold)">下辖重镇 (${p.settlements.length})：${p.settlements.slice(0,4).map(s => esc(s.name)).join(" · ")}${p.settlements.length > 4 ? "…" : ""}</small>` : ""}
           ${figs.length ? `<span class="fig-chips">${figs.slice(0,4).map(c => `<span class="fig-chip">${esc(c.name)}</span>`).join("")}${figs.length > 4 ? `<span class="fig-chip">+${figs.length-4}</span>` : ""}</span>` : ""}
           ${badges(w,p)}
         </button>`;
         }).join("")}</div>`;
-
+      const oldCourt = `<details class="fallen-shelf"><summary>已覆灭政权名录 (${fallen.length})${icon("down")}</summary>
+        <div class="grid">${fallen.map(p => `<button class="folio" data-act="polity" data-id="${esc(p.id)}">
+          <span class="row"><b class="serif">${esc(p.name)}</b>${fallenMark(p)}</span>
+          <small>${p.fallenYear != null ? esc(E.formatChronicleDateLabel(p.fallenYear)) : "年代未详"} · ${esc(p.fallenNote || "覆灭原由未录")}</small>
+          <span>末代统治者 · ${esc(p.leaders?.map(l => l.name).join("、") || "未详")}</span>
+        </button>`).join("") || '<small>尚无已覆灭的政权记录。</small>'}</div></details>`;
       const body = ui.nationsSub === "settlements" ? settlementsSection
         : ui.nationsSub === "diplomacy" ? (sky + dipRich)
         : ui.nationsSub === "stories" ? storySection
-        : polCards;
+        : polCards + oldCourt;
       return subTabs + body;
     }
 
@@ -1325,7 +1789,7 @@ const AETHER_UI_MODULE = (() => {
         </div>
         ${b.sceneSnippet ? `<div class="vignette"><span class="rubric" style="display:block;margin-bottom:6px">异界实景短篇切片</span>${esc(b.sceneSnippet)}</div>` : ""}`;
 
-      const polities = w.polities.map(p => {
+      const polities = living(w).map(p => {
         const patch = b.polityOverrides?.[p.id];
         if (!patch) return "";
         const keys = ["name","regime","status","power","stability","arcana","morale"];
@@ -1389,17 +1853,58 @@ const AETHER_UI_MODULE = (() => {
         ${chars ? heading("人物命运对比","fork","","h3")+chars : ""}
         ${nextPlayHtml}
         <details><summary>高级分支操作 · 跨界传闻、打捞、导出与删除${icon("down")}</summary>${bringToMainHtml}</details>
-        ${b.events?.length ? `<details><summary>查看这条平行线发生过的事（共 ${b.events.length} 幕）${icon("down")}</summary>${b.events.map(e => `<p><b>复兴 ${esc(e.year)} 年 · ${esc(e.title)}</b><br>${esc(e.summary)}</p>`).join("")}</details>` : ""}
+        ${b.events?.length ? `<details><summary>查看这条平行线发生过的事（共 ${b.events.length} 幕 · 精确到天）${icon("down")}</summary>${b.events.map(e => `<p><b>${esc(e.dateLabel || ("复兴 " + e.year + " 年"))} · ${esc(e.title)}</b><br>${esc(e.summary)}</p>`).join("")}</details>` : ""}
       </div>`;
+    }
+
+    function adversariesPanel(w) {
+      const list = Array.isArray(w.temporalAdversaries) ? w.temporalAdversaries : [];
+      const activeList = list.filter(a => a && a.status === "active");
+      const doneList = list.filter(a => a && a.status !== "active");
+      const renderCard = a => {
+        const isPast = a.origin !== "future";
+        return `<article class="adv-card ${isPast ? "past" : "future"}">
+          <div class="row">
+            <div>
+              <span class="rubric">${isPast ? "来自过去的逆行强敌" : "来自未来的逆流强敌"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
+              <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
+            </div>
+            ${a.characterId && w.characters?.[a.characterId] ? act("person", "人物档案 ›", "eye", a.characterId, "link") : ""}
+          </div>
+          <div class="adv-dates">
+            <span>${isPast ? "原史关键日" : "所属未来日"}：${esc(a.originDateLabel)}</span>
+            <span>→ ${isPast ? "历史变异日" : "逆流触发日"}：${esc(a.divergenceDateLabel)}</span>
+            <span>→ 现世降临日：${esc(a.arrivalDateLabel)}</span>
+          </div>
+          <div class="adv-compare">
+            <div class="adv-box"><b>${isPast ? "正常历史走向（原史轨迹）" : "原本所属未来走向"}</b>${esc(a.normalHistory)}</div>
+            <div class="adv-box"><b>${isPast ? "导致过去历史变异的原因" : "促使其逆流回现世的原因"}</b>${esc(a.divergenceCause)}</div>
+          </div>
+          <p style="margin:0;font-size:13.5px"><b>执念目的：</b>${esc(a.obsession)}<br><b>现世威胁：</b>${esc(a.threat)}<br><b>破局线索：</b>${esc(a.weakness)}</p>
+          <div class="toolbar">
+            ${act("adv-fill", "填入正面交锋", "swords", `${a.id}|fight`, "btn danger")}
+            ${act("adv-fill", "填入谈判对质", "echo", `${a.id}|parley`, "btn primary")}
+            ${!w.dimensionalWar?.active ? act("adv-escalate", "升级为次元战局", "rift", a.id, "btn") : ""}
+            ${act("reconcile-adv", "说服归附现世", "shield", a.id, "btn")}
+            ${act("adv-resolve", "击败驱逐", "check", `${a.id}|defeated`, "btn")}
+            ${act("adv-resolve", "平息归档", "close", `${a.id}|dismissed`, "link")}
+          </div>
+        </article>`;
+      };
+      return heading("来自过去与未来的时空宿敌","hour",`<span class="inline">${act("spawn-adv","引出过去变异来敌","hour","past","btn primary")}${act("spawn-adv","引出未来逆流来敌","rift","future","btn")}</span>`) +
+        `<p class="hint">每位来自过去的敌人都附带「正常历史走向 × 历史变异原因 × 精确到天日期」，并自动写入人物档案与动态世界书；击败或说服归附后自动撤出世界书，平时占 0 Token。</p>` +
+        (activeList.length ? activeList.map(renderCard).join("") : `<p class="empty">当前时间线风平浪静，暂无活跃的跨时空宿敌。点击上方按钮即可从某段古代前史或未来分支中引出一位强敌！</p>`) +
+        (doneList.length ? `<details style="margin-top:10px"><summary>已落幕的时空来敌档案 (${doneList.length})${icon("down")}</summary>${doneList.map(a => `<div class="inset"><b>${esc(a.name)}</b>（${a.origin === "past" ? "过去逆行" : "未来逆流"} · ${esc(a.arrivalDateLabel)} · ${a.status === "reconciled" ? "已归附现世" : a.status === "defeated" ? "已被击败" : "已平息"}）\n${esc(a.resolution || a.normalHistory)}</div>`).join("")}</details>` : "");
     }
 
     // ===== 4. 平行 IF（零脑洞选人 + 完全不同异界 AU + 枝上生枝世界线分叉树 + 丰满设定卷宗）=====
     function renderRift(w) {
       const branches = altLines(w).reverse();
       const sub = ui.riftSub || "war";
-      const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["planes","位面与裂隙"],["branches","平行 IF 与未来"]].map(([id,title]) =>
+      const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["adversaries","过去与未来来敌"],["planes","位面与裂隙"],["branches","平行 IF 与未来"]].map(([id,title]) =>
         `<button class="sub-tab ${sub === id ? "active" : ""}" data-act="rift-sub" data-id="${id}">${title}</button>`).join("")}</nav>`;
       if (sub === "war") return nav + warPanel(w);
+      if (sub === "adversaries") return nav + adversariesPanel(w);
       if (sub === "planes") return nav + planesPanel(w);
       if (ui.branch === "") ui.branch = branches.find(b => b.kind === "if")?.id || branches[0]?.id || "";
       const npcs = V.rankCharacters(w).filter(c => c.id !== "player").slice(0, 10);
@@ -1456,13 +1961,13 @@ const AETHER_UI_MODULE = (() => {
         const kindCls = b.isAu ? "au" : b.kind === "future" ? "future" : "";
         const originTxt = depth > 0
           ? `↳↳ 二级分裂自：${parentLabel}`
-          : b.isAu ? "独立平行宇宙（完全不同世界法则）"
-          : b.kind === "future" ? `↳ 沿现世主干延伸至 复兴 ${b.targetYear} 年`
-          : `↳ 分裂自：${parentLabel}`;
+          : b.isAu ? `独立平行宇宙 · ${b.anchorDateLabel || ""}`
+          : b.kind === "future" ? `↳ 自 ${b.anchorDateLabel || ("复兴 " + w.currentYear + " 年")} 延伸至 ${b.targetDateLabel || ("复兴 " + b.targetYear + " 年")}`
+          : `↳ 自 ${b.anchorDateLabel || parentLabel} 分裂`;
         return `<div><button class="wt-spur ${kindCls} ${active ? "active" : ""}" data-act="select-branch" data-id="${esc(b.id)}" aria-pressed="${active}">
           <span class="wt-origin ${kindCls}">${esc(originTxt)}</span>
           <span class="wt-spur-top">
-            <span class="rubric">${b.isAu ? "完全异界 AU" : b.kind === "future" ? "未来分支" : depth > 0 ? "二级分裂子枝" : "平行 IF 分裂枝"} · 复兴 ${esc(b.targetYear)} 年 · 第 ${esc(b.step || 1)} 幕</span>
+            <span class="rubric">${b.isAu ? "完全异界 AU" : b.kind === "future" ? "未来分支" : depth > 0 ? "二级分裂子枝" : "平行 IF 分裂枝"} · ${esc(b.targetDateLabel || ("复兴 " + b.targetYear + " 年"))} · 第 ${esc(b.step || 1)} 幕</span>
             <span class="rubric">${seepOn ? "正文传闻已开" : active ? "当前选中" : "点此查看 ›"}</span>
           </span>
           <b>${esc(b.name)}</b>
@@ -1500,7 +2005,7 @@ const AETHER_UI_MODULE = (() => {
         }).join("")}</div>` : '<p class="empty">还没有分裂出来的平行世界。点击上方脑洞卡片或开启一个异界 AU 即可长出新分支！</p>') +
         (selectedBranch ? `<article class="branch stage">
           <div class="row">
-            <span><span class="rubric">当前选中分支 · ${selectedBranch.isAu ? "完全异界 AU" : selectedBranch.kind === "future" ? "未来推演" : "平行 IF"} · 复兴 ${esc(selectedBranch.targetYear)} 年 · 第 ${esc(selectedBranch.step || 1)} 幕</span>
+            <span><span class="rubric">当前选中分支 · ${selectedBranch.isAu ? "完全异界 AU" : selectedBranch.kind === "future" ? "未来推演" : "平行 IF"} · 分歧日 ${esc(selectedBranch.anchorDateLabel || ("复兴 " + w.currentYear + " 年"))} → 推演日 ${esc(selectedBranch.targetDateLabel || ("复兴 " + selectedBranch.targetYear + " 年"))} · 第 ${esc(selectedBranch.step || 1)} 幕</span>
             <h3 style="margin-top:4px">${esc(selectedBranch.name)}</h3></span>
           </div>
           <p>${esc(selectedBranch.summary)}</p>
@@ -1590,7 +2095,7 @@ const AETHER_UI_MODULE = (() => {
             <div class="st-tier-row ${single ? "single" : ""}">${t.nodes.map(nd => {
               const ev = nd.event;
               const parentTitles = nd.parentIds.map(pid => tree.nodeMap.get(pid)?.event?.title).filter(Boolean).map(s => s.slice(0, 12));
-              const snippet = String(ev.summary || ev.views?.official || "").slice(0, 110);
+              const snippet = E.clipClean(ev.summary || ev.views?.official || "", 110);
               return `<div class="st-node-wrap">
                 <button type="button" class="st-node track-${esc(nd.track)} status-${esc(nd.status)}" data-act="chronicle-node" data-id="${esc(ev.id)}">
                   <div class="st-node-top">
@@ -1658,15 +2163,13 @@ const AETHER_UI_MODULE = (() => {
       </div>`;
     }
     function previewMarkup() {
-      const rs = receipt?.routingStats;
       return `<div class="stack"><div class="row">
-        <span class="num" id="cost">${receipt.usedTokens ? "估算 " : ""}${receipt.usedTokens} / ${receipt.budget} Token${receipt.slots?.length ? ` · ${receipt.slots.length} 区块` : ""}</span>
+        <span class="num" id="cost">${receipt.usedTokens ? "估算 " : ""}${receipt.usedTokens} / ${receipt.budget} Token</span>
         ${act("mute",settings.enabled ? "静音注入" : "恢复注入","echo","","link")}
         </div>
         ${receipt.focusSummary ? `<div class="focus-bar">${esc(receipt.focusSummary)}</div>` : ""}
-        ${rs ? `<small>动态抽卡省流：本地全量档案约 ${rs.localChars} 字 → 本轮按场景仅抽取 ${rs.injectedChars} 字（省去 ${rs.savedPct}% 无关内容；${rs.dormantBranches} 条未开传闻的平行世界占 0 Token）。</small>` : ""}
         <pre class="packet">${esc(receipt.error || receipt.packet || receipt.reason)}</pre>
-        <small>${sandbox() || bridge.preview ? "仅预演，不发送到聊天。" : "前台百科详尽 × 后台狙击手精准路由：只注入当前地点、在场/同族人物双向暗流、关联国家与开启传闻的 1 条平行线。"}</small>
+        <small>${sandbox() || bridge.preview ? "仅预演，不发送到聊天。" : !receipt.packet ? "反哺已暂停。" : bridge.bookActive() ? "世界书已接管，实际消耗由触发的条目和酒馆世界书预算决定。" : "当前通过酒馆助手在内存中注入，受本页预算限制。"}</small>
         ${world().directorCues.length ? act("clear-cues","清空待发送纸条 · " + world().directorCues.length,"close","","link") : ""}
       </div>`;
     }
@@ -1675,18 +2178,15 @@ const AETHER_UI_MODULE = (() => {
       const paper = settings.theme === "parchment";
       const cacheInfo = E.inspectCachePollution(win.localStorage);
       const mvuCount = Object.keys(ui.recentStat?.关系列表 || {}).length;
-      const qaInfo = E.extractQuestAssistantData(ui.recentStat);
       const sourceHints = [
         mvuCount ? `MVU 已联动（${mvuCount}位关系人物·时间/地点/神国/信号）` : "MVU 待连接",
-        qaInfo.detected ? `命定任务助手已联动（日记${qaInfo.diaryCount}·余波${qaInfo.aftermathCount}·剧情${qaInfo.arcCount}）` : "",
-        ui.shujuku.detected ? `龙血数据库（${ui.shujuku.tableCount}表·${ui.shujuku.rowCount}条）` : "未检测到龙血数据库",
         ui.worldbook.entryCount ? `世界书（全扫${ui.worldbook.scannedCount || ui.worldbook.entryCount}条→已装${ui.worldbook.entryCount}条·约${Math.round((ui.worldbook.chars || 0)/1000) || Math.round((settings.worldbookBudget || 22000)/1000)}千字）` : "世界书待读取"
       ].filter(Boolean).join(" · ");
       const presets = [[0,"0 休眠"],[1200,"1200 标准"],[3500,"3500 甜蜜推荐"],[6000,"6000 厚重"],[12000,"12000 全卷"]];
       return `<div class="stack">
         ${heading("托管模式","sync","","h3")}
         <b>${settings.autoRealtimeSync ? "自动全托管" : "手动精控"} · ${esc(routeLabel())}</b>
-        <small>仅在真实 AI 回复完成后计数。每次至多请求一次，使用主连接也可能消耗额度。切换手动精控即可停止后台请求。</small>
+        <small>仅在真实 AI 回复完成后计数。格式错误时携带原因重试一次，模型可能计费。手动精控可停止后台请求。</small>
         ${pilotToggle()}
         <details><summary>独立连接与模型设置（可选）${icon("down")}</summary><div id="connection">${apiFields()}</div></details>
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
@@ -1698,7 +2198,15 @@ const AETHER_UI_MODULE = (() => {
           ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON（已放开字数限制，合理保护至 12 万字）",ui.pasted,"直接粘贴任意长篇前情、表格或史料 JSON…","textarea",'required') +
             '<small>若自动直读已覆盖，无需手动粘贴。</small>',"按粘贴内容补充世界")}
         </details>
-        ${heading("动态路由 · 正文注入预算","quill","","h3")}
+        ${heading("反哺正文方式","book","","h3")}
+        ${radios("promptMode","注入方式",[["worldbook","角色主世界书动态条目（推荐 · 蓝灯概况 + 绿灯按需触发）"],["inject","纯内存零痕注入（不写世界书，删脚本即 0 痕）"]],settings.promptMode)}
+        <small>${sandbox() ? "沙盒只预演。切换反哺方式请先返回真实存档。" : settings.promptMode === "inject" ? "当前仅保留本地进度。不会创建世界书条目或楼层镜像。" : "主书仅保存模板，楼层保存独立镜像。缺少主书或 EJS 时自动改用内存反哺。切到纯内存会移除本聊天镜像和当前主书的专属条目。"}</small>
+        ${settings.promptMode === "worldbook" ? `
+        ${radios("polityTrigger","现存各国世界书条目触发方式",[["selective","绿灯·正文提到国名/城邦/领主才触发（省 Token 推荐）"],["constant","蓝灯·常驻"]],settings.polityTrigger)}
+        ${toggle("char-entries","重点人物绿灯世界书条目 · " + (settings.enableCharEntries ? "开" : "关"),"eye",settings.enableCharEntries)}
+        ${field("retentionFloors","楼层外层存档保留楼数",settings.retentionFloors,"15","number",'min="1" max="9999" step="1"')}
+        ${act("clear-book","清空本插件世界书条目并切到纯内存","sync")}` : act("clear-book","再次清理当前主书专属条目和本聊天镜像","sync")}
+        ${heading("内存注入预算","quill","","h3")}
         <div class="pills">${presets.map(([n,lbl]) => act("budget-preset", lbl, "", String(n), settings.tokenBudget === n ? "btn selected" : "btn")).join("")}</div>
         <label class="field">每轮注入预算 · 0 至 12000 Token（推荐 2500–5000 甜蜜区）
           <div class="budget-bar">
@@ -1707,26 +2215,29 @@ const AETHER_UI_MODULE = (() => {
           </div>
         </label>
         <div id="receipt">${previewMarkup()}</div>
-        ${heading("外观、手机适配与声音","moon","","h3")}
+        ${heading("外观、正文微卡与声音","moon","","h3")}
         <div class="two">${toggle("night","暗夜星穹","moon",!paper)}${toggle("paper","象牙羊皮","book",paper)}</div>
+        ${toggle("story-bar", settings.showStoryBar !== false ? "正文下方特殊互动微卡（仅大事件克制浮现）：已开启" : "正文下方特殊互动微卡：已关闭（0 干扰）", "stars", settings.showStoryBar !== false)}
         ${toggle("safe-top", settings.safeTopOffset ? "手机顶栏避让状态栏 (+28px)：已开启" : "手机顶栏避让状态栏 (+28px)：已关闭（如顶部被5G/电量挡住请点开）", "eye", Boolean(settings.safeTopOffset))}
         ${toggle("sound",settings.soundEnabled ? "音效已开启" : "音效已关闭","echo",settings.soundEnabled)}
         <details><summary>高级操作 · 清理缓存${icon("down")}</summary>
         <small>${cacheInfo.legacyKeys.length ? `检测到 ${cacheInfo.legacyKeys.length} 个旧版（v1/v2）残留缓存键，建议一键清理防污染。` : `本机缓存洁净（当前有效键 ${cacheInfo.currentKeys.length} 个，无旧版残留）。`}</small>
-        <div class="two">${act("purge-legacy","清理旧版缓存","sync") }${act("purge-all","清空全部缓存","close","","btn danger")}</div></details>
+        ${act("purge-legacy","清理旧版缓存","sync")}</details>
+        ${act("purge-all","一键彻底清理本插件全部残留（世界书条目 + 楼层存档 + 本地缓存）","close","","btn danger purge-button")}
         ${heading("存档与世界线","book","","h3")}
         <div class="two">${toggle("live","真实存档","seal",!sandbox())}${toggle("sandbox","示范沙盒","stars",sandbox())}</div>
-        <small>${sandbox() ? "沙盒只在本次会话保留，独立于真实存档。" : "按当前聊天保存。绝不写入 MVU 或龙血数据库。"}</small>
+        <small>${sandbox() ? "沙盒只在本次会话保留，独立于真实存档。" : "按当前聊天保存。原卡变量只读，专属镜像位于楼层顶层。"}</small>
         <div class="two">${act("export","导出世界线","seed")}${act("import","导入世界线","book")}</div>
         <input type="file" name="importFile" accept=".json,application/json" hidden>
         ${heading("版本自动更新与更新记录","stars","","h3")}
-        <small>当前运行版本：<b>v${CURRENT_VERSION}</b>（${bridge.isHotUpdateLoader ? "云端自动热更新外壳 · 刷新自动追新版" : "离线完整包 · 建议改导 3KB 自动热更新外壳实现永久自动更新"}）。留空默认直连官方仓库多节点自动测速更新。</small>
+        <small>当前运行版本：<b>v${CURRENT_VERSION}</b>（${bridge.isHotUpdateLoader ? "云端自动热更新外壳 · 刷新自动追新版" : "离线完整包 · 包内代码可直接运行"}）。留空默认直连官方仓库多节点自动测速更新。</small>
         ${field("updateUrl","远程更新地址（留空默认官方仓库，也可填本机测试链接）",settings.updateManifestUrl || "","留空自动使用 oju706/aether-chronicle 多节点热更新","url",'spellcheck="false"')}
         ${toggle("auto-update", settings.autoCheckUpdate !== false ? "启动时自动检查新版本：已开启" : "启动时自动检查新版本：已关闭", "sync", settings.autoCheckUpdate !== false)}
         <div class="two">${act("check-update","检查新版本","sync","","btn")}${act("hot-reload","立即原地热更新","stars","","btn primary")}</div>
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v5.0.0</b> · 改制、亡国与复国现已分开记录。支持自定义国家制度、旧国史修复、主世界书动态条目和楼层回退。</div>
             <div><b>v4.1.0</b> · 单次同步自动全托管，新增次元战争、位面时差与四阶段裂隙预警。可回溯历史或从未来逆传情报。</div>
             <div><b>v4.0.0</b> · 战略级史诗里程碑：① 编年史升级为「因果技能树（默认）| 详史长卷」双视图，18 条三万年原典真实因果分叉汇流至复兴488奇点，向下点亮你的亲历正史树并直挂 IF/未来分枝，点击任意节点弹开详史抽屉与上下游因果跳转；② 全量实装十国 42 座下辖城市/公国领/要塞/自治域与领主体系（含投资兴建、扩军设防、暗中渗透、册封易主换领主、AI 深挖世界书扩充城镇领主）；③ 总览新增「零点击落脚城市智能雷达」，自动感应你脚下所处城市与掌权领主，后台精准路由仅注入命中的 1 座城邦（其余 41 座占 0 Token）。</div>
             <div><b>v3.9.0</b> · 史诗级体验与信息量全面重塑：① 原典编年史从 5 条扩充至 18 条横跨三万年的纪传体详史（老存档自动无损补全），并新增单条事件「AI 扩写为长篇详史」与三向筛选；② 彻底消灭「以好感18看待对方」机械复读，修正态度方向并升级色彩语义好感徽章，尊重原典物灵/器灵设定保留完整人物视角；③ 诸国/人物页引入 App 级分段子标签，卡片高密度呈现 MVU 特质/能力/心境/位置与四维国力；④ 彻底修复手机端顶栏撞状态栏、卡片标题换行断字与底栏遮挡，并在双端顶栏常驻显示版本号。</div>
@@ -1738,8 +2249,6 @@ const AETHER_UI_MODULE = (() => {
             <div><b>v3.7</b> · 角色单一视角关系簿与国家视角外交簿；每国自动续写国史；云端四节点自动热更新外壳。</div>
             <div><b>v3.6</b> · 去掉三选一 API 模式改为极简直填 API；7 国全部补齐国家领导人、彩色分段权力分布与世界书既有政权直读；新增按开局时间自动生成人物开局前家庭历史；历史编年改为从上往下正序；手机端重做醒目世界线分裂树。</div>
             <div><b>v3.5</b> · 拆分 5 个独立功能区（总览/诸国/人物/平行IF/编年）；新增诸国公开姿态与私下盘算、国家与个人故事集、背着主角的 NPC 幕后暗流、枝上生枝无限分叉与完全不同异界 AU；正文动态路由放宽至 12000 Token（自动滤除 86%+ 无关内容，休眠异界 0 Token）。</div>
-            <div><b>v3.4</b> · 反向创造 3 幕世界剧情任务线（支持合规挂载《命定任务助手》qa_event_hooks）；零脑洞选人点 IF；全推演客观人设防 OOC 卷宗与 MVU 角色全字段联动。</div>
-            <div><b>v3.3</b> · 扩展 14 类精细人物关系、龙血玄黄数据库智能直读、脏 JSON 工业级修复与手机端竖排族谱树。</div>
           </div>
         </details>
         ${act("close","关闭并收起虚海纪年仪面板","close","","btn")}
@@ -1758,7 +2267,8 @@ const AETHER_UI_MODULE = (() => {
         case "settings": return ["设置与存档",settingsMarkup()];
         case "polity": {
           if (!p) break;
-          const others = w.polities.filter(x => x.id !== p.id);
+          const fallen = p.lifecycle === "fallen";
+          const others = fallen ? [] : living(w).filter(x => x.id !== p.id);
           const target = others.find(x => x.id === "augustum") || others[0];
           const figs = polityFigures(w, p.id);
           const pStories = (w.nationStories || []).filter(s => s.polityId === p.id);
@@ -1766,8 +2276,10 @@ const AETHER_UI_MODULE = (() => {
           const pd = Array.isArray(p.powerDistribution) ? p.powerDistribution : [];
           return [p.name,`<div class="stack">
             <div class="inline">${crest(p.id,60)}<div><h3>${esc(p.regime)}</h3><p>${esc(p.status)}</p></div></div>
-            ${stats(p)}<p>${esc(p.summary)}</p>${badges(w,p,true)}
-            ${heading("国家最高领导人","crown","","h3")}
+            ${p.customLore ? `<div class="living-lore"><b>现世 / 原创国家设定</b>${esc(p.customLore)}</div>` : ""}
+            ${fallen ? `${fallenMark(p)}<p>${p.fallenYear != null ? esc(E.formatChronicleDateLabel(p.fallenYear)) : ""} ${esc(p.fallenNote)}</p>` : stats(p) + `<p>${esc(p.summary)}</p>` + badges(w,p,true)}
+            ${fallen ? act("restore-polity","复国 / 恢复现存","crown",id,"btn primary") : `<div class="two">${act("edit","改名改制","quill",id)}${act("fall-polity","标记政权覆灭","book",id,"btn danger")}</div>`}
+            ${heading(fallen ? "末代统治者" : "国家最高领导人","crown","","h3")}
             ${leaders.length ? `<div class="stack">${leaders.map(l => l.characterId && w.characters?.[l.characterId]
               ? `<button class="kin-node" style="margin-left:0" data-act="person" data-id="${esc(l.characterId)}"><span class="kin-top"><b>${esc(l.name)}</b><small>${esc(l.title)}${l.faction ? " · " + esc(l.faction) : ""}</small></span>${l.note ? `<small>${esc(l.note)}</small>` : ""}</button>`
               : `<div class="kin-node" style="margin-left:0"><span class="kin-top"><b>${esc(l.name)}</b><small>${esc(l.title)}${l.faction ? " · " + esc(l.faction) : ""}</small></span>${l.note ? `<small>${esc(l.note)}</small>` : ""}</div>`
@@ -1775,24 +2287,25 @@ const AETHER_UI_MODULE = (() => {
             ${heading("国家内部权力分布","shield","","h3")}
             ${pd.length ? `<div><span class="pd-bar" style="height:12px">${pd.map(x => `<i style="width:${E.clamp(x.share,2,100)}%;background:${esc(x.color || "#d6b77c")}"></i>`).join("")}</span>
               <div class="pd-list">${pd.map(x => `<div class="pd-item"><div><span class="pd-dot" style="background:${esc(x.color || "#d6b77c")}"></span><b>${esc(x.faction)}</b>${x.stance ? `<br><small>${esc(x.stance)}</small>` : ""}</div><span class="num">${x.share}%</span></div>`).join("")}</div></div>` : "<small>暂无内部派系分布记录。</small>"}
-            ${heading("本国下辖城邦、公国领、要塞与领主 (" + (p.settlements || []).length + ")","shield",`<span class="inline">${act("ai-settlements","AI 深挖扩充","stars",p.id,"link")}${act("new-settlement","新增领地","add",p.id,"link")}</span>`,"h3")}
-            ${(p.settlements || []).length ? `<div class="stack">${p.settlements.map(st => `<button type="button" class="kin-node ${st.warZone ? "battle" : ""}" style="margin-left:0" data-act="settlement" data-id="${esc(p.id)}|${esc(st.id)}">
+            ${heading("本国下辖城邦、公国领、要塞与领主 (" + (p.settlements || []).length + ")","shield",fallen ? "" : `<span class="inline">${act("ai-settlements","AI 深挖扩充","stars",p.id,"link")}${act("new-settlement","新增领地","add",p.id,"link")}</span>`,"h3")}
+            ${(p.settlements || []).length ? `<div class="stack">${p.settlements.map(st => `<button type="button" class="kin-node ${st.warZone ? "battle" : ""}" style="margin-left:0" ${fallen ? "disabled" : ""} data-act="settlement" data-id="${esc(p.id)}|${esc(st.id)}">
               <span class="kin-top"><b>${esc(st.name)}</b><span class="set-kind">${esc(st.warZone ? "次元战区" : st.kind)}</span></span>
               <small style="color:var(--gold)">领主：${esc(st.lord)}${st.lordTitle ? `（${esc(st.lordTitle)}）` : ""}</small>
-              <small>繁荣 ${st.prosperity} · 驻军 ${st.garrison} · 治安 ${st.order} · ${esc(st.specialty.slice(0, 44))}</small>
-            </button>`).join("")}</div>` : "<small>暂无下辖城邦，点击右上角可由 AI 深挖世界书补充或手动分封。</small>"}
+              <small>繁荣 ${st.prosperity} · 驻军 ${st.garrison} · 治安 ${st.order} · ${esc(st.specialty)}</small>
+            </button>`).join("")}</div>` : "<small>当前没有下辖城邦。</small>"}
             ${heading("本国历史沿革（从古至今 ↓ · 每次更新自动续写）","quill","","h3")}
             ${(p.historyChain || []).length ? `<div class="mini-timeline">${p.historyChain.map(h => `<div class="mini-tl-item">${esc(h)}</div>`).join("")}</div>` : "<small>暂无本国国史记录。</small>"}
             ${heading("世界书原典政权设定","book",act("sync-polity-wb","从世界书重读","sync","","link"),"h3")}
+            ${p.changed || fallen || p.customLore || p.lifecycle === "reformed" ? "<small>（以下为开局世界书原典旧档；本国已改制或覆灭，现世请以上方政权档案与国史为准）</small>" : ""}
             <div class="inset">${esc(p.worldbookLore || "暂未在当前启用的世界书中匹配到本国原典设定，打开含本国设定的世界书后会自动直读。")}</div>
             ${heading("本国关联核心人物","eye","","h3")}
             ${figs.length ? `<div class="stack">${figs.map(ch => `<button class="kin-node" style="margin-left:0" data-act="person" data-id="${esc(ch.id)}">
               <span class="kin-top"><b>${esc(ch.name)}</b><small>${esc(ch.house || ch.race || "")}</small></span>
               <small>${esc(ch.currentHistoricalTitle || ch.initialSetting)} · ${esc(ch.relationToPlayer)}</small>
             </button>`).join("")}</div>` : `<small>人物出场后，将随同步自动归档。</small>`}
-            ${heading("家国故事集（本国 × 个人）","book",act("gen-nation-story","生成一篇本国故事","stars",p.id,"link"),"h3")}
+            ${heading("家国故事集（本国 × 个人）","book",fallen ? "" : act("gen-nation-story","生成一篇本国故事","stars",p.id,"link"),"h3")}
             ${pStories.length ? pStories.map(st => `<div class="inset"><b>《${esc(st.title)}》· ${esc(st.roleTag)}</b>\n${esc(st.story)}</div>`).join("") : "<small>暂无本国家国故事，点右上角立刻生成。</small>"}
-            ${act("edit","改名改制","quill",p.id)}
+            ${fallen ? "" : `
             ${heading("本国视角下的对外关系","eye","","h3")}
             ${E.getPolityPerspectiveRelations(w, p.id).map(r => `<div class="pov-quote" style="margin-bottom:4px">
               <b>对 ${esc(r.otherName)}</b>（${esc(D.DIPLOMACY[r.status] || r.status)} · ${esc(r.label)} · 温度 ${r.tension > 0 ? "+" + r.tension : r.tension}）：${esc(r.myView)}${r.theirView ? `<br><span style="color:var(--soft)">对方回看：${esc(r.theirView)}</span>` : ""}
@@ -1800,8 +2313,11 @@ const AETHER_UI_MODULE = (() => {
             ${others.length ? heading("国政外交与冲突","swords","","h3") + select("target","目标势力",others.map(o=>[o.id,o.name]),target.id) +
             `<div class="two">${[["ally","缔结同盟","shield"],["trade","跨海商约","book"],["spy","暗线策反","eye"],["embargo","实施禁运","ban"],["merge","合并联邦","crown"],["war","全面宣战","swords"]].map(([k,t,s])=>act("diplomacy",t,s,k,k==="war" ? "btn danger" : "btn")).join("")}</div>
               ${act("conflict","推演两势力决战冲突","swords",p.id,"btn primary")}` : ""}
-            <details><summary>沿革与风貌${icon("down")}</summary>
-              ${[...(p.historyChain || []), ...p.ambientFacets].map(t=>`<p>${esc(t)}</p>`).join("")}
+            `}
+            <details><summary>称谓规范、日常风貌与辖地${icon("down")}</summary>
+              <p>${esc(p.namingRule || p.name)}</p>
+              ${(p.ambientFacets || []).map(t=>`<p>${esc(t)}</p>`).join("")}
+              <p>辖地 · ${esc((p.locations || []).join("、") || "未录")}</p>
             </details>
           </div>`];
         }
@@ -1880,9 +2396,9 @@ const AETHER_UI_MODULE = (() => {
           </div>`];
         }
         case "new-settlement": {
-          const defaultPol = byId(w.polities, id)?.id || w.polities[0]?.id || "augustum";
+          const defaultPol = byId(living(w), id)?.id || living(w)[0]?.id || "augustum";
           return ["新增下辖城邦 / 分封新领地", form("new-settlement",
-            select("polId","归属国家",w.polities.map(x => [x.id, x.name]), defaultPol) +
+            select("polId","归属国家",living(w).map(x => [x.id, x.name]), defaultPol) +
             field("name","城邦 / 要塞 / 领地名称","","例如：星辉堡 / 苍狼伯爵领 / 晨雾港","text",req) +
             field("kind","类型","边防要塞 / 伯爵领","如：贸易港、行省首府、自治区、领主封地") +
             field("lord","现任领主 / 城主姓名","","例如：你（主角）或某角色名","text",req) +
@@ -1901,12 +2417,22 @@ const AETHER_UI_MODULE = (() => {
             ${act("politics-turn","再推演一季","sync")}
           </div>`];
         }
+        case "fall-polity":
+          if (!p || p.lifecycle === "fallen") break;
+          return ["标记政权覆灭", form("fall-polity",
+            `<p>${esc(p.name)}将移入「已覆灭政权名录」，保留国史与末代统治者。复国不会撤销已完成的城邦移交。</p>` +
+            field("successorName","后继国名（选填）","","填写现存国名可一并移交城邦与迁籍人物","text",'list="livingNations"') +
+            `<datalist id="livingNations">${living(w).filter(x=>x.id!==id).map(x=>`<option value="${esc(x.name)}"></option>`).join("")}</datalist>` +
+            field("fallenNote","覆灭原由（选填）","","记录本次覆灭的经过","textarea") +
+            `<label class="archive-check"><input type="checkbox" name="transfer">将下辖城邦移交后继国</label>` +
+            `<label class="archive-check"><input type="checkbox" name="migrateChars" checked>同步将本国非敌对人物迁籍至后继国（保留原籍，原统治者/敌对者自动标为流亡旧派）</label>`, "确认标记已覆灭", true)];
         case "edit":
         case "create": return [submitName,form("polity",[
           field("name","国号",p?.name,"填写势力名称","text",req),
           field("regime","政体",p?.regime,"如议会联邦"),
           field("status","现状",p?.status,"用一句话描述"),
-          field("leaders","现任领导人（每行一位：姓名|头衔|派系；填写后将锁定防 AI 错改）",(p?.leaders || []).map(l => [l.name, l.title, l.faction].filter(Boolean).join("|")).join("\n"),"例如：\n希尔薇娅·月枝|联邦执剑议长|多族裔革新议会","textarea"),
+          field("customLore","现世 / 原创国家设定（制度、立国背景、核心理念，选填）",p?.customLore,"新政权以此为现世设定","textarea"),
+          field("leaders","现任领导人（每行一位：姓名|头衔|派系；改制时沿用原名单则暂由过渡执政官接任）",(p?.leaders || []).map(l => [l.name, l.title, l.faction].filter(Boolean).join("|")).join("\n"),"例如：\n希尔薇娅·月枝|联邦执剑议长|多族裔革新议会","textarea"),
           field("locations","辖地",p?.locations.join("、"),"用顿号分隔城镇和别名"),
           field("facet","街头风貌",p?.ambientFacets?.[0],"居民、旗帜、货币或新法令","textarea")
         ].join(""),submitName)];
@@ -1932,7 +2458,7 @@ const AETHER_UI_MODULE = (() => {
           <p>${esc(b.seepageAnchor || b.summary)}</p><small>同时只让一条异线渗入本世。</small>
           <div class="two">${Object.entries(D.SEEPAGE).map(([key,label])=>act("level",label,"rift",key,key===b.seepageLevel ? "btn selected" : "btn")).join("")}</div></div>`]; break;
         case "rumor": {
-          const targets = [...w.planes.map(o=>["plane:"+o.id,o.name]), ...w.polities.map(o=>["polity:"+o.id,o.name])];
+          const targets = [...w.planes.map(o=>["plane:"+o.id,o.name]), ...living(w).map(o=>["polity:"+o.id,o.name])];
           return ["传闻折射",form("rumor",select("event","史料",w.chronicle.slice().reverse().map(e=>[e.id,e.title]),w.chronicle.at(-1)?.id)
             + select("destination","投往位面或势力",targets,"plane:undead_plane"),"投递传闻")];
         }
@@ -1963,27 +2489,18 @@ const AETHER_UI_MODULE = (() => {
         }
         case "var-bridge": {
           const mvuCount = Object.keys(ui.recentStat?.关系列表 || {}).length;
-          const qaInfo = E.extractQuestAssistantData(ui.recentStat);
-          const hookPatch = E.buildQuestAssistantHookPatch(w);
-          const pulse = E.buildWorldPulseVariable(w, receipt);
           return ["变量对齐与联动说明", `<div class="stack">
             <p>本插件的所有核心功能都与酒馆变量严格对齐，且对官方 MVU <code>stat_data</code> 坚持<strong>只读零污染</strong>。</p>
             <div class="act-list">
               <div class="act-row"><div><b>1. 官方 MVU 变量（只读同步）</b><small>自动读取 <code>世界.时间/天数</code>（推进主位面与各异位面时钟）、<code>世界.当前地点</code>（聚焦当地国家）、<code>主角.登神长阶.神国</code>（自动长出神国位面）、<code>关系列表</code>（同步 ${mvuCount} 位角色与好感/在场）及 <code>事件.信号</code>。</small></div></div>
-              <div class="act-row"><div><b>2. 《命定任务助手》双向联动</b><small>正向只读读取 <code>任务情报板</code> 的余波、日记、剧情与羁绊（当前：日记${qaInfo.diaryCount} · 余波${qaInfo.aftermathCount} · 剧情${qaInfo.arcCount}）；反向将活跃「世界剧情任务线」挂载到聊天变量 <code>qa_event_hooks</code>（仅占 <code>ac_wq_*</code> 命名空间，不覆盖其他插件）。</small></div></div>
-              <div class="act-row"><div><b>3. 对外开放世界脉搏变量</b><small>实时向聊天变量写入 <code>ac_world_pulse</code>，供酒馆宏 <code>{{getvar::ac_world_pulse}}</code> 或第三方插件读取现世国号、纪元与活跃任务线。</small></div></div>
+              <div class="act-row"><div><b>2. 纪年存档</b><small>动态模式把镜像放在楼层的 <code>aether_chronicle</code>。原卡数据只读。纯内存模式停止写入楼层，进度保存在本机。</small></div></div>
+              <div class="act-row"><div><b>3. 世界书与正文</b><small>只管理当前主书中以 [虚海纪年仪] 开头的条目。世界任务由纪年仪自己推进，已显示的聊天正文保持原样。</small></div></div>
             </div>
-            ${heading("当前挂载的 qa_event_hooks 预览","scroll","","h3")}
-            <pre class="packet">${esc(Object.keys(hookPatch).length ? JSON.stringify(hookPatch, null, 2) : "（暂无开启联动的活跃世界剧情任务线）")}</pre>
-            ${heading("当前对外变量 ac_world_pulse 预览","echo","","h3")}
-            <pre class="packet">${esc(JSON.stringify(pulse, null, 2))}</pre>
-            <small>免责提示：《命定任务助手》处于活跃开发阶段，其数据结构与 qa_event_hooks 协议随时可能不兼容变动；若未来变动，本插件将自动安全降级，仅通过正文提示词继续驱动任务线。</small>
           </div>`];
         }
         case "new-quest": return ["自定义创造世界剧情任务线", form("new-quest",
           `<p>输入你想在当前世界里玩的一条主线方向（如“帝国边境密使和谈”“世界树暗流调查”“推翻腐败议长”），系统会自动展开为 3 幕剧情任务线并直接注入正文驱动！</p>` +
-          field("theme", "你想创造什么世界剧情主线？", "", "例如：围绕阿斯塔利亚与奥古斯提姆的暗海走私危机展开一场多方博弈…", "textarea", 'required') +
-          select("syncQa", "是否同步挂载到《命定任务助手》（qa_event_hooks）", [["yes","是 · 双向联动任务助手与正文驱动（推荐）"],["no","否 · 仅通过本插件正文提示词驱动"]], "yes"),
+          field("theme", "你想创造什么世界剧情主线？", "", "例如：围绕阿斯塔利亚与奥古斯提姆的暗海走私危机展开一场多方博弈…", "textarea", 'required'),
           "生成并开启这条世界任务线")];
         case "record": {
           const curDm = E.resolveChronicleDateMeta({ year: w.currentYear, dateLabel: w.currentDateLabel, dayTotal: w.currentDayTotal }, w.currentYear);
@@ -2017,7 +2534,20 @@ const AETHER_UI_MODULE = (() => {
             ${c.mvuBio && c.mvuBio !== c.objectiveProfile ? `<small style="color:var(--soft)"><b>档案详述：</b>${esc(c.mvuBio)}</small>` : ""}
           </div>`;
           return [c.name,`<div class="stack"><p>${esc([pol?.name, c.house || c.race, c.relationToPlayer].filter(Boolean).join(" · "))}</p>
-            ${pol ? act("polity","所属势力 · " + pol.name,"crown",pol.id,"link") : ""}
+            <div class="inline" style="flex-wrap:wrap;gap:6px">
+              <span class="nat-pill">现属政权（国籍）：${esc(pol ? (pol.lifecycle === "fallen" ? pol.name + "（已覆灭）" : pol.name) : (c.allegianceNote || "自由身 / 未归属"))}</span>
+              ${c.originPolityName ? `<span class="nat-pill">原籍渊源：${esc(c.originPolityName)}</span>` : ""}
+              ${pol && c.allegianceNote ? `<span class="nat-pill">立场：${esc(c.allegianceNote)}</span>` : ""}
+            </div>
+            ${pol ? act("polity","查看所属政权 · " + pol.name,"crown",pol.id,"link") : ""}
+            <details><summary>调整人物所属政权（国籍）与原籍${icon("down")}</summary>
+              ${form("char-nationality",
+                `<input type="hidden" name="charId" value="${esc(c.id)}">` +
+                select("polityId","现属政权（仅列现存国家）",[["","无所属 / 自由身 / 流亡旧派"], ...living(w).map(x => [x.id, x.name])], living(w).some(x => x.id === c.polityId) ? c.polityId : "") +
+                field("originPolityName","原属政权 / 来源时间线（选填）",c.originPolityName,"例如：原精灵王庭 / 过去时间线 / 未来时间线") +
+                field("allegianceNote","阵营立场简注（选填）",c.allegianceNote,"例如：并入自由联邦 / 精灵王庭流亡旧派 / 中立学者"),
+                "保存国籍与立场变更")}
+            </details>
             ${mvuBox}
             ${pair(c.initialSetting,c.currentHistoricalTitle,"初始人设","历史称号","今日")}
             <p>${esc(c.historicalSummary || c.titleEvolution?.join(" → "))}</p>
@@ -2052,7 +2582,7 @@ const AETHER_UI_MODULE = (() => {
           +`<datalist id="knownNames">${people.map(ch=>`<option value="${esc(ch.name)}"></option>`).join("")}</datalist>`
           +field("label","具体关系称谓","","如青梅竹马、君臣效忠、灵魂契约、同宗兄妹")
           +field("house","所属家族/氏族（选填）","","如月枝氏族、铁冠军阀世家")
-          +select("polity","所属国家/势力（选填）",[["","不指定"], ...w.polities.map(pol => [pol.id, pol.name])], "")
+          +select("polity","所属国家/势力（选填）",[["","不指定"], ...living(w).map(pol => [pol.id, pol.name])], "")
           +field("title","人物身份/称号（选填）"),"写入世系")];
         case "link-house": {
           const allChars = [w.characters?.player || { id: "player", name: "你（主角）" }, ...V.rankCharacters(w).filter(x => x.id !== "player")];
@@ -2068,16 +2598,43 @@ const AETHER_UI_MODULE = (() => {
             + field("linkDetail", "历史渊源说明", "", "简述两家当年如何产生血脉、联姻或分家连结（留空则自动补全）", "textarea"),
             "写入跨族血脉树")];
         }
+        case "spawn-adv": {
+          const isPast = id !== "future";
+          const pastEvents = (w.chronicle || []).filter(e => e.year <= (w.currentYear || 488)).slice().reverse();
+          const futBranches = altLines(w).filter(b => b.kind === "future");
+          return [isPast ? "引出「来自过去的变异强敌」" : "引出「来自未来的逆流强敌」", form("spawn-adv",
+            `<input type="hidden" name="origin" value="${isPast ? "past" : "future"}">` +
+            `<p>${isPast ? "选定一段过去的历史节点（可自定义变异原因），系统会清晰交代「正常历史走向 × 历史变异原因 × 精确到天日期」，并自动建档进人物与动态世界书。" : "选定一条未来分支或自动推演，引出从未来逆流而来干涉现世的强敌。"}</p>` +
+            (isPast
+              ? select("eventId", "锚定过去历史节点", pastEvents.map(e => [e.id, `${e.dateLabel} · ${e.title}`]), pastEvents.find(e => e.id === "era_inv2")?.id || pastEvents[0]?.id || "")
+              : select("branchId", "锚定未来分支（留空则即时生成）", [["", "自动构想一条崩坏未来线"], ...futBranches.map(b => [b.id, `${b.name}（${b.targetDateLabel || "复兴" + b.targetYear + "年"}）`])], futBranches[0]?.id || "")) +
+            select("polityId", "降临目标现存政权", living(w).map(x => [x.id, x.name]), living(w)[0]?.id || "") +
+            field("advName", "敌人姓名（选填，留空自动生成）", "", isPast ? "例如：苍穹裁定官·卡萨里昂" : "例如：终末猎杀者·西尔维斯特") +
+            field("customNormal", isPast ? "正常历史走向（选填，留空自动生成）" : "所属未来走向（选填，留空自动生成）", "", "说明未偏离的正常历史中此人原本的结局", "textarea") +
+            field("customCause", isPast ? "导致过去历史变异的原因（选填，留空自动生成）" : "促使其逆流回现世的原因（选填，留空自动生成）", "", "说明究竟是什么变故导致了过去变异或未来逆流", "textarea") +
+            (apiReady() ? `<label class="archive-check"><input type="checkbox" name="useAi" checked>使用当前 AI 模型深度润色强敌档案（关闭则 0 API 秒出）</label>` : ""),
+            isPast ? "生成过去变异强敌" : "生成未来逆流强敌")];
+        }
+        case "reconcile-adv": {
+          const adv = (w.temporalAdversaries || []).find(a => a.id === id);
+          if (!adv) break;
+          return [`接纳「${adv.name}」归附现世`, form("reconcile-adv",
+            `<input type="hidden" name="advId" value="${esc(adv.id)}">` +
+            `<p>说服或感化这名来自${adv.origin === "past" ? "过去" : "未来"}的强敌后，可将其编入任意现存政权（保留其原时间线渊源标记），并自动撤除战局世界书条目。</p>` +
+            select("polityId", "归附至哪个现存政权？", [["", "保持中立自由身（不隶属国家）"], ...living(w).map(x => [x.id, x.name])], adv.targetPolityId || "") +
+            field("note", "归附经过简述（选填）", "", "例如：在阵前对质后认同了现世新秩序，同意转入协防", "textarea"),
+            "确认接纳归附并入史")];
+        }
         case "reset":
         case "replace":
         case "purge-all": {
           const replace = kind === "replace", purgeAll = kind === "purge-all";
           const title = replace ? "导入世界线" : purgeAll ? "彻底清空插件全部缓存" : "重置存档";
           const body = replace
-            ? `导入「${esc(sheet.data.currentEraName)}」将替换当前${sandbox() ? "示范沙盒" : "聊天的纪年存档"}。酒馆聊天、MVU 与龙血数据库保持原样。`
+            ? `导入「${esc(sheet.data.currentEraName)}」将替换当前${sandbox() ? "示范沙盒" : "聊天的纪年存档"}。酒馆聊天、原卡变量保持原样。`
             : purgeAll
-              ? "将清除本插件在浏览器中的全部版本缓存（v1/v2/v3 全部聊天纪年与本机 API 设置）及旧版脚本变量。绝不触碰酒馆聊天、MVU 与龙血数据库。"
-              : `即将清空当前${sandbox() ? "示范沙盒" : "聊天的纪年存档"}。酒馆聊天、MVU 与龙血数据库保持原样。`;
+              ? "将移除当前角色主书的全部 [虚海纪年仪] 条目、当前聊天的楼层镜像、本机所有聊天的纪年缓存、热更新缓存与 API 设置，并停止本实例。其他聊天的楼层与其他角色的主书不在本次范围内。请先导出需要保留的世界线。"
+              : `即将清空当前${sandbox() ? "示范沙盒" : "聊天的纪年存档"}。酒馆聊天、原卡变量保持原样。`;
           return [title,`<div class="stack"><p>${body}</p>
             ${act("export","先导出备份","seed") + act("accept",replace ? "确认替换" : purgeAll ? "确认彻底清空" : "确认重置","check","","btn danger") + act("settings","取消","close")}</div>`];
         }
@@ -2097,7 +2654,7 @@ const AETHER_UI_MODULE = (() => {
     }
     function updateCost() {
       const target = q("#cost"), current = receipt;
-      if (!target || !receipt.packet || sandbox() || bridge.preview) return;
+      if (!target || !receipt.packet || sandbox() || bridge.preview || bridge.bookActive()) return;
       Promise.resolve(bridge.countTokens?.(current.packet)).then(count => {
         if (disposed || receipt !== current || !target.isConnected || !Number.isFinite(count)) return;
         if (count > current.budget) {
@@ -2149,6 +2706,7 @@ const AETHER_UI_MODULE = (() => {
       if (!ui.open) {
         root.innerHTML = settings.showFloatingSeal || bridge.preview
           ? `<button class="launch" data-act="open" aria-label="打开虚海纪年仪" title="虚海纪年仪">${icon("stars",34)}</button>` : "";
+        renderStoryBar();
         return;
       }
       const w = world();
@@ -2175,6 +2733,7 @@ const AETHER_UI_MODULE = (() => {
       if (scene) scene.scrollTop = scroll;
       if (q(".tree-scroll")) q(".tree-scroll").scrollLeft = pan;
       if (ui.sheet) renderSheet();
+      renderStoryBar();
     }
     function openPanel() {
       if (disposed || ui.open) return;
@@ -2220,11 +2779,12 @@ const AETHER_UI_MODULE = (() => {
     }
     function switchMode(mode) {
       if (settings.mode === mode) return;
+      if (bridge.preview && mode !== "sandbox") return toast("预览页仅提供示范沙盒。");
       resetView();
       settings.mode = mode;
+      if (!sandbox()) return loadWorld();
       refreshPrompt(true);
       render(true);
-      if (!sandbox()) safeSyncMvu();
     }
     function diagnostic(message, state = "") {
       ui.diag = message; ui.diagClass = state;
@@ -2282,14 +2842,12 @@ const AETHER_UI_MODULE = (() => {
       if (disposed || sandbox()) return;
       const version = session, target = live;
       try {
-        const [sj, wb, polWb] = await Promise.all([
-          bridge.readShujukuDatabase ? bridge.readShujukuDatabase() : Promise.resolve({ detected:false, tableCount:0, rowCount:0, via:"" }),
+        const [wb, polWb] = await Promise.all([
           readSmartWorldbook(live.currentLocation || "", 1),
           bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, scannedCount:0, text:"" })
         ]);
         if (disposed || version !== session || live !== target || sandbox() || bridge.getChatId() !== target.chatId) return;
-        const prevKey = `${ui.shujuku.rowCount}:${ui.worldbook.entryCount}`;
-        ui.shujuku = { detected: Boolean(sj?.detected), tableCount: sj?.tableCount || 0, rowCount: sj?.rowCount || 0, via: sj?.via || "" };
+        const prevKey = ui.worldbook.entryCount;
         ui.worldbook = {
           bookCount: Math.max(wb?.bookCount || 0, polWb?.bookCount || 0),
           entryCount: Math.max(wb?.entryCount || 0, polWb?.entryCount || 0),
@@ -2299,14 +2857,16 @@ const AETHER_UI_MODULE = (() => {
         const polText = polWb?.text || wb?.text || "";
         if (polText) {
           const synced = E.extractPolityWorldbookProfiles(live, polText);
-          if (synced.matchedCount) persist(live);
+          if (synced.matchedCount) { persist(live); refreshPrompt(); }
         }
-        const nextKey = `${ui.shujuku.rowCount}:${ui.worldbook.entryCount}`;
+        const nextKey = ui.worldbook.entryCount;
         if (ui.open && !ui.sheet && firstRun(world()) && prevKey !== nextKey) render();
       } catch (_) {}
     }
     function safeSyncMvu() {
-      if (disposed || sandbox()) return Promise.resolve();
+      if (disposed || cleaning || sandbox()) return Promise.resolve();
+      if (loading) return loading; // loadWorld 在快照恢复完成后统一同步。
+      if (waitingForMvu()) { waitForLanding(); return Promise.resolve(); }
       if (syncJob) { pendingSync = true; return syncJob; }
       syncJob = (async () => {
         do {
@@ -2314,19 +2874,20 @@ const AETHER_UI_MODULE = (() => {
           const version = session, w = live;
           try {
             const snap = await bridge.readLatestStatData();
-            if (disposed || version !== session || w !== live || sandbox() || bridge.getChatId() !== w.chatId) continue;
+            if (disposed || cleaning || version !== session || w !== live || sandbox() || bridge.getChatId() !== w.chatId) continue;
+            if (waitingForMvu()) { waitForLanding(); return; }
             ui.recentStat = snap.statData || {};
             const res = E.syncFromMvuStatData(w,ui.recentStat,snap.msgId,snap.fingerprint);
             if (res.changed) persist(w);
             refreshPrompt();
             if (ui.open && !ui.sheet && res.changed) render();
             if (q("#receipt")) { q("#receipt").innerHTML = previewMarkup(); updateCost(); }
-          } catch (_) { /* 主连接未就绪时，仍可用世界书、龙血数据库或近期楼层。 */ }
+          } catch (_) { /* 主连接未就绪时，仍可用世界书或近期楼层。 */ }
         } while (pendingSync && !disposed);
       })().finally(() => {
         syncJob = null;
         // 启动只做本地探测，切档后重置。每次后台追更自行读取该轮命中的世界书。
-        if (!ui.probed && !disposed && !sandbox()) {
+        if (!ui.probed && !disposed && !cleaning && !sandbox() && !waitingForMvu()) {
           ui.probed = true;
           Promise.resolve(probeExternalSources()).catch(() => {});
         }
@@ -2336,11 +2897,18 @@ const AETHER_UI_MODULE = (() => {
     function syncArchive(pasted = "", opts = {}) {
       const silent = Boolean(opts.silent);
       const fullRebuild = Boolean(opts.fullRebuild);
+      if (loading) return loading.then(() => {
+        if (!disposed && !cleaning && !loading) return syncArchive(pasted, opts);
+      });
       if (silent && !validReply(opts.reply)) return;
       if (!silent) clearTimeout(autoTimer);
-      const label = fullRebuild ? "正在重读世界书与龙血数据库…" : (silent ? "后台追更最新正文…" : "正在自动读取史料…");
+      const label = fullRebuild ? "正在重读世界书与前情…" : (silent ? "后台追更最新正文…" : "正在自动读取史料…");
       return run(label, async active => {
-        if (!sandbox()) await safeSyncMvu();
+        if (!sandbox()) {
+          while (active() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
+          if (!active()) return;
+          await safeSyncMvu();
+        }
         if (!active() || (silent && !validReply(opts.reply))) return;
         const w = world();
         const isInitial = fullRebuild || !w.archiveInitialized || !!pasted;
@@ -2356,15 +2924,13 @@ const AETHER_UI_MODULE = (() => {
           if (!silent) toast("这段剧情已经同步。");
           return;
         }
-        const [sj, wb, polWb] = sandbox()
-          ? [{ detected:false, text:"" }, { bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }]
+        const [wb, polWb] = sandbox()
+          ? [{ bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }]
           : await Promise.all([
-              (isInitial && bridge.readShujukuDatabase ? bridge.readShujukuDatabase() : Promise.resolve({ detected:false, text:"" })).catch(() => ({ detected:false, text:"" })),
               readSmartWorldbook(`${recentTextNow.slice(-2400)} ${pasted.slice(0, 1200)}`, isInitial ? 1.45 : 1).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
               (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" }))
             ]);
         if (!active() || (silent && !validReply(opts.reply))) return;
-        if (sj?.detected) ui.shujuku = { detected:true, tableCount:sj.tableCount, rowCount:sj.rowCount, via:sj.via };
         if (wb) {
           ui.worldbook = {
             bookCount: Math.max(wb.bookCount || 0, polWb?.bookCount || 0),
@@ -2379,7 +2945,7 @@ const AETHER_UI_MODULE = (() => {
           recentTextNow,
           sandbox() || !isInitial ? "" : bridge.getPromptMemory(),
           pasted,
-          sj?.text || "",
+          "",
           wb?.text || ""
         );
         const signature = E.fastHash(JSON.stringify([isInitial ? "init" : "rt", sources, w.floorChain.at(-1)?.fp,
@@ -2390,7 +2956,7 @@ const AETHER_UI_MODULE = (() => {
         }
         const hasMvu = Object.keys(ui.recentStat).length > 0;
         if (!Object.values(sources).some(Boolean) && !hasMvu) {
-          if (!silent) toast("暂未读到世界书、龙血数据库或前情。可先发一轮消息，或在设置中手动补充。");
+          if (!silent) toast("暂未读到世界书或前情。可先发一轮消息，或在设置中手动补充。");
           return;
         }
         const floor = w.floorChain.at(-1);
@@ -2398,7 +2964,9 @@ const AETHER_UI_MODULE = (() => {
         if (cooldown) ui.cooldown--;
         const { parsed, route: usedRoute, reason, inputChars, outputChars } = await E.runAutopilotPass(w, sources, settings,
           sandbox() && !E.hasCustomApiConfigured(settings) ? { preview:true } : bridge,
-          { fullRebuild, turnDrama: settings.autoTurnDrama, cooldown });
+          { fullRebuild, turnDrama: settings.autoTurnDrama, cooldown, recentText: recentStory(),
+            canContinue: () => active() && (!silent || validReply(opts.reply)) && !waitingForMvu() });
+        while (active() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
         if (!active() || (silent && !validReply(opts.reply)) || (reply && bridge.latestReplyKey?.() !== reply)) return;
         const offline = usedRoute === "local";
         if (floor !== w.floorChain.at(-1)) {
@@ -2406,7 +2974,7 @@ const AETHER_UI_MODULE = (() => {
           return;
         }
         const draft = E.deepClone(w);
-        const sourceTag = pasted ? "手动补充" : (isInitial ? (sj?.detected ? "世界书+龙血数据库" : "世界书+前情建档") : "世界书+实时正文");
+        const sourceTag = pasted ? "手动补充" : (isInitial ? "世界书+前情建档" : "世界书+实时正文");
         const apply = () => {
           const mvuTime = E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
             ui.recentStat.世界?.天数 ?? ui.recentStat.天数);
@@ -2419,7 +2987,7 @@ const AETHER_UI_MODULE = (() => {
           return result;
         };
         const result = (pasted || fullRebuild) ? apply() : E.trackFloorChanges(draft, apply);
-        const ioStat = `读入[正文${sources.recent.length}字/世界书${sources.worldbook.length}字${sources.shujuku.length ? `/龙血${sources.shujuku.length}字` : ""}${sources.pasted.length ? `/粘贴${sources.pasted.length}字` : ""}]${inputChars ? ` → 发${inputChars}字/回${outputChars}字` : ""}`;
+        const ioStat = `读入[正文${sources.recent.length}字/世界书${sources.worldbook.length}字${sources.pasted.length ? `/粘贴${sources.pasted.length}字` : ""}]${inputChars ? ` → 发${inputChars}字/回${outputChars}字` : ""}`;
         E.pushSyncLog(draft, {
           status: offline ? "offline" : (result.applied ? "ok" : "noop"),
           trigger: pasted ? "手动粘贴补充" : (silent ? (isInitial ? "首次自动建档" : "每回合自动更新") : "手动同步"),
@@ -2463,7 +3031,7 @@ const AETHER_UI_MODULE = (() => {
             : mode === "au"
               ? `开辟底层法则完全不同的平行宇宙（AU）：${base.forkHypothesis}`
               : event ? `从「${event.title}」分叉。${event.summary || event.views?.official || ""}。${hypothesis}` : hypothesis || base.forkHypothesis;
-          const prompts = E.buildIfOrFuturePrompts(w,mode === "future" ? "future" : "if",premise,base.targetYear,wbText);
+          const prompts = E.buildIfOrFuturePrompts(w,mode === "future" ? "future" : "if",premise,base.targetYear,wbText, recentStory());
           try {
             const raw = await E.callChroniclerAI({...settings},prompts.systemPrompt,prompts.userPrompt,bridge);
             branch = E.refineBranch(w,base,E.repairAndParseJson(raw));
@@ -2541,7 +3109,7 @@ const AETHER_UI_MODULE = (() => {
         if (apiReady()) {
           try {
             const wbText = (await readSmartWorldbook(`${branch.name} ${choiceText}`, 0.8))?.text || "";
-            const p = E.buildIfInterventionPrompts(w, branch, choiceText, wbText);
+            const p = E.buildIfInterventionPrompts(w, branch, choiceText, wbText, recentStory());
             const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
             if (!active()) return;
             const parsed = E.repairAndParseJson(raw);
@@ -2580,14 +3148,9 @@ const AETHER_UI_MODULE = (() => {
           }
           return saveChange(fixed ? `已在本地补全 ${fixed} 项势力与家族归属` : "当前人物归属均已就绪。");
         }
-        const [sj, wb] = sandbox()
-          ? [{ text:"" }, { text:"" }]
-          : await Promise.all([
-              bridge.readShujukuDatabase ? bridge.readShujukuDatabase() : Promise.resolve({ text:"" }),
-              readSmartWorldbook(Object.values(w.characters || {}).map(c => `${c.name} ${c.house || ""}`).join(" "), 1)
-            ]);
+        const wb = sandbox() ? null : await readSmartWorldbook(Object.values(w.characters || {}).map(c => `${c.name} ${c.house || ""}`).join(" "), 1);
         if (!active()) return;
-        const sources = { worldbook: wb?.text || "", shujuku: sj?.text || "", recent: sandbox() ? "" : bridge.getRecentChatText(Math.max(3, Number(settings.autoSyncEvery) || 1), { maxTotal: 14000 }) };
+        const sources = { worldbook: wb?.text || "", recent: recentStory() };
         const p = E.buildFamilyAndPolityPrompts(w, sources);
         const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
         if (!active()) return;
@@ -2604,8 +3167,8 @@ const AETHER_UI_MODULE = (() => {
         if (!turn) return toast("至少需要两个势力才可推演诸国风云。");
         if (apiReady()) {
           try {
-            const wbText = (await readSmartWorldbook((w.polities || []).map(p => p.name).join(" "), 0.9))?.text || "";
-            const p = E.buildWorldPoliticsPrompts(w, wbText);
+            const wbText = (await readSmartWorldbook(living(w).map(p => p.name).join(" "), 0.9))?.text || "";
+            const p = E.buildWorldPoliticsPrompts(w, wbText, recentStory());
             const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
             if (!active()) return;
             const parsed = E.repairAndParseJson(raw);
@@ -2617,7 +3180,7 @@ const AETHER_UI_MODULE = (() => {
       });
     }
 
-    function runCreateWorldQuest(themeText = "", syncQa = true) {
+    function runCreateWorldQuest(themeText = "") {
       const w = world();
       return run("正在反向构筑世界剧情任务线…", async active => {
         const base = E.generateWorldQuestLocally(w, themeText);
@@ -2626,7 +3189,7 @@ const AETHER_UI_MODULE = (() => {
         if (apiReady()) {
           try {
             const wbText = (await readSmartWorldbook(themeText || "", 0.85))?.text || "";
-            const p = E.buildWorldQuestPrompts(w, themeText, wbText);
+            const p = E.buildWorldQuestPrompts(w, themeText, wbText, recentStory());
             const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
             if (!active()) return;
             const parsed = E.repairAndParseJson(raw);
@@ -2637,11 +3200,10 @@ const AETHER_UI_MODULE = (() => {
           } catch (_) { note += "（已采用本地世界引擎生成）"; }
         }
         if (!active()) return;
-        quest.syncToQuestAssistant = syncQa;
         w.worldQuests = [quest].concat(w.worldQuests || []);
         w.archiveInitialized = true;
         ui.tab = "overview";
-        saveChange(note + (syncQa ? " · 已挂载 qa_event_hooks" : ""));
+        saveChange(note);
         if (q("main")) q("main").scrollTop = 0;
       });
     }
@@ -2656,7 +3218,7 @@ const AETHER_UI_MODULE = (() => {
           try {
             const targetPol = byId(w.polities, pid);
             const wbText = (await readSmartWorldbook(targetPol ? `${targetPol.name} ${(targetPol.locations || []).join(" ")}` : "", 0.85))?.text || "";
-            const p = E.buildNationStoryPrompts(w, pid, "", wbText);
+            const p = E.buildNationStoryPrompts(w, pid, "", wbText, recentStory());
             const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
             if (!active()) return;
             const parsed = E.repairAndParseJson(raw);
@@ -2671,7 +3233,7 @@ const AETHER_UI_MODULE = (() => {
     }
     function runAiExpandSettlements(polityId) {
       const w = world();
-      const pol = byId(w.polities, polityId) || w.polities[0];
+      const pol = byId(living(w), polityId) || (!polityId && living(w)[0]);
       if (!pol) return;
       return run(`正在深挖世界书并扩充「${pol.name}」的下辖城邦与领主…`, async active => {
         if (!apiReady()) {
@@ -2687,7 +3249,7 @@ const AETHER_UI_MODULE = (() => {
           return saveChange(added ? `已为「${pol.name}」补充推演边镇` : "补充失败", ui.sheet?.kind === "polity" ? ui.sheet : null);
         }
         const wbText = (await readSmartWorldbook(`${pol.name} ${(pol.locations || []).join(" ")} 城市 领主 贵族 行省 城镇 村落`, 1.0))?.text || "";
-        const p = E.buildPolitySettlementsPrompts(w, pol, wbText);
+        const p = E.buildPolitySettlementsPrompts(w, pol, wbText, recentStory());
         const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
         if (!active()) return;
         const parsed = E.repairAndParseJson(raw);
@@ -2704,24 +3266,24 @@ const AETHER_UI_MODULE = (() => {
       return run(`太史官正在扩写《${ev.title.slice(0, 14)}》为长篇详史…`, async active => {
         if (!apiReady()) {
           if ((ev.summary || ev.views?.official || "").length >= 180) return toast("当前已收录详史，可在模型可用后进一步扩写。");
-          const detail = E.archiveNarrative(w,ev,"",[]);
+          const detail = E.archiveNarrative(ev);
           if (detail === ev.summary) return toast("当前已收录可用史料。");
           ev.summary = detail;
           ev.views.official = detail;
           ev.userExpanded = true;
-          return saveChange("已用本地国史和前因补充这条编年。");
+          return saveChange("已衔接本次事件记载的余波。");
         }
         const polHint = (ev.polityIds || []).map(pid => byId(w.polities, pid)?.name).filter(Boolean).join(" ");
         const wbText = (await readSmartWorldbook(`${ev.title} ${polHint} ${ev.eraName || ""}`, 0.9))?.text || "";
-        const p = E.buildExpandEventPrompts(w, ev, wbText);
+        const p = E.buildExpandEventPrompts(w, ev, wbText, recentStory());
         const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
         if (!active()) return;
         const parsed = E.repairAndParseJson(raw);
         if (!parsed || !parsed.summary) throw new Error("未解析出扩写详史 JSON，请稍后重试。");
-        ev.summary = String(parsed.summary).trim().slice(0, 1600);
-        if (parsed.loreAnchor) ev.loreAnchor = String(parsed.loreAnchor).trim().slice(0, 480);
-        if (parsed.aftermath) ev.aftermath = String(parsed.aftermath).trim().slice(0, 560);
-        if (parsed.counterfactualHint) ev.counterfactualHint = String(parsed.counterfactualHint).trim().slice(0, 260);
+        ev.summary = E.clipClean(String(parsed.summary).trim(), 1600);
+        if (parsed.loreAnchor) ev.loreAnchor = E.clipClean(String(parsed.loreAnchor).trim(), 480);
+        if (parsed.aftermath) ev.aftermath = E.clipClean(String(parsed.aftermath).trim(), 560);
+        if (parsed.counterfactualHint) ev.counterfactualHint = E.clipClean(String(parsed.counterfactualHint).trim(), 260);
         ev.views = { ...(ev.views || {}), official: ev.summary };
         ev.userExpanded = true;
         saveChange(`太史官已将《${ev.title.slice(0, 14)}》扩写为长篇详史！`);
@@ -2747,7 +3309,7 @@ const AETHER_UI_MODULE = (() => {
           return saveChange(filled ? `已在本地补齐 ${filled} 条双向关系` : "当前关系已记录。");
         }
         const wbText = (await readSmartWorldbook(Object.values(w.characters || {}).map(c => c.name).join(" "), 0.85))?.text || "";
-        const p = E.buildDeepRelationsPrompts(w, wbText);
+        const p = E.buildDeepRelationsPrompts(w, wbText, recentStory());
         const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
         if (!active()) return;
         const parsed = E.repairAndParseJson(raw);
@@ -2774,7 +3336,7 @@ const AETHER_UI_MODULE = (() => {
         if (apiReady()) {
           try {
             const wbText = (await readSmartWorldbook(`${ch.name} ${ch.race || ""} ${opts.houseName || ch.house || ""} ${opts.originHint || ""}`, 0.9))?.text || "";
-            const p = E.buildHouseGenealogyPrompts(w, cid, opts, wbText);
+            const p = E.buildHouseGenealogyPrompts(w, cid, opts, wbText, recentStory());
             const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
             if (!active()) return;
             const parsed = E.repairAndParseJson(raw);
@@ -2806,7 +3368,7 @@ const AETHER_UI_MODULE = (() => {
         if (apiReady()) {
           try {
             const wbText = (await readSmartWorldbook(finalIds.map(id => `${w.characters?.[id]?.name || ""} ${w.characters?.[id]?.race || ""}`).join(" "), 0.9))?.text || "";
-            const p = E.buildFamilyHistoryPrompts(w, finalIds, wbText);
+            const p = E.buildFamilyHistoryPrompts(w, finalIds, wbText, recentStory());
             const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
             if (!active()) return;
             const parsed = E.repairAndParseJson(raw);
@@ -2830,7 +3392,7 @@ const AETHER_UI_MODULE = (() => {
         if (apiReady()) {
           try {
             const wbText = (await readSmartWorldbook(Object.values(w.characters || {}).map(c => c.name).join(" "), 0.8))?.text || "";
-            const p = E.buildNpcUndercurrentsPrompts(w, wbText);
+            const p = E.buildNpcUndercurrentsPrompts(w, wbText, recentStory());
             const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
             if (!active()) return;
             const parsed = E.repairAndParseJson(raw);
@@ -2857,7 +3419,7 @@ const AETHER_UI_MODULE = (() => {
       return run("AI 正在为你构思 3 个新脑洞…", async active => {
         const charId = ui.ifCharId !== "__world__" ? ui.ifCharId : "";
         const wbText = (await readSmartWorldbook(charId ? (w.characters?.[charId]?.name || "") : "", 0.8))?.text || "";
-        const p = E.buildBrainstormIfPrompts(w, charId, wbText);
+        const p = E.buildBrainstormIfPrompts(w, charId, wbText, recentStory());
         try {
           const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
           if (!active()) return;
@@ -2884,7 +3446,7 @@ const AETHER_UI_MODULE = (() => {
         case "new-quest": {
           const theme = val("theme");
           if (!theme) return toast("请填写你想创造的世界任务线主题。");
-          return runCreateWorldQuest(theme, val("syncQa") !== "no");
+          return runCreateWorldQuest(theme);
         }
         case "if-custom": {
           const txt = ev.target.querySelector('[name="customIntervene"]')?.value?.trim();
@@ -2898,6 +3460,58 @@ const AETHER_UI_MODULE = (() => {
         case "hypothesis":
           if (!val("hypothesis")) return toast("请写下假设，或选择一个现成假设。");
           return speculate("if",val("hypothesis"));
+        case "fall-polity": {
+          const successorName = val("successorName"), transfer = q('[name="transfer"]')?.checked;
+          const migrateCharacters = q('[name="migrateChars"]')?.checked !== false;
+          const heir = living(w).find(p => p.name === successorName && p.id !== id);
+          if (successorName === byId(w.polities,id)?.name) return toast("后继国不能是本国。");
+          if (transfer && !heir) return toast("移交城邦需填写另一现存国家的完整国名。");
+          const old = E.markPolityFallen(w, id, { successorName, fallenNote: val("fallenNote"), transferSettlementsTo: transfer && heir.id, migrateCharacters });
+          if (!old) return;
+          return saveChange(old.name + "已移入已覆灭政权名录", { kind: "polity", id });
+        }
+        case "char-nationality": {
+          const cid = val("charId");
+          const updated = E.updateCharacterNationality(w, cid, {
+            polityId: val("polityId"),
+            originPolityName: val("originPolityName"),
+            allegianceNote: val("allegianceNote")
+          });
+          if (!updated) return;
+          return saveChange(`已更新「${updated.name}」的所属政权与原籍档案`, { kind: "person", id: cid });
+        }
+        case "spawn-adv": {
+          const origin = val("origin") === "future" ? "future" : "past";
+          const opts = {
+            eventId: val("eventId"),
+            branchId: val("branchId"),
+            polityId: val("polityId"),
+            name: val("advName"),
+            customNormal: val("customNormal"),
+            customCause: val("customCause")
+          };
+          const useAi = q('[name="useAi"]')?.checked && apiReady();
+          const adv = E.spawnTemporalAdversary(w, origin, opts);
+          if (!adv) return;
+          ui.tab = "rift"; ui.riftSub = "adversaries";
+          if (!useAi) return saveChange(`已生成${origin === "past" ? "过去变异" : "未来逆流"}强敌「${adv.name}」并同步世界书`);
+          return run(`正在请 AI 深度编修「${adv.name}」的历史走向与变异因果…`, async active => {
+            try {
+              const prompts = E.buildTemporalAdversaryPrompts(w, origin, opts, recentStory());
+              const raw = await E.callChroniclerAI({...settings}, prompts.systemPrompt, prompts.userPrompt, bridge);
+              const parsed = E.repairAndParseJson(raw);
+              if (!active()) return;
+              if (parsed) E.applyTemporalAdversaryAiPatch(w, adv, parsed);
+            } catch (_) { /* 保留本地已生成的完整西幻强敌档案 */ }
+            if (!active()) return;
+            saveChange(`已生成${origin === "past" ? "过去变异" : "未来逆流"}强敌「${adv.name}」并同步世界书`);
+          }, true);
+        }
+        case "reconcile-adv": {
+          const res = E.resolveTemporalAdversary(w, val("advId"), "reconciled", { polityId: val("polityId"), note: val("note") });
+          if (!res) return;
+          return saveChange(`「${res.adv.name}」已归附现世并更新国籍与世界书`);
+        }
         case "polity": {
           if (!name) return toast("请填写国号。");
           if (w.polities.some(p => p.name === name && p.id !== id)) return toast("这个国号已存在。");
@@ -2911,21 +3525,20 @@ const AETHER_UI_MODULE = (() => {
                 return { name: ln, title: lt || "执政者", faction: lf || "", characterId: linked?.id || "", note: "" };
               }).filter(Boolean)
             : null;
-          const info = {name, regime:val("regime"), status:val("status"), locations:val("locations"), ambientFacet:val("facet")};
+          const info = {name, regime:val("regime"), status:val("status"), locations:val("locations"), ambientFacet:val("facet"), customLore:val("customLore")};
           if (old) {
             const before = old.name;
             const regime = info.regime || old.regime;
+            const changed = before !== name || regime !== old.regime;
+            const retained = parsedLeaders?.every((l,i) => l.name === old.leaders?.[i]?.name) && parsedLeaders.length === old.leaders?.length;
             E.applyChroniclerExtract(w,{
               title:before === name ? name + "改制" : before + "更名为" + name,
               officialView:`${before}改制，现称${name}，施行${regime}。${info.status}`,
               polityChanges:[{id, newName:name,newRegime:regime,newStatus:info.status, locations:info.locations,
-                namingRule:`现国号为${name}，施行${regime}。`,ambientFacet:info.ambientFacet}]
-            },"手动改制");
+                namingRule:`现国号为${name}，施行${regime}。`, ambientFacet: info.ambientFacet, customLore:info.customLore,
+                leaders: changed && retained ? [] : parsedLeaders }]
+            },"手动改制",true);
             old.summary = info.status || old.namingRule;
-            if (parsedLeaders && parsedLeaders.length) {
-              old.leaders = parsedLeaders;
-              old.leadersLocked = true;
-            }
           } else {
             const pol = E.addCustomPolity(w,info);
             if (parsedLeaders && parsedLeaders.length) {
@@ -2935,7 +3548,7 @@ const AETHER_UI_MODULE = (() => {
             const rec = E.applyChroniclerExtract(w,{ title:name + "立国", officialView:pol.namingRule, divergenceDelta:0 },"创立势力");
             rec.event.polityIds = [pol.id];
           }
-          return saveChange(name + (parsedLeaders?.length ? "已更新并锁定领导人" : "已载入正史"));
+          return saveChange(name + "已载入正史");
         }
         case "record": {
           if (!val("title") || !val("official")) return toast("请填写事件标题和发生了什么。");
@@ -3044,8 +3657,41 @@ const AETHER_UI_MODULE = (() => {
           return saveChange(event.title, { kind:"chronicle-node", id:event.id });
         }
         case "settle-time":
-          if (E.settleParadox(w,id)) return saveChange("时空变迁已入史，现世后果保留");
+          if (E.settleParadox(w,id)) return saveChange("时空变迁已平息入史，现世后果保留");
           return;
+        case "undo-rewrite":
+          if (E.undoPastRewrite(w,id)) return saveChange("已撤销该次过去改写，恢复原史锚定");
+          return;
+        case "adv-fill": {
+          const [advId, mode] = String(id || "").split("|");
+          const adv = (w.temporalAdversaries || []).find(a => a.id === advId);
+          if (!adv) return;
+          const isPast = adv.origin !== "future";
+          const txt = mode === "fight"
+            ? `我前往${adv.targetCityName}迎战来自${isPast ? "过去" : "未来"}的强敌「${adv.name}」（${adv.title}），针对其破局线索（${E.clipClean(adv.weakness, 60)}）展开正面交锋。`
+            : `我在${adv.targetCityName}约见跨时空来敌「${adv.name}」，摊开${isPast ? "正常历史走向与历史变异原因" : "其所属未来并非唯一结局的真相"}，与其展开谈判对质。`;
+          if (bridge.fillChatInput?.(txt)) { closePanel(); return toast("已填入酒馆输入框，可自由修改后发送。"); }
+          w.directorCues.unshift({ id: E.uid("cue"), once: true, text: txt });
+          return saveChange("已将互动行动写入下幕导演纸条");
+        }
+        case "adv-escalate": {
+          const res = E.resolveTemporalAdversary(w, id, "escalate_war");
+          if (!res?.war) return toast("当前已有活跃次元战局，或无法升级。");
+          ui.tab = "rift"; ui.riftSub = "war";
+          return saveChange(`「${res.adv.name}」引发全面次元战局（战区：${res.war.city}）！`);
+        }
+        case "adv-resolve": {
+          const [advId, outcome] = String(id || "").split("|");
+          const res = E.resolveTemporalAdversary(w, advId, outcome || "defeated");
+          if (!res) return;
+          return saveChange(`时空来敌「${res.adv.name}」已落幕并自动撤出战局世界书`);
+        }
+        case "story-bar":
+          settings.showStoryBar = settings.showStoryBar === false;
+          saveSettings();
+          renderStoryBar();
+          renderSheet();
+          return toast(settings.showStoryBar ? "已开启正文下方特殊互动微卡（仅重大事件浮现）。" : "已关闭正文微卡，已从页面移除。");
         case "rift-listen": case "rift-step": case "rift-calm": {
           const listen = action === "rift-listen";
           const plane = byId(w.planes,id);
@@ -3127,6 +3773,10 @@ const AETHER_UI_MODULE = (() => {
           settings.safeTopOffset = !settings.safeTopOffset;
           q(".shell")?.classList.toggle("safe-top", Boolean(settings.safeTopOffset));
           break;
+        case "restore-polity":
+          if (E.restorePolityActive(w, id)) return saveChange("已复国，现任领导人可在改制页填写。", { kind:"polity", id });
+          return;
+        case "fall-polity": case "spawn-adv": case "reconcile-adv":
         case "settings": case "polity": case "edit": case "create": case "person": case "kin":
         case "if": case "future": case "seep": case "rumor": case "record": case "reset": case "purge-all":
         case "var-bridge": case "new-quest": case "sync-logs":
@@ -3134,22 +3784,16 @@ const AETHER_UI_MODULE = (() => {
         case "clear-sync-logs":
           w.syncLogs = [];
           return saveChange("已清空 API 更新记录", { kind: "sync-logs" });
-        case "gen-quest": return runCreateWorldQuest("", true);
+        case "gen-quest": return runCreateWorldQuest();
         case "quest-advance": {
           const r = E.advanceWorldQuestStage(w, id);
           if (!r) return;
-          return saveChange(r.completed ? `《${r.quest.title}》已圆满结案并载入历史编年！` : `主线推进至「${r.stageTitle}」，新目标已注入正文！`);
+          return saveChange(r.completed ? `《${r.quest.title}》已圆满完结并载入历史编年！` : `主线推进至「${r.stageTitle}」，新目标已注入正文！`);
         }
         case "quest-finish": {
           const r = E.completeWorldQuestIntoHistory(w, id);
           if (!r) return;
-          return saveChange(`《${r.quest.title}》已结案并载入历史编年！`);
-        }
-        case "quest-qa-toggle": {
-          const q = byId(w.worldQuests || [], id);
-          if (!q) return;
-          q.syncToQuestAssistant = q.syncToQuestAssistant === false;
-          return saveChange(q.syncToQuestAssistant ? "已开启联动：已同步至《命定任务助手》qa_event_hooks" : "已关闭任务助手挂载（仍由本插件在正文驱动）");
+          return saveChange(`《${r.quest.title}》已完结并载入历史编年！`);
         }
         case "quest-del": {
           w.worldQuests = (w.worldQuests || []).filter(q => q.id !== id);
@@ -3355,7 +3999,7 @@ const AETHER_UI_MODULE = (() => {
         case "politics-turn": return runWorldPoliticsTurn();
         case "adopt-politics": {
           if (sheet?.kind !== "politics-result" || !sheet.turn) return;
-          E.applyWorldPoliticsTurn(w, sheet.turn);
+          if (!E.applyWorldPoliticsTurn(w, sheet.turn)) return toast("本轮没有涉及现存国家的有效变动。");
           return saveChange("诸国风云已写入正史并联动正文注入");
         }
         case "if-intervene": {
@@ -3394,6 +4038,8 @@ const AETHER_UI_MODULE = (() => {
           saveSettings();
           render();
           return;
+        case "char-entries": settings.enableCharEntries = !settings.enableCharEntries; break;
+        case "clear-book": return changePromptMode("inject");
         case "budget-preset":
           settings.tokenBudget = Math.trunc(E.clamp(Number(id), 0, E.MAX_TOKEN_BUDGET || 12000));
           break;
@@ -3496,20 +4142,7 @@ const AETHER_UI_MODULE = (() => {
         case "import": return q('[name="importFile"]')?.click();
         case "accept": {
           if (!["replace","reset","purge-all"].includes(sheet?.kind)) return;
-          if (sheet.kind === "purge-all") {
-            bridge.purgeAllPluginInjections?.();
-            bridge.clearScriptSettings?.();
-            const res = E.purgeLegacyCache(win.localStorage, { keepApi: false, clearCurrentChats: true, clearAllSettings: true });
-            Object.assign(settings, E.defaultSettings(), { version: 31, mode: bridge.preview ? "sandbox" : "live" });
-            storageWarning = "";
-            live = D.createFreshWorldState(bridge.getChatId());
-            demo = D.createDemoSandboxState();
-            resetView();
-            refreshPrompt(true);
-            render(true);
-            safeSyncMvu();
-            return toast(`已彻底清空 ${res.removedCount} 项插件缓存，环境已恢复洁净。`);
-          }
+          if (sheet.kind === "purge-all") return clearResiduals(true);
           const imported = sheet.kind === "replace";
           if (sandbox()) demo = imported ? sheet.data : D.createDemoSandboxState();
           else {
@@ -3531,11 +4164,33 @@ const AETHER_UI_MODULE = (() => {
       if (q(".drawer")) q(".drawer").scrollTop = scroll;
     }
 
+    function changePromptMode(mode) {
+      if (sandbox() || bridge.preview || loading || waitingForMvu() || ui.busy || ui.syncing) {
+        renderSheet();
+        return toast(sandbox() ? "请先返回真实存档。" : "请等待当前同步结束。");
+      }
+      settings.promptMode = mode === "inject" ? "inject" : "worldbook";
+      saveSettings();
+      if (mode === "inject") {
+        refreshPrompt(true);
+        return clearResiduals(false);
+      }
+      refreshPrompt(true);
+      renderSheet();
+    }
     function handleChange(event) {
       const target = event.target;
       switch (target.name) {
+        case "promptMode": return changePromptMode(target.value);
+        case "polityTrigger":
+          settings.polityTrigger = target.value === "constant" ? "constant" : "selective";
+          saveSettings(); refreshPrompt(true); return;
+        case "retentionFloors":
+          settings.retentionFloors = Math.trunc(E.clamp(Number(target.value) || 15, 1, 9999));
+          target.value = String(settings.retentionFloors);
+          saveSettings(); refreshPrompt(true); return;
         case "warCity": {
-          const city = world().polities.flatMap(p=>p.settlements || []).find(c=>c.id===target.value);
+          const city = living(world()).flatMap(p=>p.settlements || []).find(c=>c.id===target.value);
           if (!city) return render();
           for (const node of qa("[data-war-location]")) node.textContent = city.name;
           return;
@@ -3639,32 +4294,30 @@ const AETHER_UI_MODULE = (() => {
     win.visualViewport?.addEventListener("resize",viewport);
     win.visualViewport?.addEventListener("scroll",viewport);
     viewport();
-    refreshPrompt(true);
+    receipt = compile(world());
     render();
-    safeSyncMvu();
+    if (!sandbox()) loadWorld();
 
     return {
-      openPanel, closePanel, safeSyncMvu,
+      openPanel, closePanel, safeSyncMvu, mirroring,
       togglePanel() { if (ui.open) closePanel(); else openPanel(); },
       handleChatChanged() {
         if (disposed) return;
         resetView(); storageWarning = "";
-        live = readWorld();
-        refreshPrompt(true);
-        render(true);
-        return safeSyncMvu();
+        return loadWorld();
       },
       handleHistoryChanged() {
         if (disposed || sandbox()) return;
         clearTimeout(syncDelay); clearTimeout(autoTimer); pendingReplies.clear();
         task++; session++; busy(""); ui.cueInFlight = ""; ui.recentStat = {};
-        return safeSyncMvu();
+        ui.sheet = null;
+        return loadWorld();
       },
       handleGenerationStart() {
         if (disposed || sandbox()) return;
         generation = { session, before: bridge.latestReplyKey?.() || "" };
         refreshPrompt(true);
-        ui.cueInFlight = appliedPacket ? receipt.cueId : "";
+        ui.cueInFlight = appliedPacket || bridge.bookActive() ? receipt.cueId : "";
       },
       handleGenerationEnded(completed) {
         if (disposed || sandbox()) return;
@@ -3684,6 +4337,8 @@ const AETHER_UI_MODULE = (() => {
         pendingReplies.add(key);
         const current = () => session === version && validReply(key);
         const capture = async () => {
+          if (!current()) return;
+          if (waitingForMvu()) { syncDelay = setTimeout(capture, 350); return; }
           await safeSyncMvu();
           if (!current() || !pendingReplies.has(key)) return;
           const completedTurns = pendingReplies.size;
@@ -3693,12 +4348,12 @@ const AETHER_UI_MODULE = (() => {
             live.autoProgress.lastReply = key;
             live.autoProgress.turns = Math.min(5, (live.autoProgress.turns || 0) + completedTurns);
           });
-          persist(live);
+          persist(live); refreshPrompt();
           if (live.autoProgress.turns < settings.autoSyncEvery) return;
           clearTimeout(autoTimer);
           const dispatch = () => {
             if (!current() || live.autoProgress.synced === key) return;
-            if (ui.busy || ui.syncing) { autoTimer = setTimeout(dispatch, 600); return; }
+            if (waitingForMvu() || ui.busy || ui.syncing) { autoTimer = setTimeout(dispatch, 600); return; }
             syncArchive("", { silent: true, reply: key, rounds: live.autoProgress.turns });
           };
           autoTimer = setTimeout(dispatch, 700);
@@ -3709,12 +4364,13 @@ const AETHER_UI_MODULE = (() => {
       dispose() {
         if (disposed) return;
         disposed = true; task++; session++;
-        clearTimeout(syncDelay); clearTimeout(autoTimer); clearTimeout(ui.toastTimer);
+        clearTimeout(retryMvu); clearTimeout(syncDelay); clearTimeout(autoTimer); clearTimeout(ui.toastTimer);
         ui.burst?.(); audio.dispose();
         win.removeEventListener("resize",viewport);
         win.visualViewport?.removeEventListener("resize",viewport);
         win.visualViewport?.removeEventListener("scroll",viewport);
         try { bridge.uninjectPrompts([E.PROMPT_ID, ...(E.LEGACY_PROMPT_IDS || [])]); } catch (_) {}
+        storyBarHost.remove();
         host.remove();
       }
     };

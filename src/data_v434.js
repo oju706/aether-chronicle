@@ -590,7 +590,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：东部平原人类霸主，首都艾瑟嘉德，现任统治者为维奥莱塔·马克西姆·奥古斯塔女皇（第六层级 Lv24）；设七大战区三十五军团，与兽族联盟长期对峙，瓦伦蒂亚为其附庸。",
       changed: false,
-      historyChain: ["复兴488年：维奥莱塔女皇亲政，奥古斯提姆帝国稳居人类最强霸权"]
+      historyChain: ["复兴纪元 488 年：维奥莱塔女皇亲政，奥古斯提姆帝国稳居人类最强霸权"]
     },
     {
       id: "karash",
@@ -625,7 +625,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：中西部无尽风痕草原与天镜湖的兽族国家联盟，移动首都为巡天巨兽背负的「巡天王庭」，由各氏族推举最强者任霸主并与联盟议会共决大事，与奥古斯提姆帝国长期对峙。",
       changed: false,
-      historyChain: ["复兴488年：巡天王庭统御风痕草原，与奥古斯提姆帝国隔界对峙"]
+      historyChain: ["复兴纪元 488 年：巡天王庭统御风痕草原，与奥古斯提姆帝国隔界对峙"]
     },
     {
       id: "vannia",
@@ -660,7 +660,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：大陆中北部神迹群山及浮岛空域的翼民政教合一教国，侍奉辉煌女神；由教皇、侍神圣女与圣座会议（十二枢机及圣翼骑士团长）统治，对精灵友善，敌视位面之敌、血族与亵渎神明的法环。",
       changed: false,
-      historyChain: ["复兴488年：辉煌女神教廷统御神迹群山，圣翼骑士团镇守天穹"]
+      historyChain: ["复兴纪元 488 年：辉煌女神教廷统御神迹群山，圣翼骑士团镇守天穹"]
     },
     {
       id: "lusentia",
@@ -696,7 +696,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：首都卢泰西亚，由凤凰王艾尔瑞安（选举）与永恒女王塞蕾诺亚（世袭）二元共治；木精灵首席长老奥兰迪尔自治世界树圣域艾尔文海姆；叛离黑暗精灵主母萨雷菈盘踞暗澜群岛与黑方舟。",
       changed: false,
-      historyChain: ["复兴488年：凤凰王艾尔瑞安与永恒女王塞蕾诺亚共治半岛，暗澜内战未熄"]
+      historyChain: ["复兴纪元 488 年：凤凰王艾尔瑞安与永恒女王塞蕾诺亚共治半岛，暗澜内战未熄"]
     },
     {
       id: "solentis",
@@ -731,7 +731,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：东南沿海人类与人鱼双核商业娱乐王国，首都潮汐王座（含银帆城、珍珠湾、风暴堡、赛瑞利亚）；统治者为半人鱼女王安娜斯塔西娅·佛罗伦丝·索伦蒂斯（第六层级），与金狮商会共生，资助诺斯加德与伯伦斯法环。",
       changed: false,
-      historyChain: ["复兴488年：安娜斯塔西娅女王坐镇潮汐王座，深蓝议会与金狮商会执掌东南商海"]
+      historyChain: ["复兴纪元 488 年：安娜斯塔西娅女王坐镇潮汐王座，深蓝议会与金狮商会执掌东南商海"]
     },
     {
       id: "norsgard",
@@ -766,7 +766,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：首都白曜城，由五大公国（瓦勒良·维斯格拉德、奥斯蒙·琥珀、瓦尔加德·乌尔芬、维克多·斯特林、龙裔萨里安）与联邦议会（轮值议长埃德蒙·瓦尔克）共治，遏制白霜之潮、掌控苍白海航道。",
       changed: false,
-      historyChain: ["复兴488年：五大公国与轮值议长埃德蒙共治北境，严守永夜长垣与苍白海"]
+      historyChain: ["复兴纪元 488 年：五大公国与轮值议长埃德蒙共治北境，严守永夜长垣与苍白海"]
     },
     {
       id: "berens",
@@ -802,7 +802,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：东北沿海自治魔法机构，驻地伯伦斯枢纽（公理圣球）与附庸港雾晶港；由穹境三席——日冕院亚瑟·赫利俄斯（人类六阶）、月帷院埃拉拉·星视（高精灵五阶）、衔尾蛇院浮士德（巫妖五阶）合议治理，政治中立。",
       changed: false,
-      historyChain: ["复兴273年：公理圣球定驻东无尽海；复兴310年雾晶港自治；复兴488年三院合议观测虚海"]
+      historyChain: ["复兴纪元 273 年：公理圣球定驻东无尽海；复兴310年雾晶港自治；复兴488年三院合议观测虚海"]
     },
     {
       id: "sahra",
@@ -837,7 +837,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：中南部赤金沙海奴隶制商业城邦联邦，明都阿兹哈尔、暗都阿勒穆特；明面首席执行官为法里斯·阿尔·瓦希德（五阶），实际暗面统治者为静寂之王哈桑·伊本·萨巴赫（六阶），精于魔导武装与炼金火器。",
       changed: false,
-      historyChain: ["复兴488年：静寂之王哈桑与首席执行官法里斯明暗共治赤金沙海"]
+      historyChain: ["复兴纪元 488 年：静寂之王哈桑与首席执行官法里斯明暗共治赤金沙海"]
     },
     {
       id: "valentia",
@@ -872,7 +872,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：帝国辰钟省南方的独立邦国，首都诺瓦·瓦伦蒂亚城（冒险者之城），负责镇压无尽地城与封印位面交汇出口；统治者为阿德莱德·梵·瓦伦蒂亚女大公（第五层级 Lv19），属奥古斯提姆帝国附庸并与诸国交好。",
       changed: false,
-      historyChain: ["复兴488年：阿德莱德女大公与各国议会共守无尽地城，各国冒险者云集"]
+      historyChain: ["复兴纪元 488 年：阿德莱德女大公与各国议会共守无尽地城，各国冒险者云集"]
     },
     {
       id: "eternal_night",
@@ -907,7 +907,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       worldbookLore: "原典设定（v4.3）：悲鸣沼泽深处半位面「诺克瓦罗斯」的血族十三氏族隐世政体；由永夜元老院与各区亲王统治，直属战力为苍棘之塔，暗中渗透人类贵族与金狮商会，与辉煌女神教会为千年死敌，与亡灵位面有限度合作。",
       changed: false,
-      historyChain: ["复兴488年：永夜元老院维持绯红帷幕，与辉煌女神教会的千年暗战仍在延续"]
+      historyChain: ["复兴纪元 488 年：永夜元老院维持绯红帷幕，与辉煌女神教会的千年暗战仍在延续"]
     }
   ];
 
@@ -996,7 +996,7 @@ const AETHER_DATA_MODULE = (() => {
         }
       ],
       ripples: [], // 延迟余波队列 { id, title, planeId, polityId, triggerDay, createdDay, effectText, polityPatch, resolved }
-      worldQuests: [], // 反向创造的世界剧情任务线（可驱动主剧情并合规挂载 qa_event_hooks）
+      worldQuests: [], // 当前世界的剧情任务线，仅随纪年档案保存
       nationStories: [], // 国家与个人故事集（家国列传：谁缔造了它、谁效忠它、谁被它通缉）
       npcUndercurrents: [], // 背着主角发生的 NPC 幕后暗流（私下密谈/争执/交易/吃醋）
       playerGenealogy: null, // 主角百年家族谱系快捷引用（同步自 houseGenealogies.player）
@@ -1050,10 +1050,13 @@ const AETHER_DATA_MODULE = (() => {
     ];
     lus.summary = "由原精灵王庭改制并吸纳周边自由港与兽族自由民建立的跨族裔联邦，正成为抵御第三次位面交汇的新轴心。";
     lus.changed = true;
+    lus.lifecycle = "reformed";
+    lus.customLore = lus.summary;
+    Object.assign(lus.settlements[0], { lord: lus.leaders[0].name, lordTitle: lus.leaders[0].title, house: lus.leaders[0].faction, kind: "联邦首都" });
     lus.historyChain = [
-      "复兴488年：精灵王庭·卢森提亚（衰落与复兴未定）",
-      "复兴490年：世界树议政变法，废除纯血议席与奴隶贸易",
-      "复兴492年：定国号「联邦国家·阿斯塔利亚」，与诺斯加德缔结星海商约"
+      "复兴纪元 488 年：精灵王庭·卢森提亚（衰落与复兴未定）",
+      "复兴纪元 490 年：世界树议政变法，废除纯血议席与奴隶贸易",
+      "复兴纪元 492 年：定国号「联邦国家·阿斯塔利亚」，与诺斯加德缔结星海商约"
     ];
 
     const nor = base.polities.find(p => p.id === "norsgard");
@@ -1064,7 +1067,7 @@ const AETHER_DATA_MODULE = (() => {
       "港口常停泊挂联邦星环旗的奥术蒸汽帆船，两地商税互免。",
       "北方水手热衷传唱关于银帆城变法与远海裂隙的歌谣。"
     ];
-    nor.historyChain.push("复兴492年：与联邦国家·阿斯塔利亚签署星海同盟");
+    nor.historyChain.push("复兴纪元 492 年：与联邦国家·阿斯塔利亚签署星海同盟");
     nor.leaders = [
       { name: "弗蕾雅·破浪", title: "海商议会执政官", faction: "远洋商团", characterId: "npc_freya", note: "力排众议打通星海联邦商约，声望如日中天" },
       { name: "北方舰队大提督", title: "破冰海军统帅", faction: "海军城邦", note: "负责护航星海商道并戒备帝国舰队" }
@@ -1095,7 +1098,7 @@ const AETHER_DATA_MODULE = (() => {
       "帝都元老院频频发函斥责西部联邦制度动摇君权，边境关卡盘查趋严。",
       "民间自由商人与年轻学者暗中向往阿斯塔利亚联邦的开放风气。"
     ];
-    aug.historyChain.push("复兴492年：宣布对联邦实施部分战略禁运");
+    aug.historyChain.push("复兴纪元 492 年：宣布对联邦实施部分战略禁运");
 
     base.diplomacy = [
       { id: "dip_d1", fromId: "lusentia", toId: "norsgard", status: "ally", label: "星海联邦商约", tension: 78, publicStance: "互免海港关税，共建跨海星辉航道与联防哨塔", secretAgenda: "诺斯加德商团希望借联邦奥术工业反制帝国垄断，顺势掌握北方海权", fromView: "将诺斯加德视作打破帝国陆路封锁的关键海上生命线，愿以奥术工业与自由港股权换取北方商道与联防后盾。", toView: "看中联邦的新锐奥术工业与关税红利，愿借结盟共同反制奥古斯提姆的商路垄断，顺势确立北方海权主导地位。", historyNote: "复兴491年由弗蕾雅·破浪与希尔薇娅共同签署，扭转了半岛孤立局面。" },
@@ -1293,7 +1296,7 @@ const AETHER_DATA_MODULE = (() => {
           milestones: [
             "复兴477年：生于银帆城下城区破旧灯塔旁，自幼展现对星象魔力的异常亲和。",
             "复兴484年：母亲在风暴海难中失踪，留下半枚刻有未知星环的黄铜星盘。",
-            "复兴488年：因混血身份屡遭王庭学院拒之门外，只能在孤儿院阁楼偷偷临摹星图。"
+            "复兴纪元 488 年：因混血身份屡遭王庭学院拒之门外，只能在孤儿院阁楼偷偷临摹星图。"
           ],
           familySecret: "她母亲留下的那半枚黄铜星盘，背面隐约刻着与苍银星庭同源的古老虚海坐标。"
         },
@@ -1609,7 +1612,7 @@ const AETHER_DATA_MODULE = (() => {
       }
     ];
 
-    // 7. 示范世界剧情任务线（由现世世界格局反向生成，可直接驱动正文并联动命定任务助手）
+    // 7. 示范世界剧情任务线（由现世格局推演）
     base.worldQuests = [
       {
         id: "wq_demo_star_charter",
@@ -1692,7 +1695,7 @@ const AETHER_DATA_MODULE = (() => {
     // 10. 示范 API 更新日志（展示每次自动调用 API 的清晰回执）
     base.syncLogs = [
       { id: "log_demo_2", time: "23:42:18", status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、2 条国史、1 条幕后暗流", detail: "新增《苍银星庭开辟》、更新联邦与帝国国史及银帆港密信暗流" },
-      { id: "log_demo_1", time: "23:35:04", status: "ok", trigger: "首次自动建档", mode: "世界书+龙血数据库", model: "gemini-2.5-flash", summary: "完成 7 国格局、9 条角色视角关系与 5 篇家国故事建档", detail: "已自动直读世界书既有政权设定与龙血玄黄数据库纪要表" }
+      { id: "log_demo_1", time: "23:35:04", status: "ok", trigger: "首次自动建档", mode: "世界书+前情建档", model: "gemini-2.5-flash", summary: "完成 10 国格局、9 条角色视角关系与 5 篇家国故事建档", detail: "已核对原典政权设定、近期正文和人物关系" }
     ];
 
     base.rift = { stage: 1, tension: 25, planeId: "void_sea", branchId: "if_erosion_fall", signal: RIFT_STAGES[1] };
@@ -1768,6 +1771,7 @@ const AETHER_DATA_MODULE = (() => {
     ]
   };
   for (const pol of INITIAL_POLITIES) {
+    Object.assign(pol, { lifecycle: "active", fallenYear: null, successorId: "", successorName: "", fallenNote: "", customLore: "" });
     pol.settlements = JSON.parse(JSON.stringify(INITIAL_SETTLEMENTS_BY_POLITY[pol.id] || []));
   }
   // 战局为玩家可触发的分歧，与既定前史分开保存。

@@ -1,11 +1,11 @@
 // build.mjs
-// 将 v3.0 源码打包成角色脚本、可读 JS 和独立离线预览。
+// 将 v5.0 源码打包成角色脚本、可读 JS 和独立离线预览。
 
 import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "4.1.1";
+const VERSION = "5.0.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -56,7 +56,7 @@ const scriptJson = {
   name: `【命定之诗】虚海纪年仪 ${TAG} · 离线完整包`,
   id: "f8c3a9d2-4e71-4b28-9c56-3a1e7d8b4340",
   content: bundledJs,
-  info: `适配《命定之诗与黄昏之歌》v4.3.4（${TAG}）。内置十国、42 座城邦、三万年因果树与百年血谱。默认按新回复托管编年，优先独立 API，其次酒馆主连接。支持平行入侵、位面时差、回溯与未来逆流。`,
+  info: `适配《命定之诗与黄昏之歌》v4.3.4（${TAG}）。内置十国、42 座城邦、三万年因果树与百年血谱。支持改制、亡国、复国、原创国家和楼层回退。默认主世界书动态反哺，可切纯内存。按新回复托管编年，优先独立 API，其次酒馆主连接。支持平行入侵、位面时差、回溯与未来逆流。`,
   button: {
     enabled: true,
     buttons: [
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 编年史同一年排序全面精确到天（年→原典序章→月→日→同日序号）；大幅放宽事件详史（280–600字，保留上限1200字）及国史/关系/扩写输出篇幅，不再把精彩长文拦腰砍断。`,
+  notes: `${TAG} · 支持改制、旧朝归档、城邦移交与复国。亲历国史自动补全，主书按需反哺，可切纯内存。楼层镜像支持回退和清理，建档格式错误纠正一次。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

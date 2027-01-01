@@ -1,5 +1,5 @@
 // src/bootstrap.js
-// 《虚海纪年仪 · AETHER CHRONICLE v3.0》TavernHelper / SillyTavern 宿主桥接与幂等热更层
+// 《虚海纪年仪 · AETHER CHRONICLE v5.0》TavernHelper / SillyTavern 宿主桥接与幂等热更层
 
 (() => {
   "use strict";
@@ -19,6 +19,10 @@
       if (name === "getVariables" && typeof getVariables === "function") return getVariables;
       if (name === "updateVariablesWith" && typeof updateVariablesWith === "function") return updateVariablesWith;
       if (name === "getChatMessages" && typeof getChatMessages === "function") return getChatMessages;
+      if (name === "setChatMessages" && typeof setChatMessages === "function") return setChatMessages;
+      if (name === "updateWorldbookWith" && typeof updateWorldbookWith === "function") return updateWorldbookWith;
+      if (name === "getChatWorldbookName" && typeof getChatWorldbookName === "function") return getChatWorldbookName;
+      if (name === "EjsTemplate" && typeof EjsTemplate !== "undefined") return EjsTemplate;
       if (name === "getLastMessageId" && typeof getLastMessageId === "function") return getLastMessageId;
       if (name === "injectPrompts" && typeof injectPrompts === "function") return injectPrompts;
       if (name === "uninjectPrompts" && typeof uninjectPrompts === "function") return uninjectPrompts;
@@ -38,6 +42,7 @@
     } catch (_) {}
     if (hostWin.TavernHelper && hostWin.TavernHelper[name] !== undefined) return hostWin.TavernHelper[name];
     if (name === "Mvu" && hostWin.Mvu) return hostWin.Mvu;
+    if (name === "EjsTemplate" && hostWin.EjsTemplate) return hostWin.EjsTemplate;
     if (name === "tavern_events" && hostWin.tavern_events) return hostWin.tavern_events;
     return null;
   }
@@ -121,7 +126,227 @@
     for (const cancel of [...ownCalls.values()]) cancel();
   }
   const clearMemory = () => { memory = null; };
+  const BOOK_PREFIX = "[虚海纪年仪]";
+  const messageOption = id => ({ type: "message", message_id: id });
+  let disposed = false, busyDepth = 0, settling = false, settleTimer, cleaned = false;
+  let activeBook = null, lastBookSignature = "", lastPrune = null;
+  function isMvuBusy() {
+    try { return busyDepth > 0 || settling || !!getThApi("Mvu")?.isDuringExtraAnalysis?.(); }
+    catch (_) { return busyDepth > 0 || settling; }
+  }
+  function aiFloors(limit = 3) {
+    const chat = readChat(), found = [];
+    for (let i = chat.length - 1; i >= 0 && found.length < limit; i--) {
+      const m = chat[i];
+      if (!visible(m) || m.is_user || (m.role && m.role !== "assistant") || !bodyOf(m)) continue;
+      found.push(m.message_id ?? i);
+    }
+    return found;
+  }
+  function floorToken() {
+    const chat = readChat(), m = chat.at(-1);
+    return JSON.stringify([getChatIdSafe(), chat.length, m?.swipe_id, AETHER_ENGINE_MODULE.fastHash(bodyOf(m))]);
+  }
+  async function floorData(id) {
+    const opt = messageOption(id);
+    const mvu = getThApi("Mvu");
+    let data;
+    try { data = await mvu?.getMvuData?.(opt); } catch (_) {}
+    if (data?.aether_chronicle) return data;
+    return (await getThApi("getVariables")?.(opt)) || data || {};
+  }
+  async function readFloorArchive() {
+    const token = floorToken();
+    for (const id of aiFloors()) {
+      let archive;
+      try { archive = (await floorData(id)).aether_chronicle; } catch (_) { continue; }
+      if (disposed || token !== floorToken()) return null;
+      if (archive?.world && (!archive.world.chatId || archive.world.chatId === getChatIdSafe())) {
+        return AETHER_ENGINE_MODULE.deepClone(archive);
+      }
+    }
+    return null;
+  }
+
+  // 普通楼层用变量事务。只有未选中的 Swipe 也有存档时才提交仅含 swipes_data 的局部更新。
+  async function removeFloorKeys(from, to, current) {
+    const update = getThApi("updateVariablesWith");
+    const getMessages = getThApi("getChatMessages"), setMessages = getThApi("setChatMessages");
+    const check = () => {
+      if (!current() || isMvuBusy()) throw new Error("楼层已变化或 MVU 正在更新，清理已中止");
+    };
+    // 长聊天按区段查找带镜像的楼层，只有确实有本插件数据的楼层才提交更新。
+    const owns = data => data && Object.hasOwn(data, "aether_chronicle");
+    for (let start = from; start <= to; start += 64) {
+      check();
+      const end = Math.min(start + 63, to);
+      const rows = new Map();
+      if (getMessages) {
+        try {
+          const page = getMessages(`${start}-${end}`, { include_swipes: true });
+          for (const row of page || []) rows.set(row.message_id, row);
+        } catch (_) { /* 旧版宿主可退回逐层读取。 */ }
+      }
+      for (let id = start; id <= end; id++) {
+        let row = rows.get(id);
+        if (!row && getMessages) {
+          try { row = getMessages(id, { include_swipes: true })?.find(m => m.message_id === id); }
+          catch (_) { /* 仍可读取当前选项的顶层变量。 */ }
+        }
+        const swipes = row?.swipes_data;
+        if (Array.isArray(swipes) && swipes.some((data, i) => i !== row.swipe_id && owns(data))) {
+          check();
+          if (!setMessages) throw new Error("宿主无法清理未选中的 Swipe 变量");
+          // 逐次提交前再取当前变量，避免使用先前区段里的旧值覆盖相邻字段。
+          const fresh = getMessages(id, { include_swipes: true })?.find(m => m.message_id === id);
+          if (!Array.isArray(fresh?.swipes_data)) throw new Error("无法确认当前 Swipe 变量");
+          const swipes_data = fresh.swipes_data.map(data => {
+            if (!owns(data)) return data;
+            const { aether_chronicle, ...rest } = data;
+            return rest;
+          });
+          await setMessages([{ message_id: id, swipes_data }], { refresh: "none" });
+          continue;
+        }
+        const data = swipes?.[row?.swipe_id] ?? row?.data ?? await floorData(id);
+        if (!owns(data)) continue;
+        check();
+        if (!update) throw new Error("宿主缺少楼层变量更新接口");
+        await update(vars => {
+          check();
+          const next = { ...vars };
+          delete next.aether_chronicle;
+          return next;
+        }, messageOption(id));
+      }
+    }
+  }
+  async function purgeFloorArchives() {
+    const token = floorToken();
+    lastPrune = null;
+    await removeFloorKeys(0, readChat().length - 1, () => !disposed && token === floorToken());
+  }
+  async function commitFloorArchive(world, bundle, retentionFloors = 15, isCurrent = () => true) {
+    const update = getThApi("updateVariablesWith");
+    const [id] = aiFloors(1), chat = getChatIdSafe(), token = floorToken();
+    const valid = () => !disposed && !cleaned && isCurrent() && world.chatId === chat && floorToken() === token;
+    if (!update || id == null || !valid() || isMvuBusy()) return false;
+    const archive = { world: AETHER_ENGINE_MODULE.deepClone(world), prompt: bundle, updatedAt: Date.now(), version: "5.0.0" };
+    let saved = false;
+    await update(vars => {
+      if (!valid() || isMvuBusy()) return vars;
+      saved = true;
+      return { ...vars, aether_chronicle: archive };
+    }, messageOption(id));
+    if (!saved || !valid() || isMvuBusy()) return false;
+    const cutoff = id - Math.max(1, Math.trunc(retentionFloors) || 15);
+    const start = lastPrune?.chat === chat && lastPrune.end <= cutoff ? lastPrune.end + 1 : 0;
+    await removeFloorKeys(start, cutoff, valid);
+    lastPrune = { chat, end: cutoff };
+    return valid();
+  }
+  function primaryBook() {
+    try { return getThApi("getCharWorldbookNames")?.("current")?.primary || ""; }
+    catch (_) { return ""; }
+  }
+  function supportsTemplates() {
+    try {
+      const ejs = getThApi("EjsTemplate"), features = ejs?.getFeatures?.();
+      return !!ejs && features?.enabled !== false && features?.generate_enabled !== false &&
+        !features?.sandbox && typeof getThApi("updateWorldbookWith") === "function";
+    } catch (_) { return false; }
+  }
+
+  // 只在本实例仍运行、主书未换且宿主已确认保存时解读镜像。模板本身不含任何聊天史料。
+  function readActivePrompt() {
+    if (!activeBook || disposed || cleaned || activeBook.chat !== getChatIdSafe() || activeBook.name !== primaryBook()) return null;
+    const [id] = aiFloors(1);
+    if (id == null) return null;
+    const opt = messageOption(id);
+    const archive = getThApi("getVariables")?.(opt)?.aether_chronicle || getThApi("Mvu")?.getMvuData?.(opt)?.aether_chronicle;
+    return archive?.world?.chatId === activeBook.chat ? archive : null;
+  }
+  const ownEntry = e => String(e?.name || "").startsWith(BOOK_PREFIX);
+  function dynamicTemplate(kind, id) {
+    // id 只作为 JSON 字符串常量使用，封住模板结束符和宿主宏。
+    const key = JSON.stringify(String(id || "")).replace(/[<>{}%]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    const path = kind === "overview" ? "?.overview" : kind === "temporal" ? "?.temporal" : `?.${kind}?.[${key}]?.text`;
+    return `<%- (() => { try { const aether_chronicle = typeof window !== "undefined" && window.__aetherChronicleArchive?.(); const text = aether_chronicle?.prompt${path}; return typeof text === "string" ? text : ""; } catch { return ""; } })() %>`;
+  }
+  function worldbookPlan(bundle, opts) {
+    const rows = [["现世概况与法则", "constant", [], "overview"]];
+    if (bundle.temporal && String(bundle.temporal).trim()) {
+      rows.push(["时空异动与战局", "constant", [], "temporal"]);
+    }
+    for (const p of Object.values(bundle.polities)) rows.push(["政权·" + p.name, opts.polityTrigger === "constant" ? "constant" : "selective", p.keys, "polities", p.id]);
+    if (opts.enableCharEntries !== false) for (const c of Object.values(bundle.characters)) rows.push(["人物·" + c.name, "selective", c.keys, "characters", c.id]);
+    return rows.map(([title, type, keys, kind, id], i) => ({
+      name: BOOK_PREFIX + title, enabled: true,
+      strategy: { type, keys, keys_secondary: { logic: "and_any", keys: [] }, scan_depth: "same_as_global" },
+      content: dynamicTemplate(kind, id),
+      position: { type: "after_character_definition", role: "system", depth: 4, order: 99700 + i },
+      probability: 100, recursion: { prevent_incoming: true, prevent_outgoing: true, delay_until: null },
+      effect: { sticky: null, cooldown: null, delay: null }
+    }));
+  }
+  async function purgeWorldbookEntries() {
+    activeBook = null;
+    lastBookSignature = "";
+    const name = primaryBook(), update = getThApi("updateWorldbookWith");
+    if (!name) return;
+    const get = getThApi("getWorldbook");
+    if (get) {
+      let book;
+      try { book = await get(name); } catch (_) { /* 仍可通过原子更新核对前缀。 */ }
+      if (Array.isArray(book) && !book.some(ownEntry)) return;
+    }
+    if (!update) throw new Error("宿主缺少世界书更新接口");
+    if (disposed || name !== primaryBook()) throw new Error("主世界书已切换");
+    const book = await update(name, entries => {
+      if (disposed || name !== primaryBook()) throw new Error("主世界书已切换");
+      return entries.filter(e => !ownEntry(e));
+    });
+    if (Array.isArray(book) && book.some(ownEntry)) throw new Error("主世界书仍有纪年仪条目");
+  }
+  async function syncWorldbookEntries(bundle, opts, current = () => true) {
+    const name = primaryBook(), chat = getChatIdSafe();
+    const valid = () => current() && !disposed && !cleaned && !isMvuBusy() && chat === getChatIdSafe() && name === primaryBook();
+    if (!name || !valid() || opts.promptMode !== "worldbook") return false;
+    if (!supportsTemplates()) {
+      // 曾经启用的 EJS 停用后，不让原始模板出现在下一次提示中。
+      if (getThApi("getWorldbook") && getThApi("updateWorldbookWith")) await purgeWorldbookEntries();
+      return false;
+    }
+    const planned = worldbookPlan(bundle, opts);
+    const signature = JSON.stringify([name, planned]);
+    if (signature !== lastBookSignature) {
+      const updated = await getThApi("updateWorldbookWith")(name, entries => {
+        if (!valid()) return entries;
+        const old = new Map(entries.filter(ownEntry).map(e => [e.name, e.uid]));
+        let next = entries.reduce((n, e) => Math.max(n, Number(e.uid) || 0), 0);
+        const rest = entries.filter(e => !ownEntry(e));
+        for (const row of planned) rest.push({ ...row, uid: old.get(row.name) ?? ++next });
+        return rest;
+      });
+      if (!valid()) return false;
+      const actual = Array.isArray(updated) ? updated : await getThApi("getWorldbook")?.(name);
+      if (!valid() || !Array.isArray(actual) || !planned.every(row =>
+        actual.some(e => e.name === row.name && e.enabled && e.content === row.content))) return false;
+      lastBookSignature = signature;
+    }
+    // 当前角色的主书本身就是绑定来源，聊天专属书与全局书可同时激活。
+    if (!valid() || !supportsTemplates()) return false;
+    activeBook = { name, chat };
+    if (!readActivePrompt()?.prompt?.overview) { activeBook = null; return false; }
+    tavernBridge.uninjectPrompts([AETHER_ENGINE_MODULE.PROMPT_ID]);
+    return true;
+  }
+
   const tavernBridge = {
+    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, isMvuBusy, floorToken,
+    bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() && activeBook.name === primaryBook() && supportsTemplates(),
+    suspendBook() { activeBook = null; },
+    stopMirroring() { cleaned = true; activeBook = null; cancelOwnCalls(); },
     preview: hostWin.__aetherPreview === true,
     get(name) {
       const fn = getThApi(name);
@@ -142,84 +367,7 @@
       };
     },
     getPromptMemory() {
-      const parts = [];
-      if (memory?.chatId === getChatIdSafe() && memory.text) parts.push(memory.text);
-      // 顺带自动嗅探 SillyTavern extensionPrompts（兼容各类记忆/总结/数据库注入插件，跳过本插件自身）
-      try {
-        const extPrompts = getStContext()?.extensionPrompts;
-        if (extPrompts && typeof extPrompts === "object") {
-          for (const [key, entry] of Object.entries(extPrompts)) {
-            if (!key || /aether_chronicle/i.test(key)) continue;
-            const val = typeof entry === "string" ? entry : entry?.value;
-            if (!val || typeof val !== "string" || val.trim().length < 24) continue;
-            if (/memory|summary|summarize|recap|note|acu|shujuku|db|table|chronicle|history|world|lore|纪要|总结|摘要|表格|数据库|前情|记忆/i.test(key + " " + val.slice(0, 120))) {
-              const cleaned = AETHER_ENGINE_MODULE.cleanStory(val).slice(0, 3500);
-              if (cleaned && !parts.some(p => p.includes(cleaned.slice(0, 80)))) {
-                parts.push(`[扩展记忆·${key}] ${cleaned}`);
-              }
-            }
-          }
-        }
-      } catch (_) {}
-      return parts.join("\n\n").slice(0, 10000);
-    },
-    // 自动只读抓取「龙血玄黄·数据库（AlbusKen/shujuku / AutoCardUpdaterAPI）」整表数据
-    async readShujukuDatabase() {
-      const empty = { detected: false, via: "", tableCount: 0, rowCount: 0, tableNames: [], text: "" };
-      const acu = (() => {
-        try { if (hostWin.AutoCardUpdaterAPI) return hostWin.AutoCardUpdaterAPI; } catch (_) {}
-        try { if (typeof AutoCardUpdaterAPI !== "undefined") return AutoCardUpdaterAPI; } catch (_) {}
-        return null;
-      })();
-      let raw = null, via = "";
-      if (acu) {
-        try {
-          if (typeof acu.exportTableAsJson === "function") {
-            const res = acu.exportTableAsJson();
-            if (res && typeof res === "object" && Object.keys(res).length) { raw = res; via = "AutoCardUpdaterAPI"; }
-          }
-        } catch (_) {}
-        if (!raw && typeof acu.exportTableSnapshotsAtMessages === "function") {
-          try {
-            const last = getLastMsgIdSafe();
-            if (typeof last === "number" && last >= 0) {
-              const snap = await acu.exportTableSnapshotsAtMessages([last]);
-              const data = snap?.snapshots?.[0]?.data || snap?.data;
-              if (data && typeof data === "object" && Object.keys(data).length) { raw = data; via = "龙血数据库快照"; }
-            }
-          } catch (_) {}
-        }
-      }
-      // 兜底：若数据库全局对象尚未挂载，从聊天楼层与 chatMetadata 只读扫描 TavernDB_ACU_* 字段
-      if (!raw) {
-        try {
-          const ctx = getStContext();
-          const candidates = [];
-          if (Array.isArray(ctx?.chat)) {
-            for (let i = ctx.chat.length - 1; i >= Math.max(0, ctx.chat.length - 40); i--) {
-              const m = ctx.chat[i];
-              if (!m || typeof m !== "object") continue;
-              for (const k of ["TavernDB_ACU_Data", "TavernDB_ACU_IndependentData", "TavernDB_ACU_SummaryData", "TavernDB_ACU_IsolatedData"]) {
-                if (m[k] && typeof m[k] === "object") candidates.push(m[k]);
-              }
-              if (candidates.length) break;
-            }
-          }
-          const meta = ctx?.chatMetadata;
-          if (!candidates.length && meta && typeof meta === "object") {
-            for (const [k, v] of Object.entries(meta)) {
-              if (/TavernDB_ACU/i.test(k) && v && typeof v === "object") candidates.push(v);
-            }
-          }
-          if (candidates.length) {
-            raw = Object.assign({}, ...candidates);
-            via = "聊天存档 TavernDB_ACU";
-          }
-        } catch (_) {}
-      }
-      if (!raw) return empty;
-      const parsed = AETHER_ENGINE_MODULE.extractShujukuMemory(raw, 22000);
-      return { ...parsed, via };
+      return memory?.chatId === getChatIdSafe() ? memory.text || "" : "";
     },
     // 自动只读抓取当前启用的世界书（分桶智能防挤占：绝不让数百条 ACU 纪要或超长系统规则挤爆 10 大势力与世界设定！）
     async _collectActiveWorldbookEntries() {
@@ -228,6 +376,10 @@
         const charBooks = getThApi("getCharWorldbookNames")?.("current");
         if (charBooks?.primary) names.add(charBooks.primary);
         if (Array.isArray(charBooks?.additional)) charBooks.additional.forEach(n => n && names.add(n));
+      } catch (_) {}
+      try {
+        const book = getThApi("getChatWorldbookName")?.("current");
+        if (book) names.add(book);
       } catch (_) {}
       try {
         const globalBooks = getThApi("getGlobalWorldbookNames")?.();
@@ -245,7 +397,7 @@
       } catch (_) {}
 
       const getBook = getThApi("getWorldbook");
-      const loadWi = ctx?.loadWorldInfo || hostWin.loadWorldInfo;
+      const loadWi = ctx?.loadWorldInfo;
       const rawEntries = [];
       const seenKeys = new Set();
       const pushItems = (bookName, items) => {
@@ -253,6 +405,7 @@
         for (const it of items) {
           if (!it || it.disable === true || it.enabled === false) continue;
           const title = String(it.name || it.comment || "").trim();
+          if (ownEntry(it) || /^(?:\[虚海纪年仪\]|国策档案[-·]|(?:\[)?(?:ACU|TavernDB)[_\]·-]|(?:\[)?(?:任务助手|命定任务助手)[\]·-])/i.test(title)) continue;
           const content = String(it.content || "").trim();
           if (!content || content.length < 16) continue;
           // 排除本插件、纯样式/脚本/越狱、MVU变量日志、系统控制/快捷功能/工坊注册表等非世界观设定噪声
@@ -260,11 +413,11 @@
           const dedupKey = `${bookName}:${title}:${content.slice(0, 40)}`;
           if (seenKeys.has(dedupKey)) continue;
           seenKeys.add(dedupKey);
-          const keys = Array.isArray(it.keys) ? it.keys : (Array.isArray(it.key) ? it.key : []);
+          const keys = it.strategy?.keys || it.keys || it.key || [];
           rawEntries.push({
             bookName,
             title,
-            keys: keys.map(k => String(k || "").trim()).filter(Boolean),
+            keys: (Array.isArray(keys) ? keys : []).map(k => String(k || "").trim()).filter(Boolean),
             constant: Boolean(it.constant || it.strategy?.type === "constant"),
             content: AETHER_ENGINE_MODULE.cleanStory(content)
           });
@@ -319,19 +472,17 @@
         ]);
       } catch (_) {}
     },
-    clearScriptSettings() {
-      try {
-        const upd = getThApi("updateVariablesWith");
-        if (typeof upd === "function") {
-          return Promise.resolve(upd(v => {
-            if (!v || typeof v !== "object") return v;
-            const next = { ...v };
-            delete next.ac_settings;
-            return next;
-          }, { type: "script" })).catch(() => {});
-        }
-      } catch (_) {}
-      return Promise.resolve();
+    async clearScriptSettings() {
+      const upd = getThApi("updateVariablesWith");
+      if (!upd) return;
+      for (const [type, key] of [["script", "ac_settings"], ["chat", "ac_world_pulse"]]) {
+        if (!Object.hasOwn(tavernBridge.getVariables({ type }), key)) continue;
+        await upd(v => {
+          const next = { ...v };
+          delete next[key];
+          return next;
+        }, { type });
+      }
     },
     async countTokens(text) {
       const ctx = getStContext();
@@ -360,7 +511,7 @@
     },
     async loadScriptTagInIframe(url, timeoutMs = 9000) {
       const bust = url + (url.includes("?") ? "&" : "?") + "_t=" + Date.now();
-      // 优先使用原生动态 ES Module import()（与《命定任务助手》同源机制，0 CORS 拦截、0 unsafe-eval 依赖！）
+      // 在本脚本的作用域内加载新版本。
       try {
         await Promise.race([
           import(/* webpackIgnore: true */ bust),
@@ -423,30 +574,6 @@
       if (typeof upd === "function") return upd(fn, opt);
       return null;
     },
-    // 合规反向联动《命定任务助手》v3.20+ 公开事件链钩子（仅管理本插件 ac_wq_* 命名空间键，绝不覆盖其他插件或碰 stat_data）
-    syncQuestAssistantHooks(ownHooksMap) {
-      const upd = getThApi("updateVariablesWith");
-      if (typeof upd !== "function") return Promise.resolve(false);
-      return Promise.resolve(upd(vars => {
-        const next = (vars && typeof vars === "object") ? { ...vars } : {};
-        let cur = next.qa_event_hooks;
-        if (typeof cur === "string") {
-          try { cur = JSON.parse(cur); } catch (_) { cur = {}; }
-        }
-        const merged = (cur && typeof cur === "object" && !Array.isArray(cur)) ? { ...cur } : {};
-        for (const k of Object.keys(merged)) {
-          if (k.startsWith("ac_wq_")) delete merged[k];
-        }
-        if (ownHooksMap && typeof ownHooksMap === "object") {
-          for (const [k, v] of Object.entries(ownHooksMap)) {
-            if (k.startsWith("ac_wq_") && v && typeof v === "object") merged[k] = v;
-          }
-        }
-        if (Object.keys(merged).length) next.qa_event_hooks = merged;
-        else if ("qa_event_hooks" in next) delete next.qa_event_hooks;
-        return next;
-      }, { type: "chat" })).then(() => true).catch(() => false);
-    },
     injectPrompts(prompts, options) {
       const fn = getThApi("injectPrompts");
       if (typeof fn === "function") return fn(prompts, options);
@@ -461,7 +588,7 @@
       const msgId = getLastMsgIdSafe();
       const opt = { type: "message", message_id: msgId };
       const mvu = await resolveMvu();
-      if (!disposed) monitorVariables(mvu?.events?.VARIABLE_UPDATE_ENDED);
+      if (!disposed) monitorVariables(mvu?.events);
       let stat;
       try { stat = (await mvu?.getMvuData(opt))?.stat_data; } catch (_) {}
       const missing = () => !stat || !Object.keys(stat).length;
@@ -539,6 +666,24 @@
         }
       } catch (_) {}
       return "";
+    },
+    // 安全填入酒馆输入框（绝不自动发送、绝不篡改任何聊天记录正文！）
+    fillChatInput(text, opts = {}) {
+      const value = String(text || "").trim();
+      if (!value) return false;
+      try {
+        const ta = hostWin.document.getElementById("send_textarea");
+        if (!ta) return false;
+        const prev = String(ta.value || "").trim();
+        ta.value = opts.append && prev ? prev + "\n" + value : value;
+        ta.dispatchEvent(new hostWin.Event("input", { bubbles: true }));
+        ta.dispatchEvent(new hostWin.Event("change", { bubbles: true }));
+        ta.focus();
+        try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (_) {}
+        return true;
+      } catch (_) {
+        return false;
+      }
     }
   };
 
@@ -591,27 +736,46 @@
   bindEvent(tEv.GENERATION_AFTER_COMMANDS || "generation_after_commands", external(() => app.handleGenerationStart()));
   bindEvent(tEv.GENERATION_ENDED || "generation_ended", external(() => app.handleGenerationEnded(true)));
   bindEvent(tEv.GENERATION_STOPPED || "generation_stopped", external(() => app.handleGenerationEnded(false)));
-  bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => { cancelOwnCalls(); clearMemory(); app.handleChatChanged(); });
+  bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => {
+    busyDepth = 0; settling = false; clearTimeout(settleTimer);
+    activeBook = lastPrune = null; lastBookSignature = "";
+    cancelOwnCalls(); clearMemory(); app.handleChatChanged();
+  });
   for (const ev of [tEv.MESSAGE_DELETED || "message_deleted", tEv.MESSAGE_SWIPED || "message_swiped", tEv.MESSAGE_EDITED || "message_edited"]) {
-    bindEvent(ev, () => { cancelOwnCalls(); clearMemory(); app.handleHistoryChanged(); });
+    bindEvent(ev, () => { activeBook = lastPrune = null; cancelOwnCalls(); clearMemory(); app.handleHistoryChanged(); });
   }
   const variableEvents = new Set();
-  function monitorVariables(ev) {
-    if (!ev || variableEvents.has(ev)) return;
-    variableEvents.add(ev);
-    bindEvent(ev, () => app.safeSyncMvu());
+  function monitorVariables(events) {
+    const on = (ev, handler) => {
+      if (!ev || variableEvents.has(ev)) return;
+      variableEvents.add(ev);
+      bindEvent(ev, handler);
+    };
+    on(events?.VARIABLE_UPDATE_STARTED, () => { busyDepth++; });
+    on(events?.VARIABLE_UPDATE_ENDED, (after, before) => {
+      if (!cleaned && app.mirroring() && before?.aether_chronicle && after && typeof after === "object" && !after.aether_chronicle) {
+        try { after.aether_chronicle = before.aether_chronicle; } catch (_) {}
+      }
+      busyDepth = Math.max(0, busyDepth - 1);
+      settling = true;
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        settling = false;
+        if (!disposed && !cleaned) app.safeSyncMvu();
+      }, 180);
+    });
   }
-  monitorVariables("VARIABLE_UPDATE_ENDED");
-  monitorVariables(tEv.VARIABLE_UPDATE_ENDED);
-  monitorVariables(getThApi("Mvu")?.events?.VARIABLE_UPDATE_ENDED);
-  let disposed = false;
-  resolveMvu().then(mvu => {
-    if (!disposed) monitorVariables(mvu?.events?.VARIABLE_UPDATE_ENDED);
-  }).catch(() => {});
+  monitorVariables({ VARIABLE_UPDATE_STARTED: "VARIABLE_UPDATE_STARTED", VARIABLE_UPDATE_ENDED: "VARIABLE_UPDATE_ENDED" });
+  monitorVariables(tEv);
+  monitorVariables(getThApi("Mvu")?.events);
+  resolveMvu().then(mvu => { if (!disposed) monitorVariables(mvu?.events); }).catch(() => {});
 
   const disposeAll = () => {
     if (disposed) return;
     disposed = true;
+    clearTimeout(settleTimer);
+    activeBook = null;
+    if (hostWin.__aetherChronicleArchive === readActivePrompt) delete hostWin.__aetherChronicleArchive;
     while (unsubs.length) {
       try { unsubs.pop()(); } catch (_) {}
     }
@@ -626,6 +790,7 @@
     }
   };
 
+  hostWin.__aetherChronicleArchive = readActivePrompt;
   hostWin.__aetherChronicleDispose = disposeAll;
   hostWin.__aetherChronicleOpen = () => app.openPanel();
   hostWin.addEventListener("pagehide", disposeAll);

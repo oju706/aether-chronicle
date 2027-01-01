@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v4.1.0 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v5.0.0 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -15,12 +15,13 @@ const preview = fs.readFileSync(path.join(dir, "preview.html"), "utf8");
 assert(pkg.type === "script" && pkg.content === bundled && pkg.name.includes(curTag), "离线包 JSON 文件名、脚本名与 JS 一致");
 assert(preview.includes(`aether-chronicle-${curTag}.js`), `preview.html 引用 ${curTag}`);
 new Function(bundled);
-assert(!/window\.(prompt|confirm|alert)\(/.test(bundled), "0 原生弹窗");
-assert(!/requestAnimationFrame\(/.test(bundled), "0 常驻 RAF");
+assert(!/(?:^|[^\w$])(?:alert|confirm|prompt)\s*\(/.test(bundled), "0 原生弹窗");
+assert(!/\brequestAnimationFrame\b/.test(bundled), "0 RAF");
 assert(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(bundled), "0 系统 Emoji");
+assert(!/qa_event_hooks|AutoCardUpdaterAPI/.test(bundled),"生产脚本不挂载外部扩展协议");
 assert(!bundled.includes("酒馆主连接 · 零配置"), "保持极简直填 API 无三选一下拉");
 assert(!bundled.includes("OpenAI 兼容中转站") && !bundled.includes("Google Gemini"), "API 配置提示语中性无厂商/中转站字样");
-console.log("[PASS] 1. v4.1.0 产物契约与全项卫生校验通过");
+console.log("[PASS] 1. v5.0.0 产物契约与全项卫生校验通过");
 
 const ctx = vm.createContext({
   console, Math, Date, JSON, Set, Map, Array, Object, Number, String, Boolean,
@@ -92,7 +93,7 @@ const afterLusLeaders = demo.polities.find(p => p.id === "lusentia").leaders.map
 assert(afterLusLeaders.join(",") === beforeLusLeaders.join(",") && !afterLusLeaders.includes("瓦伦丁·铁冠"), "防错配护栏成功拦截把别国角色写成该国领导人的错误");
 console.log(`[PASS] 2D. 全量 AI 提示词必带诸国完整设定卷宗 + 防跨国错配国家领导人护栏验证通过`);
 
-// 3. 每次更新同步自动续写每个国家的历史沿革（nationLogs + 诸国风云全覆盖 + 外交/任务线联动）
+// 3. 国史仅追加有依据的变动
 const beforeLens = Object.fromEntries(demo.polities.map(p => [p.id, (p.historyChain || []).length]));
 const rebuildRes = E.applyMidgameRebuild(demo, {
   nationLogs: [
@@ -107,9 +108,10 @@ const beforeSeason = Object.fromEntries(demo.polities.map(p => [p.id, (p.history
 const turn = E.simulateWorldPoliticsTurnLocally(demo);
 E.applyWorldPoliticsTurn(demo, turn);
 for (const p of demo.polities) {
-  assert(p.historyChain.length > beforeSeason[p.id], `诸国风云推演后，每个国家（${p.name}）都应同步新增一条当季国史！`);
+  const involved = turn.actions.some(a => [a.fromId, a.toId].includes(p.id));
+  assert(involved ? p.historyChain.length > beforeSeason[p.id] : p.historyChain.length === beforeSeason[p.id], p.name + " 季报只写涉事国家");
 }
-console.log(`[PASS] 3. 每国自动续写国史验证（全部 ${demo.polities.length} 个国家在更新/季报后均自动续写专属国史）`);
+console.log("[PASS] 3. 亲历国史与诸国风云仅记录实际变动");
 
 // 4. 校验每回合提示词包含 nationLogs + 客观人设防 OOC + 3500 甜蜜档动态省流
 const promptAuto = E.buildArchivePrompts(demo, E.archiveSources({}, "最新正文", "", "", "", "[世界书]"), { turnDrama: true });
@@ -124,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "4.1.1" && verJson.tag === "v4.1.1" && E.compareSemver("4.1.2", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.0.0" && verJson.tag === "v5.0.0" && E.compareSemver("5.0.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -208,8 +210,8 @@ assert(stTree.tiers.length >= 10 && stTree.edges.length >= 18 && stTree.unlocked
 assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="关闭虚海纪年仪"'), "顶栏包含醒目实体「关闭」按钮");
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
-// 9. v4.1.1：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v4.1.1" && bundled.includes('CURRENT_VERSION = "4.1.1"'), "运行时、安装包、清单版本一致");
+// 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
+assert(curTag === "v5.0.0" && bundled.includes('CURRENT_VERSION = "5.0.0"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -231,12 +233,12 @@ const hostReply = {
   undercurrent:{title:"港口出逃",detail:"旧账房趁夜出海。",charNames:["洛汐"]},
   questProgress:[{id:"trial",action:"advance",note:"找到税册"},{id:"trial",action:"advance",note:"重复"}]
 };
-function mockTavern(prefs = {}, init = true, prepare = () => {}) {
+function mockTavern(prefs = {}, init = true, prepare = () => {}, setup = () => {}) {
   const handlers = new Map(), timers = new Map(), calls = [], store = new Map(), nodes = [], writes = [];
   const noop = () => {};
   let timer = 0;
   const node = () => {
-    const n = { style:{setProperty:noop}, appendChild:noop, remove:noop, addEventListener:noop, removeEventListener:noop,
+    const n = { listeners:{}, setAttribute:noop, removeAttribute:noop, style:{setProperty:noop}, appendChild:noop, remove:noop, addEventListener:(k,fn)=>{ n.listeners[k]=fn; }, removeEventListener:noop,
       querySelector:()=>null,querySelectorAll:()=>[],attachShadow:()=>({appendChild:noop}) };
     nodes.push(n);
     return n;
@@ -248,7 +250,7 @@ function mockTavern(prefs = {}, init = true, prepare = () => {}) {
   prepare(start,chat);
   store.set(E.SETTINGS_KEY,JSON.stringify({autoCheckUpdate:false,...prefs}));
   store.set(E.STORAGE_PREFIX+st.chatId,JSON.stringify(start));
-  const emit = (name, payload) => handlers.get(name)?.(payload);
+  const emit = (name, ...args) => handlers.get(name)?.(...args);
   const helper = {
     eventOn:(key,fn)=>{ handlers.set(key,fn);return ()=>handlers.delete(key); },
     getVariables:opt=> opt.type === "message" ? {stat_data:{世界:{当前地点:"珍珠湾"},主角:{姓名:"旅者"},关系列表:{洛汐:{在场:true,身份:"港务官"}}}} : {},
@@ -264,9 +266,33 @@ function mockTavern(prefs = {}, init = true, prepare = () => {}) {
     SillyTavern:{getContext:()=>st},TavernHelper:helper,addEventListener:noop,removeEventListener:noop,
     localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k),key:i=>[...store.keys()][i],get length(){return store.size;}} };
   win.parent = win;
+  setup({win, helper, st, start, store, chat, writes, emit});
+  const root = () => nodes.findLast(n => n.listeners.click && n.listeners.change);
+  const storyBar = () => nodes.findLast(n => n.listeners.click && !n.listeners.change);
+  const click = (act, id="") => root().listeners.click({stopPropagation:noop,target:{
+    classList:{contains:()=>false},closest:()=>({dataset:{act,id}})}});
+  const change = (name,value) => root().listeners.change({target:{name,value}});
+  const submit = (formKind, fields = {}) => {
+    const origQ = root().querySelector;
+    root().querySelector = sel => {
+      const m = String(sel).match(/\[name="([^"]+)"\]/);
+      if (m && Object.hasOwn(fields, m[1])) {
+        const v = fields[m[1]];
+        return typeof v === "boolean" ? { checked: v, value: v ? "on" : "" } : { value: String(v) };
+      }
+      return origQ ? origQ(sel) : null;
+    };
+    try { root().listeners.submit({ preventDefault: noop, target: { dataset: { form: formKind }, querySelector: root().querySelector } }); }
+    finally { root().querySelector = origQ; }
+  };
   const launch = () => vm.runInNewContext(bundled,{window:win,document:win.document,console,URL,URLSearchParams,
     setTimeout:fn=>{ timers.set(++timer,fn);return timer; },clearTimeout:id=>timers.delete(id)});
   launch();
+  const tick = async () => {
+    await new Promise(resolve=>setImmediate(resolve));
+    for (const [id,fn] of [...timers]) if (timers.delete(id)) await fn();
+    await new Promise(resolve=>setImmediate(resolve));
+  };
   const flush = async () => {
     for (let i=0;i<12;i++) {
       await new Promise(resolve=>setImmediate(resolve));
@@ -281,7 +307,7 @@ function mockTavern(prefs = {}, init = true, prepare = () => {}) {
     chat.push({is_user:false,mes:body});
     emit("generation_ended"); emit("generation_ended");
   };
-  return {calls,st,chat,helper,emit,flush,turn,win,launch,writes,
+  return {calls,st,chat,helper,emit,flush,tick,turn,win,launch,writes,click,change,submit,storyBar,
     html:()=>nodes.map(n=>n.innerHTML).join(""), saved:()=>JSON.parse(store.get(E.STORAGE_PREFIX+"red41"))};
 }
 const host = mockTavern({autoSyncEvery:2});
@@ -310,7 +336,8 @@ assert(synced.polities.find(p=>p.id==="solentis").historyChain.some(x=>x.include
 const tied=E.getCharacterPerspectiveRelations(synced,"player").find(e=>e.otherName==="洛汐");
 assert(tied?.myView.includes("三天自证") && tied.theirView.includes("公开旧账"),"已有 MVU 关系反向写入后视角正确");
 assert(synced.worldQuests[0].stageIndex===1 && synced.npcUndercurrents.length===1 && synced.syncLogs.length===1,"任务去重、幕后暗流、调用记录同时生效");
-assert(host.writes.some(([,v])=>v.ac_world_pulse) && !host.writes.some(([,v])=>v.stat_data),"聊天变量联动且不回写原卡");
+assert(host.writes.some(([type,v])=>type==="message" && v.aether_chronicle?.version==="5.0.0") &&
+  host.writes.every(([type,v])=>type==="message" && Object.keys(v).every(k=>k==="aether_chronicle")),"只写本插件楼层顶层键");
 host.emit("message_edited");host.emit("chat_id_changed");await host.flush();
 assert(host.calls.length===1,"改楼、换档不触发生成");
 host.win.__aetherChronicleDispose();
@@ -326,11 +353,11 @@ assert(!manual.calls.length,"手动精控无后台请求");
 const bad=mockTavern();
 bad.helper.generateRaw=async options=>{bad.calls.push(options);return "不是 JSON";};
 bad.turn("珍珠湾宣布结盟。");await bad.flush();
-assert(bad.calls.length===1 && bad.saved().syncLogs[0].status==="offline","无效 JSON 仅本地修复和降级，不重试");
+assert(bad.calls.length===2 && bad.calls[1].ordered_prompts[1].content.includes("JSON 解析失败") && bad.saved().syncLogs[0].status==="offline","无效 JSON 带错重试一次后本地降级");
 for (let i=0;i<4;i++){bad.turn("珍珠湾港务官核对货单，第"+i+"次。");await bad.flush();}
-assert(bad.calls.length===2 && bad.saved().syncLogs.length===5, "连续失败两批后，三批只做本地同步");
+assert(bad.calls.length===4 && bad.saved().syncLogs.length===5, "连续失败两批后，三批只做本地同步");
 bad.turn("港口再次报关。");await bad.flush();
-assert(bad.calls.length===3, "冷却满三批后恢复一次生成");
+assert(bad.calls.length===6, "冷却结束后恢复请求及单次格式纠正");
 const rapid=mockTavern({autoSyncEvery:2});
 rapid.turn("两次紧邻回复的第一段。");rapid.turn("两次紧邻回复的第二段。");await rapid.flush();
 assert(rapid.calls.length===1 && rapid.calls[0].ordered_prompts[1].content.includes("第一段"),"连续两轮均计数，合并为一次生成");
@@ -345,7 +372,7 @@ assert(onFront.calls.length===1 && onFront.saved().dimensionalWar.active,"建档
 const malformed=mockTavern();
 malformed.helper.generateRaw=async cfg=>{malformed.calls.push(cfg);return '{"hasMajorChange":true}';};
 malformed.turn(newLordProof);await malformed.flush();
-assert(malformed.calls.length===1 && malformed.saved().syncLogs[0].status==="offline" && lookupCity(malformed.saved(),pearl).lord==="洛汐","空洞 JSON 不二次生成，改用本地任命证据");
+assert(malformed.calls.length===2 && malformed.calls[1].ordered_prompts[1].content.includes("缺少有效的 events") && malformed.saved().syncLogs[0].status==="offline" && lookupCity(malformed.saved(),pearl).lord==="洛汐","结构错误重试一次后按本地任命证据处理");
 const noConnection=mockTavern();
 delete noConnection.helper.generateRaw;
 noConnection.turn(newLordProof);await noConnection.flush();
@@ -504,9 +531,8 @@ for (const breakState of [w=>w.planes[0].rate=[0,1],w=>w.rift.stage=4,w=>w.dimen
 }
 const short41=world41();
 E.applyMidgameRebuild(short41,{events:[{title:"珍珠湾解禁",summary:"旧港恢复贸易。",polityIds:["solentis"]}]},"追更",false,{ai:true,recent:"珍珠湾今夜解禁，领主重开海关。"});
-assert(short41.chronicle.at(-1).summary.length>=180 && short41.chronicle.at(-1).summary.length<=340,"短模型回包使用同卷材料补足详史");
-assert(short41.chronicle.at(-1).summary.includes("珍珠湾今夜解禁") && short41.chronicle.at(-1).summary.includes("索伦蒂斯") &&
-  !short41.chronicle.at(-1).summary.includes("脆平和局"),"短详史优先对照本城与本国，不混入无关的全局序章");
+assert(short41.chronicle.at(-1).summary==="旧港恢复贸易。","短模型原文无额外材料拼接");
+assert(!["珍珠湾今夜解禁","索伦蒂斯","脆平和局","据地方旧档"].some(t => short41.chronicle.at(-1).summary.includes(t)),"短详史拒绝同城旧档和无关序章注水");
 const salvage41=world41(), cargoLine=E.simulateAuWorldLocally(salvage41,"au_steam");
 salvage41.branches.push(cargoLine);
 E.ensureBranchPlayable(salvage41,cargoLine);
@@ -548,7 +574,7 @@ const bigSrc = E.archiveSources({}, "正文内容".repeat(12000), "", "粘贴记
 assert(bigSrc.recent.length > 40000 && bigSrc.pasted.length > 50000 && bigSrc.worldbook.length > 60000, "合理放宽输入限制，大段正文/粘贴/世界书不再被 2万/3.2万 硬截断");
 const bigPrompt = E.buildArchivePrompts(world41(), bigSrc, { fullRebuild: true });
 assert(bigPrompt.userPrompt.indexOf("核心主源 · 近期完整 AI 正文") < bigPrompt.userPrompt.indexOf("背景设定校准参考 · 世界书"), "首次建档将玩家亲历正文置于世界书校准参考之前，杜绝输入输出跑偏");
-// 验证 v4.1.1 精确到天的同一年编年史排序 + 长篇详史不截断！
+// 验证 v5.0.0 精确到天的同一年编年史排序 + 长篇详史不截断！
 const dayW = world41();
 const richSummary = "复兴488年夏末，珍珠湾深蓝拍卖会夜宴中，各方势力围绕古精灵星冕密钥展开激烈交锋。".repeat(12); // ~480字
 E.applyMidgameRebuild(dayW, {
@@ -564,5 +590,368 @@ assert(y488[0].includes("旧英雄谢幕") && y488[1] === "三月珍珠湾初遇
 assert(dayW.chronicle.find(e => e.title === "八月雾潮夜战").summary.length >= 450, "模型输出的 480 字详史必须完整保留不被 340 字砍断");
 const desc488 = dayW.chronicle.slice().sort((a, b) => E.compareChronicleEvents(a, b, "desc")).filter(e => e.year === 488).map(e => e.title);
 assert(desc488[0] === "八月雾潮夜战" && desc488.at(-1).includes("旧英雄谢幕"), "倒序（最新在前）同样精确按天翻转，原典序章排在同年最末");
-console.log("[PASS] 9. v4.1.1 全托管、次元战争、时空双向干涉、建档拆包、精确到天排序与充裕详史篇幅全通过");
-console.log("\nALL 9 v4.1.1 VERIFICATION SUITES PASSED!");
+console.log("[PASS] 9. v5.0.0 全托管、次元战争、时空双向干涉、建档拆包、精确到天排序与充裕详史篇幅全通过");
+
+// 10. 在原典、旧档、跨国改制与真实打包桥接层上检查 v5.0 的隔离边界。
+const country = (w,id) => w.polities.find(p => p.id === id);
+const republic = world41(), court = country(republic,"lusentia");
+const charter = "每座港城各推举一名席官，任满三年即回乡复命。";
+court.leadersLocked = true;
+republic.characters.speaker = {id:"speaker", name:"莱恩", polityId:"augustum", present:true, objectiveProfile:"旧日军医，守护伤者。"};
+E.applyMidgameRebuild(republic,{polityChanges:[{id:court.id,newName:"长昼自由联邦",newRegime:"城邦合议制",customLore:charter,
+  leaders:[{name:"莱恩",title:"轮值席官",note:"守诺".repeat(60)}],powerDistribution:[{faction:"席官团",share:100,stance:"自治".repeat(55)}]}]});
+assert(court.lifecycle==="reformed" && court.leaders[0].name==="莱恩" && court.settlements[0].lord==="莱恩", "跨国新领导人可接替锁定的双王并接管首都");
+assert(court.leaders[0].note.length===120 && court.powerDistribution[0].stance.length===110,"领导人注释和执政立场保留长文");
+const oldLore = "[世界书·开局 / [势力][精灵王庭]总览]\n统治者: 艾尔瑞安\n首都: 虚构旧城\n" + "旧档有一份精灵商队的契书。".repeat(130);
+E.extractPolityWorldbookProfiles(republic,oldLore);
+E.sanitizeWorldData(republic);
+assert(court.worldbookLore.length>560 && court.worldbookLore.length<=2400 && court.leaders[0].name==="莱恩" &&
+  !court.locations.includes("虚构旧城") && court.customLore===charter,"长篇世界书归旧档，不覆盖现世主政者、制度及辖地");
+E.applyMidgameRebuild(republic,{polityChanges:[{id:court.id,manual:true,customLore:"过时的王权制度",leaders:D.INITIAL_POLITIES.find(p=>p.id===court.id).leaders}]});
+assert(court.leaders[0].name==="莱恩" && court.customLore===charter && court.settlements[0].lord==="莱恩","模型不能伪造手动编辑恢复旧王与旧制度");
+const newNation = E.addCustomPolity(republic,{name:"西汐港盟",customLore:"雾税由渡船会保管。",leaders:[{name:"棠舟",title:"会首"}]});
+E.extractPolityWorldbookProfiles(republic,"[世界书·开局 / 西汐港盟]\n统治者: 旧会首\n旧港曾交由旧会首治理。");
+assert(newNation.lifecycle==="active" && newNation.leaders[0].name==="棠舟","原创国家领导人保留");
+const past = country(republic,"solentis"), oldCount = past.settlements.length;
+E.markPolityFallen(republic,past.id,{fallenYear:491,successorName:newNation.name,fallenNote:"议会交还王印。",transferSettlementsTo:newNation.id});
+assert(past.lifecycle==="fallen" && past.fallenYear===491 && past.successorId===newNation.id &&
+  past.changed && !past.settlements.length && newNation.settlements.length===oldCount && newNation.settlements[0].lord==="棠舟","归档及移交城邦，首都旧主退场");
+E.sanitizeWorldData(republic);
+assert(!past.settlements.length && E.resolveActiveSettlement(republic,"珍珠湾").polity===newNation && !E.activePolities(republic).includes(past),"消亡旧朝不自动复建或重复持有城邦");
+assert(!E.applyDiplomacyAction(republic,past.id,court.id,"war") && !E.simulateFactionConflictLocally(republic,court.id,past.id),"亡国退出外交及战争目标");
+const emptyTurn = E.applyWorldPoliticsTurn(republic,{actions:[{fromId:past.id,toId:court.id,headline:"错误复辟",patchA:{lifecycle:"active"}}]});
+assert(!emptyTurn && past.lifecycle==="fallen","季报无法复活旧朝");
+const stamp="复兴纪元 488 年 · 7月8日", fragment="7月8日，精灵王庭凤羽派统率十", full=fragment+"艘轻舟驶入内港。"+"渡船会接收税册后，逐页复核旧账。".repeat(23);
+E.applyMidgameRebuild(republic,{events:[{title:"轻舟入港",year:488,dateLabel:stamp,summary:full,polityIds:[court.id]}]},"亲历",false,{ai:true});
+assert(court.historyChain.at(-1)===stamp+"：轻舟入港："+full && full.length>90,"按完整日期入史，超过九十字保留原文");
+court.historyChain.push("复兴488年：轻舟入港："+fragment,"复兴488年：同港另一件事："+fragment,"复兴488年：轻舟入港：手写版本");
+E.sanitizeWorldData(republic);
+assert(court.historyChain.at(-3)===stamp+"：轻舟入港："+full && court.historyChain.at(-2).endsWith(fragment) &&
+  court.historyChain.at(-1).endsWith("手写版本"), "旧档同标题、同前缀逐字补全，保留不同标题和手写异文");
+const clean = world41(), port = country(clean,"solentis"), changeCity=lookupCity(clean,pearl), rumor="税册交由公会复核。".repeat(22);
+E.applyMidgameRebuild(clean,{settlementUpdates:[{settlementId:pearl,polityId:port.id,rumor,orderDelta:5,evidence:"珍珠湾重开税关。"}]},"本地",false,{recent:"珍珠湾重开税关。"});
+assert(changeCity.rumor===rumor && port.historyChain.at(-1).includes(rumor) && !port.historyChain.at(-1).includes(changeCity.lord),"非易主的长传闻不拼领主");
+assert(E.archiveNarrative(clean,{title:"启航",summary:"珍珠湾启航。",loreAnchor:"旧档"},"王庭参战。",[])==="珍珠湾启航。" &&
+  E.archiveNarrative({summary:"异动",aftermath:"次日收市。"})==="异动。次日收市。","短事件只能衔接自身余波");
+assert(E.clipClean("原文",2)==="原文" && E.clipClean("123456。第九天的信",10)==="123456。" &&
+  E.clipClean("没有标点的一整段话",6)==="没有标点的…" && E.archiveNarrative({summary:"甲".repeat(1600)}).length===1400,"句末、回退省略号及上限生效");
+const legacyShift=world41(), legacyCourt=country(legacyShift,"lusentia");
+delete legacyCourt.lifecycle;
+Object.assign(legacyCourt,{changed:true,name:"群岛议会",regime:"议政制"});
+E.sanitizeWorldData(legacyShift);
+assert(legacyCourt.lifecycle==="reformed" && legacyCourt.leaders.length===0 &&
+  legacyCourt.settlements[0].lord==="新政权过渡执政官" && !E.compileWorldbookPromptBundle(legacyShift).polities.lusentia.text.includes("凤凰王"),
+  "v4 遗留的原典领导班子和开局历史不会被当成新政权现状");
+const oldCapital=legacyCourt.settlements[0].name, longSpecialty="沿河各坊轮流负责来船检疫。".repeat(14);
+assert(E.mergePolitySettlements(legacyShift,legacyCourt.id,[{name:oldCapital,lord:"凤凰王艾尔瑞安"},{name:"旧港",lord:"凤凰王艾尔瑞安"},
+  {name:"北渡口",lord:"漕运官",specialty:longSpecialty}])===1 && legacyCourt.settlements[0].lord==="新政权过渡执政官" &&
+  legacyCourt.settlements.at(-1).specialty===longSpecialty,"方志扩充不能改写在册城邦、扶回旧主或截断特色");
+const otherText="新政权过渡执政官在北渡口清点货物。";
+legacyShift.currentLocation="外海";
+assert(!E.compileWorldbookPromptBundle(legacyShift,{recentUserText:otherText}).overview.includes("此地为"),"远方提及的城镇不能冒充落脚点");
+const datedWorld=world41();
+E.appendPolityHistory(datedWorld,"lusentia","港税减半。",stamp);
+assert(country(datedWorld,"lusentia").historyChain.every(h=>h.startsWith("复兴纪元 488 年")) &&
+  country(datedWorld,"lusentia").historyChain.at(-1)===stamp+"：港税减半。","原典和新国史使用同一纪年格式");
+const dynasty = world41();
+E.applyMidgameRebuild(dynasty,{polityChanges:[
+  {id:"augustum",extinct:true,replacedBy:"曙光议会",transferSettlementsTo:"dawn"},
+  {id:"dawn",newName:"曙光议会",newRegime:"公议制",leaders:[{name:"云棠"}]},
+  {id:"lusentia",lifecycle:"fallen",fallenNote:"王庭解散。"},
+  {id:"karash",newStatus:"已被曙光议会取代"},
+  {id:"sahra",newStatus:"尚未覆灭"},
+  {id:"berens",newStatus:"已解体"},
+  {id:"norsgard",newName:"北地议会",newStatus:"原地更名，国祚延续"}
+]});
+assert(country(dynasty,"dawn").settlements.some(s=>s.id==="set_aug_capital" && s.lord==="云棠") &&
+  country(dynasty,"augustum").successorId==="dawn","同批后登记的新国家也可接收旧朝城邦");
+assert(country(dynasty,"lusentia").settlements[0].lord==="旧政权旧主（已退场）" && country(dynasty,"karash").successorName==="曙光议会" &&
+  country(dynasty,"berens").lifecycle==="fallen" && country(dynasty,"sahra").lifecycle==="active" &&
+  country(dynasty,"norsgard").lifecycle==="reformed","明示覆灭、状态推断、否定及自续分开处理");
+const bundle5 = E.compileWorldbookPromptBundle(republic);
+assert(Object.keys(bundle5).sort().join()==="characters,flatFallback,overview,polities,temporal" && !bundle5.polities[past.id] &&
+  bundle5.temporal==="" && bundle5.overview.includes("已覆灭政权") && bundle5.overview.includes(newNation.name) && bundle5.overview.includes("严禁") &&
+  !bundle5.overview.includes("异线渗漏") && !bundle5.overview.includes("时空异动"), "世界书合法结构，已覆灭政权只作历史，无未激活时空项");
+assert(bundle5.polities[court.id].text.includes(charter) && !bundle5.polities[court.id].text.includes("凤凰王") &&
+  bundle5.polities[newNation.id].text.includes(newNation.customLore) && bundle5.flatFallback.includes(newNation.customLore) &&
+  bundle5.polities[newNation.id].keys.includes("珍珠湾") && bundle5.characters.speaker.keys[0]==="莱恩","现世制度、城邦触发词与人物绿灯");
+for(let i=0;i<24;i++) republic.characters["c"+i]={id:"c"+i,name:"旅人"+i,objectiveProfile:"记录渡船班次。"};
+republic.characters.empty={id:"empty",name:"仅有姓名"};
+const limited=E.compileWorldbookPromptBundle(republic);
+assert(Object.keys(limited.characters).length===18 && limited.characters.speaker && !limited.characters.empty,"人物精选上限与在场优先");
+const recent5="港灯熄灭时，玩家把账册交给了云棠。";
+const calls5=[E.buildArchivePrompts(republic,E.archiveSources({},recent5)),E.buildNationStoryPrompts(republic,court.id,"","",recent5),
+  E.buildWorldPoliticsPrompts(republic,"",recent5),E.buildWorldQuestPrompts(republic,"","",recent5),E.buildNpcUndercurrentsPrompts(republic,"",recent5),
+  E.buildPolitySettlementsPrompts(republic,court,"",recent5),E.buildExpandEventPrompts(republic,republic.chronicle.at(-1),"",recent5),
+  E.buildIfOrFuturePrompts(republic,"if","雾税免征",490,"",recent5),E.buildBrainstormIfPrompts(republic,"speaker","",recent5),
+  E.buildDeepRelationsPrompts(republic,"",recent5)];
+assert(calls5.every(x=>[recent5,newNation.customLore,"轻舟入港","已覆灭政权",charter].every(k=>x.userPrompt.includes(k))),"十个生成入口携带近期正文、亲历国史、原创制度与覆灭政权禁令");
+E.restorePolityActive(republic,past.id);
+E.sanitizeWorldData(republic);
+assert(past.lifecycle==="active" && !past.settlements.length && !past.leaders.length && !past.successorId &&
+  E.compileWorldbookPromptBundle(republic).polities[past.id],"复国后重新入列，不夺回已移交城邦或擅立旧王");
+
+const branded = "[虚海纪年仪]";
+function host5({prefs={},ejs=true,primary=true,seed,extra}={}) {
+  const book0 = [{uid:41,name:"[原典]海港",enabled:true,content:"每到冬天，潮水就会涌上港务厅前的石阶。",extra:{memo:1}},
+    {uid:57,name:"国策档案-别家",enabled:true,content:"禁止进入编年正文的占位测试文字。".repeat(4)}];
+  const state = { book: [...book0], orig:JSON.stringify(book0), floors:new Map(), injected:new Map(), busy:false, edits:0 };
+  const host = mockTavern({autoCheckUpdate:false,...prefs},true,()=>{},({helper,chat,win,writes,start,store})=>{
+    const data = i => state.floors.get(i) || {stat_data:Object.freeze({世界:{当前地点:"珍珠湾"},主角:{姓名:"晏澄"}}),neighbor:{keep:"原值"}};
+    const stat = opts => opts.type==="message" ? data(opts.message_id) : {};
+    Object.assign(helper,{
+      Mvu:{getMvuData:stat,events:{VARIABLE_UPDATE_STARTED:"mvu_start",VARIABLE_UPDATE_ENDED:"mvu_end"},isDuringExtraAnalysis:()=>state.busy},
+      getVariables:stat,
+      updateVariablesWith:(fn,opt)=>{
+        const prev = stat(opt), next=fn(prev);
+        assert(opt.type==="message" && prev.stat_data===next.stat_data && prev.neighbor===next.neighbor,"变量写入只替换顶层专属键");
+        writes.push([opt.message_id,next]);state.floors.set(opt.message_id,next);return next;
+      },
+      getCharWorldbookNames:()=>({primary:primary?"主书":null,additional:["副书"]}),
+      getChatWorldbookName:()=>"聊天专书",
+      getGlobalWorldbookNames:()=>[],
+      getWorldbook:async name=>name==="主书"?state.book:[],
+      updateWorldbookWith:async (name,fn)=>{
+        assert(name==="主书","只能修改当前角色主书");
+        state.edits++;state.book=await fn(state.book);
+        return state.book;
+      },
+      injectPrompts:items=>items.forEach(p=>state.injected.set(p.id,p.content)),
+      uninjectPrompts:ids=>ids.forEach(id=>state.injected.delete(id))
+    });
+    if(ejs) helper.EjsTemplate={getFeatures:()=>({enabled:true,generate_enabled:true})};
+    if(seed) seed({state,chat,start,store,data,helper,win});
+    if(extra) extra({state,chat,helper});
+  });
+  return {...host,state};
+}
+const injectedArchive=(world)=>({world,prompt:E.compileWorldbookPromptBundle(world),version:"5.0.0",updatedAt:123});
+const host5a=host5({prefs:{retentionFloors:3},seed:({state,chat,start,data})=>{
+  chat.push({is_user:true,mes:"过桥"},{is_user:false,mes:"港灯熄灭了。"},{is_user:true,mes:"停下"});
+  const first=E.deepClone(start);first.currentEraName="灯火历";
+  first.characters.core={id:"core",name:"舟子",objectiveProfile:"专司渡运。",present:true};
+  E.markPolityFallen(first,"lusentia",{successorName:"旧海联社"});
+  state.floors.set(0,{...data(0),aether_chronicle:injectedArchive(start)});
+  state.floors.set(3,{...data(3),aether_chronicle:injectedArchive(first)});
+}});
+const rawChat=JSON.stringify(host5a.chat);
+await host5a.flush();
+const h5=host5a.state;
+assert(JSON.stringify(host5a.chat)===rawChat && host5a.saved().currentEraName==="灯火历" && !host5a.calls.length && h5.floors.get(3).aether_chronicle.version==="5.0.0" &&
+  !h5.floors.get(0).aether_chronicle && !h5.floors.has(4),"用户刚发言时回看最近 AI 镜像，楼数裁剪且不在启动请求模型");
+const externalBook=()=>JSON.stringify(h5.book.filter(e=>!e.name.startsWith(branded)));
+assert(externalBook()===h5.orig && h5.book.filter(e=>e.name.startsWith(branded+"政权·")).length===9 &&
+  h5.book.some(e=>e.name===branded+"人物·舟子") && !h5.injected.size,"主书仅维护独立前缀，保留原条目及顺序，成功后不双注入");
+const overviewEntry=h5.book.find(e=>e.name===branded+"现世概况与法则"), personEntry=h5.book.find(e=>e.name===branded+"人物·舟子");
+const evaluateEntry=(entry,win)=>vm.runInNewContext(entry.content.slice(3,-2),{window:win});
+assert(overviewEntry.strategy.type==="constant" && overviewEntry.position.order>=99700 &&
+  personEntry.strategy.type==="selective" && personEntry.recursion.prevent_incoming && personEntry.recursion.prevent_outgoing &&
+  personEntry.position.type==="after_character_definition" && personEntry.position.depth===4 &&
+  evaluateEntry(overviewEntry,host5a.win).includes("灯火历") && evaluateEntry(personEntry,host5a.win).includes("专司渡运") &&
+  evaluateEntry(overviewEntry,{})==="" && evaluateEntry(personEntry,{__aetherChronicleArchive:()=>({})})==="","蓝绿灯策略，动态模板有数据才输出，禁用和空数据静默");
+const oldMirror=h5.floors.get(3).aether_chronicle;
+const after={stat_data:Object.freeze({字段:"封存"})};
+host5a.emit("mvu_start");
+host5a.emit("mvu_end",after,{aether_chronicle:oldMirror});
+await host5a.flush();
+assert(after.aether_chronicle===oldMirror && Object.keys(after.stat_data).join()==="字段","MVU 结束时仅护航顶层镜像");
+host5a.change("polityTrigger","constant");host5a.click("char-entries");await host5a.flush();
+assert(h5.book.filter(e=>e.name.startsWith(branded+"政权·")).every(e=>e.strategy.type==="constant") &&
+  !h5.book.some(e=>e.name.startsWith(branded+"人物·")) && externalBook()===h5.orig,"切蓝灯并清除重点人物绿灯");
+host5a.chat.splice(2);
+const oldWorld=world41();oldWorld.currentEraName="删楼还原";
+h5.floors.set(1,{...h5.floors.get(3),aether_chronicle:injectedArchive(oldWorld)});
+host5a.emit("message_deleted");await host5a.flush();
+assert(host5a.saved().currentEraName==="删楼还原" && h5.book.filter(e=>e.name.startsWith(branded+"政权·")).length===10,"删楼恢复对应快照及国家条目");
+oldWorld.currentEraName="侧滑还原";
+host5a.chat[1].swipe_id=1;
+h5.floors.set(1,{...h5.floors.get(1),aether_chronicle:injectedArchive(oldWorld)});
+host5a.emit("message_swiped");await host5a.flush();
+assert(host5a.saved().currentEraName==="侧滑还原" && !host5a.calls.length,"Swipe 使用当前选项镜像且不调用模型");
+const editedChat=JSON.stringify(host5a.chat);
+host5a.change("promptMode","inject");await host5a.flush();
+assert(h5.book.length===2 && externalBook()===h5.orig && !h5.floors.get(1).aether_chronicle && h5.injected.size===1 &&
+  JSON.stringify(host5a.chat)===editedChat && evaluateEntry(overviewEntry,host5a.win)==="","切纯内存立即撤下模板与当前聊天镜像，正文零改动");
+host5a.change("promptMode","worldbook");await host5a.flush();
+assert(h5.book.length>2 && !h5.injected.size,"可恢复主书模式");
+host5a.win.localStorage.setItem("aether_chronicle_loader_cache","缓存");
+host5a.win.localStorage.setItem("neighbor","保留");
+host5a.click("purge-all");host5a.click("accept");await host5a.flush();
+assert(h5.book.length===2 && externalBook()===h5.orig && !h5.floors.get(1).aether_chronicle && !h5.injected.size &&
+  host5a.win.localStorage.length===1 && host5a.win.localStorage.getItem("neighbor")==="保留" && !host5a.win.__aetherChronicleOpen &&
+  JSON.stringify(host5a.chat)===editedChat,"彻底清理后没有重新写入或影响其他存储");
+for(const config of [{ejs:false},{primary:false},{prefs:{promptMode:"inject"}}]){
+  const fallback=host5(config);await fallback.flush();
+  assert(fallback.state.injected.size===1 && !fallback.state.edits && (config.prefs ? !fallback.writes.length : fallback.writes.length>0),
+    "不满足主书条件时自动单路内存反哺，显式纯内存跳过楼层写入");
+  fallback.win.__aetherChronicleDispose();
+}
+let pagesRead=0;
+const manyFloors=host5({seed:({chat,data,helper,state,start})=>{
+  while(chat.length<164) chat.push({is_user:chat.length%2===0,mes:"继续记录第"+chat.length+"楼"});
+  for (const id of [1,63,65,129,147,149,161]) state.floors.set(id,{...data(id),aether_chronicle:injectedArchive(start)});
+  helper.getChatMessages=range=>{
+    const [lo,hi]=String(range).split("-").map(Number);pagesRead++;
+    return chat.slice(lo,(hi??lo)+1).map((m,i)=>({...m,message_id:lo+i,swipe_id:0,swipes_data:[data(lo+i)]}));
+  };
+}});
+await manyFloors.flush();
+assert([1,63,65,129,147].every(i=>!manyFloors.state.floors.get(i).aether_chronicle) &&
+  [149,161,163].every(i=>manyFloors.state.floors.get(i).aether_chronicle) && pagesRead<16,
+  "长聊天按区段清理过期楼层，默认保留最新 AI 楼及之前十四楼范围内的快照");
+manyFloors.change("promptMode","inject");await manyFloors.flush();
+assert([...manyFloors.state.floors.values()].every(data=>!data.aether_chronicle && data.neighbor.keep==="原值"),"跨区段清理仍只移除顶层镜像");
+manyFloors.win.__aetherChronicleDispose();
+const muted5=host5({prefs:{tokenBudget:0}});
+await muted5.flush();
+assert(muted5.state.floors.get(1)?.aether_chronicle?.world && !muted5.state.edits && !muted5.state.injected.size,"关闭反哺时仍能保存最新楼层快照");
+muted5.click("budget-preset","3500");await muted5.flush();
+assert(muted5.state.book.length>2 && !muted5.state.injected.size,"恢复预算后启用主书并撤销临时注入");
+muted5.helper.EjsTemplate.getFeatures=()=>({enabled:false});
+muted5.turn("港务厅的灯亮了。");await muted5.flush();
+assert(muted5.state.injected.size===1 && JSON.stringify(muted5.state.book)===muted5.state.orig,"EJS 停用时移除失去解析能力的旧模板并退回内存");
+muted5.win.__aetherChronicleDispose();
+const waitLoad=host5({seed:({state,data,start})=>{
+  state.busy=true;
+  const prev=JSON.parse(JSON.stringify(start));prev.currentEraName="潮初纪";
+  state.floors.set(1,{...data(1),aether_chronicle:injectedArchive(prev)});
+}});
+await waitLoad.tick();
+assert(!waitLoad.writes.length && !waitLoad.calls.length,"启动遇到额外分析，先等待，禁止把本地缓存覆盖到楼层");
+waitLoad.state.busy=false;await waitLoad.flush();
+assert(waitLoad.saved().currentEraName==="潮初纪" && waitLoad.state.floors.get(1).aether_chronicle.world.currentEraName==="潮初纪","分析结束后优先恢复对应楼层");
+waitLoad.win.__aetherChronicleDispose();
+let removedSwipes=0;
+const swipePurge=host5({seed:({state,helper,data,start})=>{
+  const inactive={...data(1),aether_chronicle:injectedArchive(start)};
+  helper.getChatMessages=id=>id===1?[{message_id:1,swipe_id:0,swipes_data:[data(1),inactive]}]:[];
+  helper.setChatMessages=async (patches,opts)=>{
+    const patch=patches[0];
+    assert(patches.length===1 && Object.keys(patch).sort().join()==="message_id,swipes_data" && patch.message_id===1 && opts.refresh==="none" &&
+      patch.swipes_data.every(s=>!s.aether_chronicle) && patch.swipes_data[1].stat_data===inactive.stat_data &&
+      patch.swipes_data[1].neighbor===inactive.neighbor,"清理侧滑只提交变量，不修改楼层文字、选项或邻居");
+    state.floors.set(1,patch.swipes_data[0]);removedSwipes++;
+  };
+}});
+await swipePurge.flush();swipePurge.change("promptMode","inject");await swipePurge.flush();
+assert(removedSwipes===1 && !swipePurge.state.floors.get(1).aether_chronicle,"当前与未选中的快照同时清除");
+swipePurge.win.__aetherChronicleDispose();
+const busy5=host5();await busy5.flush();
+const oldWrites=busy5.writes.length;
+busy5.emit("mvu_start");
+busy5.turn(newLordProof);
+await busy5.tick();
+assert(!busy5.calls.length && busy5.writes.length===oldWrites,"MVU 开始时不启动生成与写入");
+busy5.state.busy=true;
+busy5.emit("mvu_end",{},{});await busy5.tick();await busy5.tick();
+assert(!busy5.calls.length && busy5.writes.length===oldWrites,"更新结束之后的额外分析仍会阻止自动追更");
+busy5.state.busy=false;
+await busy5.flush();
+assert(busy5.calls.length===1 && busy5.saved().chronicle.some(e=>e.title==="潮汐换旗") &&
+  !busy5.calls[0].ordered_prompts[1].content.includes("禁止进入编年正文的占位测试文字") &&
+  !busy5.calls[0].ordered_prompts[1].content.includes("__aetherChronicleArchive"),"落盘后自动恢复一次，排除自身与其他扩展世界书回音");
+const badManual=mockTavern();await badManual.flush();
+badManual.helper.generateRaw=async opt=>{
+  badManual.calls.push(opt);
+  return badManual.calls.length===1 ? '{"events":[{"title":"未完成","summary":"缺半截' : JSON.stringify(hostReply);
+};
+badManual.click("rebuild");await badManual.flush();
+assert(badManual.calls.length===2 && badManual.calls[1].ordered_prompts[1].content.includes("回复可能被截断") &&
+  !badManual.saved().chronicle.some(e=>e.title==="未完成") && badManual.saved().chronicle.filter(e=>e.title==="潮汐换旗").length===1,
+  "手动重读也只纠正一次，截断的前一次回复不落库");
+const correcting=mockTavern();
+correcting.helper.generateRaw=async opt=>{
+  correcting.calls.push(opt);
+  return correcting.calls.length===1 ? '{"events":[{"summary":"残缺事件"}]}' : JSON.stringify(hostReply);
+};
+correcting.turn(newLordProof);await correcting.flush();
+assert(correcting.calls.length===2 && correcting.calls[1].ordered_prompts[1].content.includes("events[0]") &&
+  correcting.saved().chronicle.filter(e=>e.title==="潮汐换旗").length===1,"结构错误精确反馈给第二次调用且只入史一次");
+assert(!/(\.stat_data|\[['"]stat_data['"]\])(?:\??\.\w+|\[[^\]]+\])*\s*=(?!=)|delete\s+[\w.]+\.stat_data|(?:window|hostWin)\.(?:fetch|Mvu|ChatCompletionService)\s*=(?!=)|\.(?:mes|message)\s*=(?!=)|\.qa_event_hooks\s*=/.test(bundled),
+  "无原卡变量、其他插件、聊天正文或全局服务覆写");
+console.log("[PASS] 10. 政权生命周期、真实国史、现世上下文、动态世界书、楼层独立镜像、MVU 礼让、重试与清理");
+
+// ===== 11. 人物国籍迁籍、过去/未来时空宿敌（含正常历史走向+变异原因）、精确到天分支、动态时空世界书与克制正文微卡 =====
+const w11 = world41();
+const freeFed = E.addCustomPolity(w11, { id: "free_fed", name: "阿斯塔利亚自由联邦", regime: "多族裔联邦议会", status: "新兴稳固", customLore: "以自由契约与多族裔共议立国。" });
+w11.characters.citizen1 = { id: "citizen1", name: "薇尔丹·澜星", polityId: "lusentia", relationToPlayer: "可靠盟友", currentHistoricalTitle: "白焰港防卫官", objectiveProfile: "守护平民。", present: true };
+w11.characters.loyalist1 = { id: "loyalist1", name: "星冕巨舟·曦凤裁决", polityId: "lusentia", relationToPlayer: "敌对宿敌", currentHistoricalTitle: "精灵王庭直辖遗产", objectiveProfile: "忠于旧王庭。", present: false };
+E.markPolityFallen(w11, "lusentia", { successorId: freeFed.id, fallenNote: "旧王庭和平让位于自由联邦。", transferSettlementsTo: freeFed.id, migrateCharacters: true });
+assert(w11.characters.citizen1.polityId === freeFed.id && w11.characters.citizen1.originPolityName.includes("精灵王庭"), "亡国自动将非敌对国民迁籍至后继国并保留原籍");
+assert(w11.characters.loyalist1.polityId === "" && w11.characters.loyalist1.allegianceNote.includes("流亡旧派"), "亡国自动将敌对旧派标为无所属流亡旧派");
+E.updateCharacterNationality(w11, "citizen1", { polityId: "berens", allegianceNote: "外派驻法环联络官" });
+assert(w11.characters.citizen1.polityId === "berens" && w11.characters.citizen1.allegianceNote === "外派驻法环联络官", "支持手动修改人物国籍并保留原籍");
+const natBundle = E.compileWorldbookPromptBundle(w11);
+assert(natBundle.characters.citizen1.text.includes("现属政权（国籍）：伯伦斯法环") && natBundle.characters.citizen1.text.includes("原属渊源："), "人物绿灯世界书正确输出国籍与原籍");
+assert(natBundle.temporal === "", "平时无活跃战局与时空宿敌时动态时空条目为空（0 Token）");
+
+// 精确到天分支检验
+const futBranch = E.simulateFutureLocally(w11, 8);
+const ifBranch = E.simulateIfLocally(w11, "若自由联邦提前与法环签下星海防务公约", w11.chronicle.at(-1));
+const auBranch = E.simulateAuWorldLocally(w11, "au_steam");
+for (const br of [futBranch, ifBranch, auBranch]) {
+  assert(/\d+月\d+日/.test(br.anchorDateLabel) && /\d+月\d+日/.test(br.targetDateLabel), "分支起止日期均精确到具体某月某日");
+  assert(br.events.every(ev => /\d+月\d+日/.test(ev.dateLabel) && ev.month >= 1 && ev.day >= 1), "分支内部所有事件节点均精确到天");
+}
+assert(!futBranch.polityOverrides.lusentia && futBranch.polityOverrides[freeFed.id], "未来推演自动排除已覆灭政权并纳入现存原创政权");
+const ivPatch = E.interveneBranchLocally(w11, ifBranch, "公开星海航道共治宪章", "hope");
+E.applyIfIntervention(w11, ifBranch, ivPatch, "公开星海航道共治宪章");
+assert(ifBranch.events.every(ev => /\d+月\d+日/.test(ev.dateLabel)), "分支因果干预推进的新事件同样精确到天");
+
+// 过去与未来时空来敌（正常历史走向 + 导致历史变异的原因 + 精确到天 + 动态世界书自动进出 + 归附改籍）
+const pastAdv = E.spawnTemporalAdversary(w11, "past", { eventId: "era_inv2", polityId: freeFed.id });
+assert(pastAdv.origin === "past" && pastAdv.normalHistory.includes("正常历史走向") && pastAdv.divergenceCause.length > 20 &&
+  /\d+月\d+日/.test(pastAdv.originDateLabel) && /\d+月\d+日/.test(pastAdv.divergenceDateLabel) && /\d+月\d+日/.test(pastAdv.arrivalDateLabel),
+  "过去来敌完整包含正常历史走向、历史变异原因与三段精确到天日期");
+assert(w11.characters[pastAdv.characterId]?.originPolityName.includes("过去时间线"), "过去来敌自动建档进人物列表并标记来源时间线");
+const activeAdvBundle = E.compileWorldbookPromptBundle(w11);
+assert(activeAdvBundle.temporal.includes("正常历史走向") && activeAdvBundle.temporal.includes("历史变异原因") && activeAdvBundle.temporal.includes(pastAdv.name),
+  "活跃时空来敌自动激活 [虚海纪年仪]时空异动与战局 动态世界书");
+E.resolveTemporalAdversary(w11, pastAdv.id, "reconciled", { polityId: freeFed.id, note: "阵前对质后认同自由联邦新秩序" });
+assert(pastAdv.status === "reconciled" && w11.characters[pastAdv.characterId].polityId === freeFed.id, "说服归附后自动更新国籍至现存政权");
+const futAdv = E.spawnTemporalAdversary(w11, "future", { branchId: futBranch.id, polityId: freeFed.id });
+assert(futAdv.origin === "future" && futAdv.normalHistory.length > 20 && futAdv.divergenceCause.length > 20 && /\d+月\d+日/.test(futAdv.arrivalDateLabel),
+  "未来来敌完整包含所属未来走向、逆流触发原因与精确到天日期");
+E.resolveTemporalAdversary(w11, futAdv.id, "defeated");
+assert(E.compileWorldbookPromptBundle(w11).temporal === "", "所有时空宿敌落幕后动态时空世界书自动清空（0 Token）");
+
+// 次元战争双界融合结局 + 动态时空世界书 + 克制正文星金微卡与 fillChatInput 验证
+let filledText = "", insertedBar = false;
+const sendTa = { value: "", focus: () => {}, setSelectionRange: () => {}, dispatchEvent: () => { filledText = sendTa.value; } };
+const sendForm = { parentNode: { insertBefore: () => { insertedBar = true; } } };
+const warHost = host5({ extra: ({}) => {} });
+const origGetById = warHost.win.document.getElementById;
+warHost.win.document.getElementById = id => id === "send_textarea" ? sendTa : id === "send_form" ? sendForm : origGetById(id);
+warHost.win.Event = class { constructor(t){ this.type = t; } };
+await warHost.flush();
+assert(!warHost.state.book.some(e => e.name === branded + "时空异动与战局"), "和平期主书不写入时空异动与战局条目");
+assert(!warHost.storyBar().innerHTML, "日常和平期正文微卡完全隐身（0 干扰）");
+warHost.click("open");
+warHost.submit("spawn-adv", { origin: "past", eventId: "era_inv2", polityId: "solentis", useAi: false });
+await warHost.flush();
+assert(warHost.state.book.some(e => e.name === branded + "时空异动与战局"), "过去来敌激活后主书自动写入 [虚海纪年仪]时空异动与战局 条目");
+assert(insertedBar && warHost.storyBar().innerHTML.includes("过去逆行来敌"), "活跃时空来敌时正文上方浮现星金折叠微卡");
+warHost.storyBar().listeners.click({ stopPropagation: () => {}, target: { closest: () => ({ dataset: { sb: "toggle" } }) } });
+assert(warHost.storyBar().innerHTML.includes("正常历史走向") && warHost.storyBar().innerHTML.includes("历史变异原因"), "点击折叠微卡展开后呈现正常历史走向与历史变异原因及专属互动按钮");
+const activeAdvId = warHost.saved().temporalAdversaries[0].id;
+warHost.storyBar().listeners.click({ stopPropagation: () => {}, target: { closest: () => ({ dataset: { sb: "fill-adv", id: activeAdvId, mode: "parley" } }) } });
+assert(filledText.includes("谈判对质") && filledText.includes(warHost.saved().temporalAdversaries[0].name), "点击特殊互动按钮仅填入酒馆输入框供修改，绝不自动发送");
+warHost.click("adv-resolve", activeAdvId + "|defeated");
+await warHost.flush();
+assert(!warHost.state.book.some(e => e.name === branded + "时空异动与战局"), "时空来敌击败后主书自动移除 [虚海纪年仪]时空异动与战局 条目（0 Token）");
+const wFusion = world41();
+const warObj = E.startDimensionalWar(wFusion, "convergence");
+assert(warObj?.active && E.compileWorldbookPromptBundle(wFusion).temporal.includes("次元战局"), "开战后激活战局动态条目");
+E.resolveDimensionalWar(wFusion, "fusion");
+const mergedPol = wFusion.polities.find(p => p.id === warObj.mergedPolityId);
+const cmdChar = Object.values(wFusion.characters).find(c => c.name === warObj.commander);
+assert(mergedPol?.customLore && cmdChar?.polityId === mergedPol.id && cmdChar.originPolityName.includes("异界降临"), "双界融合新政权生成完整 customLore 并为异界统帅落户国籍");
+assert(E.compileWorldbookPromptBundle(wFusion).temporal === "", "战局结束后时空战局动态条目自动清空");
+warHost.win.__aetherChronicleDispose();
+
+// 西幻文风校准检查：确保界面无中式古风词残留
+const srcAll = ["src/bootstrap.js", "src/engine.js", "src/ui.js"].map(f => fs.readFileSync(f, "utf8")).join("\n");
+assert(!/故国旧朝志|归档旧朝|招安|国玺|设伏围剿/.test(srcAll), "全源码已校准为西幻史诗文风，无中式古风词残留");
+
+console.log("[PASS] 11. 人物国籍迁籍、过去/未来时空宿敌（正常历史走向+变异原因）、精确到天分支、动态时空世界书与西幻文风");
+console.log("\nALL 11 v5.0.0 VERIFICATION SUITES PASSED!");
