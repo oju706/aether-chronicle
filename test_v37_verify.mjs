@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v3.7 全量红队验收（角色视角关系簿 + 每国自动续写国史）
+// test_v37_verify.mjs — 虚海纪年仪 v4.1.0 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -20,7 +20,7 @@ assert(!/requestAnimationFrame\(/.test(bundled), "0 常驻 RAF");
 assert(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u.test(bundled), "0 系统 Emoji");
 assert(!bundled.includes("酒馆主连接 · 零配置"), "保持极简直填 API 无三选一下拉");
 assert(!bundled.includes("OpenAI 兼容中转站") && !bundled.includes("Google Gemini"), "API 配置提示语中性无厂商/中转站字样");
-console.log("[PASS] 1. v3.7 产物契约与全项卫生校验通过");
+console.log("[PASS] 1. v4.1.0 产物契约与全项卫生校验通过");
 
 const ctx = vm.createContext({
   console, Math, Date, JSON, Set, Map, Array, Object, Number, String, Boolean,
@@ -124,7 +124,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "4.0.0" && verJson.tag === "v4.0.0" && E.compareSemver("4.0.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "4.1.0" && verJson.tag === "v4.1.0" && E.compareSemver("4.1.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -208,4 +208,345 @@ assert(stTree.tiers.length >= 10 && stTree.edges.length >= 18 && stTree.unlocked
 assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="关闭虚海纪年仪"'), "顶栏包含醒目实体「关闭」按钮");
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
-console.log("\nALL 8 v4.0.0 VERIFICATION SUITES PASSED!");
+// 9. v4.1.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
+assert(curTag === "v4.1.0" && bundled.includes('CURRENT_VERSION = "4.1.0"'), "运行时、安装包、清单版本一致");
+assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
+assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
+for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
+  const code = fs.readFileSync(path.join(dir,"src",name),"utf8");
+  assert(!/[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]|window\.(?:alert|confirm|prompt)\s*\(|requestAnimationFrame\s*\(/u.test(code), name + " 源文件卫生");
+}
+const world41 = () => D.createFreshWorldState("red41");
+const packet41 = (w,budget=3500) => E.compilePromptPacket(w,{enabled:true,tokenBudget:budget},{});
+const lookupCity = (w,id) => w.polities.flatMap(p => p.settlements || []).find(c => c.id === id);
+const pearl = "set_sol_pearl";
+const newLordProof = "珍珠湾议会任命洛汐为新任领主。";
+const hostReply = {
+  events: [{ title: "潮汐换旗", summary: "旧港税册重见天日，议会在码头宣读新令，水手和商人一道见证了交接。".repeat(7),
+    polityIds:["solentis"], parentIds:["era_solentis_rise","era_488","fake_id","era_488"] }],
+  nationLogs: [{polityId:"solentis",note:"议会接收旧港税册，重订海运关税。"}],
+  settlementUpdates: [{polityId:"solentis",settlementId:pearl,lord:"洛汐",lordTitle:"代理领主",rumor:"旧港账房已连夜出逃。",evidence:newLordProof,orderDelta:-5}],
+  characterUpdates: [{name:"洛汐",polityId:"solentis",newTitle:"代理领主"}],
+  relations: [{from:"洛汐",to:"主角",kind:"ally",label:"守港同盟",aToB:"担心你公开旧账",bToA:"愿意给她三天自证",secret:"旧账在塔楼"}],
+  undercurrent:{title:"港口出逃",detail:"旧账房趁夜出海。",charNames:["洛汐"]},
+  questProgress:[{id:"trial",action:"advance",note:"找到税册"},{id:"trial",action:"advance",note:"重复"}]
+};
+function mockTavern(prefs = {}, init = true, prepare = () => {}) {
+  const handlers = new Map(), timers = new Map(), calls = [], store = new Map(), nodes = [], writes = [];
+  const noop = () => {};
+  let timer = 0;
+  const node = () => {
+    const n = { style:{setProperty:noop}, appendChild:noop, remove:noop, addEventListener:noop, removeEventListener:noop,
+      querySelector:()=>null,querySelectorAll:()=>[],attachShadow:()=>({appendChild:noop}) };
+    nodes.push(n);
+    return n;
+  };
+  const chat = init ? [{is_user:true,mes:"旧存档"}, {is_user:false,mes:"旧楼已完成。"}] : [{is_user:false,mes:"开场白"}];
+  const st = {chatId:"red41",chat};
+  const start = world41();
+  start.worldQuests.push({...E.generateWorldQuestLocally(start),id:"trial"});
+  prepare(start,chat);
+  store.set(E.SETTINGS_KEY,JSON.stringify({autoCheckUpdate:false,...prefs}));
+  store.set(E.STORAGE_PREFIX+st.chatId,JSON.stringify(start));
+  const emit = (name, payload) => handlers.get(name)?.(payload);
+  const helper = {
+    eventOn:(key,fn)=>{ handlers.set(key,fn);return ()=>handlers.delete(key); },
+    getVariables:opt=> opt.type === "message" ? {stat_data:{世界:{当前地点:"珍珠湾"},主角:{姓名:"旅者"},关系列表:{洛汐:{在场:true,身份:"港务官"}}}} : {},
+    updateVariablesWith:(fn,opt)=>writes.push([opt.type,fn({})]),
+    generateRaw:async config=>{
+      calls.push(config);
+      emit("generation_after_commands");
+      emit("generation_ended");
+      return JSON.stringify(hostReply);
+    }
+  };
+  const win = { document:{getElementById:()=>null,createElement:node,body:node()},innerWidth:390,innerHeight:844,
+    SillyTavern:{getContext:()=>st},TavernHelper:helper,addEventListener:noop,removeEventListener:noop,
+    localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k),key:i=>[...store.keys()][i],get length(){return store.size;}} };
+  win.parent = win;
+  const launch = () => vm.runInNewContext(bundled,{window:win,document:win.document,console,URL,URLSearchParams,
+    setTimeout:fn=>{ timers.set(++timer,fn);return timer; },clearTimeout:id=>timers.delete(id)});
+  launch();
+  const flush = async () => {
+    for (let i=0;i<12;i++) {
+      await new Promise(resolve=>setImmediate(resolve));
+      if (!timers.size) return;
+      for (const [id,fn] of [...timers]) if (timers.delete(id)) await fn();
+    }
+    throw new Error("托管计时器未收敛");
+  };
+  const turn = body => {
+    chat.push({is_user:true,mes:"继续"});
+    emit("message_sent"); emit("generation_after_commands");
+    chat.push({is_user:false,mes:body});
+    emit("generation_ended"); emit("generation_ended");
+  };
+  return {calls,st,chat,helper,emit,flush,turn,win,launch,writes,
+    html:()=>nodes.map(n=>n.innerHTML).join(""), saved:()=>JSON.parse(store.get(E.STORAGE_PREFIX+"red41"))};
+}
+const host = mockTavern({autoSyncEvery:2});
+host.win.__aetherChronicleOpen();
+await host.flush();
+assert(host.html().includes("一键建档") && host.calls.length===0, "载入已有聊天只提示建档，不偷跑");
+host.emit("generation_ended");
+host.emit("VARIABLE_UPDATE_ENDED");
+host.emit("generation_after_commands");host.emit("generation_ended");
+host.emit("generation_after_commands");host.emit("generation_stopped");
+await host.flush();
+assert(!host.calls.length && host.saved().autoProgress.turns===0,"变量刷新、无正文、停止、重复结束均不计数");
+host.turn("港务官接到旧账。");await host.flush();
+assert(!host.calls.length && host.saved().autoProgress.turns===1,"第 1/2 轮不生成");
+host.launch(); await host.flush();
+assert(!host.calls.length, "热更不偷跑");
+host.turn(newLordProof);await host.flush();
+assert(host.calls.length===1,"两轮后仅一次静默生成，主连接自身事件和重复结束不递归");
+const conf=host.calls[0];
+assert(conf.generation_id.startsWith("ac_gen_") && conf.should_silence && !conf.should_stream && conf.max_chat_history===0,"酒馆静默主连接配置");
+assert(["settlementUpdates","parentIds","warProgress","temporalProgress","questProgress","aToB","bToA","180-340"].every(k=>conf.ordered_prompts[0].content.includes(k)), "单次全链路协议");
+assert([pearl,"港务官接到旧账",newLordProof].every(k=>conf.ordered_prompts[1].content.includes(k)),"完整两轮正文与活动城邦上下文");
+const synced=host.saved(), added=synced.chronicle.find(e=>e.title==="潮汐换旗");
+assert(synced.archiveInitialized && added && added.summary.length>=180 && added.summary.length<=340 && added.parentIds.join()==="era_solentis_rise,era_488","自动建档与多父因果去重");
+assert(synced.polities.find(p=>p.id==="solentis").historyChain.some(x=>x.includes("重订海运关税")) && lookupCity(synced,pearl).lord==="洛汐" && lookupCity(synced,pearl).rumor.includes("出逃"),"国史、地方暗流及易主同轮生效");
+const tied=E.getCharacterPerspectiveRelations(synced,"player").find(e=>e.otherName==="洛汐");
+assert(tied?.myView.includes("三天自证") && tied.theirView.includes("公开旧账"),"已有 MVU 关系反向写入后视角正确");
+assert(synced.worldQuests[0].stageIndex===1 && synced.npcUndercurrents.length===1 && synced.syncLogs.length===1,"任务去重、幕后暗流、调用记录同时生效");
+assert(host.writes.some(([,v])=>v.ac_world_pulse) && !host.writes.some(([,v])=>v.stat_data),"聊天变量联动且不回写原卡");
+host.emit("message_edited");host.emit("chat_id_changed");await host.flush();
+assert(host.calls.length===1,"改楼、换档不触发生成");
+host.win.__aetherChronicleDispose();
+const quiet=mockTavern({},false);
+quiet.emit("generation_after_commands");quiet.chat.push({mes:"只有两条开场白。"});quiet.emit("generation_ended");
+await quiet.flush();
+assert(!quiet.calls.length,"多条 AI 开场白也不越过真实玩家守卫");
+quiet.turn("下一段");quiet.st.chatId="new";quiet.emit("chat_id_changed");await quiet.flush();
+assert(!quiet.calls.length, "切聊天取消延迟任务");
+const manual=mockTavern({autoRealtimeSync:false});
+manual.turn("真实推进");await manual.flush();
+assert(!manual.calls.length,"手动精控无后台请求");
+const bad=mockTavern();
+bad.helper.generateRaw=async options=>{bad.calls.push(options);return "不是 JSON";};
+bad.turn("珍珠湾宣布结盟。");await bad.flush();
+assert(bad.calls.length===1 && bad.saved().syncLogs[0].status==="offline","无效 JSON 仅本地修复和降级，不重试");
+for (let i=0;i<4;i++){bad.turn("珍珠湾港务官核对货单，第"+i+"次。");await bad.flush();}
+assert(bad.calls.length===2 && bad.saved().syncLogs.length===5, "连续失败两批后，三批只做本地同步");
+bad.turn("港口再次报关。");await bad.flush();
+assert(bad.calls.length===3, "冷却满三批后恢复一次生成");
+const rapid=mockTavern({autoSyncEvery:2});
+rapid.turn("两次紧邻回复的第一段。");rapid.turn("两次紧邻回复的第二段。");await rapid.flush();
+assert(rapid.calls.length===1 && rapid.calls[0].ordered_prompts[1].content.includes("第一段"),"连续两轮均计数，合并为一次生成");
+const onFront=mockTavern({autoSyncEvery:2},true,(w,chat)=>{
+  chat[1].mes="珍珠湾失守。";
+  E.startDimensionalWar(w,"parallel",{settlementId:pearl,afterMessageId:1});
+  assert(!w.archiveInitialized,"先开战仍可接续旧聊天建档");
+  w.autoProgress.turns=1;
+});
+onFront.turn("港务官在城头增派人手。");await onFront.flush();
+assert(onFront.calls.length===1 && onFront.saved().dimensionalWar.active,"建档可读旧楼，战前的失守不能直接结算新战役");
+const malformed=mockTavern();
+malformed.helper.generateRaw=async cfg=>{malformed.calls.push(cfg);return '{"hasMajorChange":true}';};
+malformed.turn(newLordProof);await malformed.flush();
+assert(malformed.calls.length===1 && malformed.saved().syncLogs[0].status==="offline" && lookupCity(malformed.saved(),pearl).lord==="洛汐","空洞 JSON 不二次生成，改用本地任命证据");
+const noConnection=mockTavern();
+delete noConnection.helper.generateRaw;
+noConnection.turn(newLordProof);await noConnection.flush();
+assert(!noConnection.calls.length && lookupCity(noConnection.saved(),pearl).lord==="洛汐","未提供主连接也能联动正文和变量");
+let customCalls=0;
+const custom=await E.runAutopilotPass(world41(),E.archiveSources({},"正文"),{apiBaseUrl:"https://mock.invalid/v1",apiModel:"test"},
+  {get:()=>()=>{throw new Error("不得转主连接");},createAbortController:()=>new AbortController(),
+    hostFetch:async(url,init)=>{customCalls++;assert(init.signal && init.method==="POST","使用宿主控制器");return {ok:true,text:async()=>JSON.stringify({choices:[{message:{content:'{"hasMajorChange":false}'}}]})};}});
+assert(custom.route==="custom" && customCalls===1 && custom.parsed.hasMajorChange===false,"独立 API 优先且只调用一次");
+
+const pristine=world41();
+assert(pristine.polities.length===10 && pristine.polities.flatMap(p=>p.settlements).length===42 && D.OFFICIAL_PREHISTORY.length===18,"十国、四十二城、十八史完整");
+assert(packet41(pristine).usedTokens===0 && !packet41(demo).packet.includes("<dimensional_war>"),"和平且未改写全休眠，普通存档无战时块");
+const loreEntry=id=>D.OFFICIAL_PREHISTORY.find(e=>e.id===id).summary;
+assert(["圣律天穹","浴羽屿","月池屿"].every(k=>loreEntry("era_inv1").includes(k)) &&
+  ["断空战役","分翼奇袭","圣律天穹","自毁","红叶镇","黑角民","圣眠所"].every(k=>loreEntry("era_inv2").includes(k)),"两次战争详情");
+const legacy41=world41();
+for(const k of ["autoProgress","timelineChanges","rift","relics","dimensionalWar","temporalParadox","planarTrip"]) delete legacy41[k];
+const inv1=legacy41.chronicle.find(e=>e.id==="era_inv1"), inv2=legacy41.chronicle.find(e=>e.id==="era_inv2");
+inv1.summary="旧战史".repeat(110); delete inv1.loreRevision;
+inv2.summary="手编保留";inv2.userExpanded=true;delete inv2.loreRevision;
+const migrated=E.restoreWorld(legacy41,"old",true);
+assert(migrated.chronicle.find(e=>e.id==="era_inv1").summary.includes("浴羽屿") && migrated.chronicle.find(e=>e.id==="era_inv2").summary==="手编保留" && migrated.rift.stage===0,"旧档升级按修订号，尊重手编");
+for (const [i,script] of ["parallel","convergence","relic","future"].entries()) {
+  const w=world41(), city=["珍珠湾","诺瓦·瓦伦蒂亚城","雾晶港","铁炉堡"][i];
+  w.currentLocation=city;
+  const war=E.startDimensionalWar(w,script);
+  assert(war.active && war.city===city && war.stances.length===10 && lookupCity(w,war.settlementId).warZone===war.id,script+" 自动命中战区与十国态度");
+  assert(!E.startDimensionalWar(w,"parallel") && w.dimensionalWar===war,"禁止重复开战覆盖现役战场");
+  const pkt=packet41(w);
+  assert(pkt.slots.some(s=>s.priority==="P0" && s.text.includes("<dimensional_war>") && s.text.includes(city)) && pkt.usedTokens<=3500,"战时优先注入及预算");
+  assert(!packet41(w,0).packet,"预算休眠优先于战时");
+  const loaded=E.restoreWorld(E.exportWorld(w),"new");
+  assert(loaded.dimensionalWar.id===war.id && lookupCity(loaded,war.settlementId).warZone===war.id,"战时导出导入仍能续战");
+  const end=E.resolveDimensionalWar(loaded,"victory");
+  assert(end.parentIds.includes(war.eventId) && loaded.rift.tension===0 && loaded.relics.length===1 && !lookupCity(loaded,war.settlementId).warZone,"封隙凯旋、史诗、奇物与战区清除");
+  assert(!packet41(loaded).packet.includes("<dimensional_war>") && !E.resolveDimensionalWar(loaded,"fusion"),"战后战时块立即撤下，禁止重复结算");
+}
+for (const pol of pristine.polities) for (const city of pol.settlements) {
+  const w=world41(), war=E.startDimensionalWar(w,"relic",{settlementId:city.id});
+  assert(war.city===city.name && war.polityId===pol.id && lookupCity(w,city.id).warZone,"可指定战区 "+city.name);
+}
+const multiverse=world41();
+const ifLine=E.simulateIfLocally(multiverse,"精灵王庭内战"), auLine=E.simulateAuWorldLocally(multiverse,"au_steam"), futureLine=E.simulateFutureLocally(multiverse,10);
+multiverse.branches.push(ifLine,auLine,futureLine);
+for (const b of [ifLine,auLine,futureLine]) {
+  const w=E.deepClone(multiverse);
+  const war=E.startDimensionalWar(w,b.kind==="future"?"future":"parallel",{branchId:b.id,settlementId:pearl});
+  assert(war.branchId===b.id && war.sourceName===b.name && war.story.includes(b.worldBible.divergentLaw.slice(0,24)),"IF、AU、未来法则随军进入战区");
+}
+const allied=E.startDimensionalWar(multiverse,"parallel",{branchId:auLine.id,settlementId:pearl});
+assert(!E.advanceDimensionalWar(multiverse,"reinforce",{branchId:auLine.id}) && !E.advanceDimensionalWar(multiverse,"reinforce",{branchId:ifLine.id}),"敌方与未结盟支线不能充当援军");
+ifLine.friendly=true;
+for (const action of ["coalition","fleet","sphere","reinforce"]) {
+  assert(E.advanceDimensionalWar(multiverse,action,{branchId:ifLine.id}),"发动底牌 "+action);
+  assert(!E.advanceDimensionalWar(multiverse,action,{branchId:ifLine.id}),"底牌防刷 "+action);
+}
+assert(allied.allies[0].id===ifLine.id && allied.stances.some(s=>s.stance==="联军出兵") && packet41(multiverse).packet.includes(ifLine.name),"跨界友军与出兵姿态进正文");
+E.advanceDimensionalWar(multiverse,"raid");
+assert(allied.outcome==="victory","面板独立完成战略封隙");
+const fusion=world41();
+const fusionWar=E.startDimensionalWar(fusion,"convergence",{settlementId:pearl});
+for(let i=0;i<3;i++) E.advanceDimensionalWar(fusion,"parley");
+const postFusion=E.restoreWorld(E.exportWorld(fusion),"merged");
+const newRealm=postFusion.polities.find(p=>p.id===fusionWar.mergedPolityId);
+assert(fusionWar.outcome==="fusion" && postFusion.polities.length===11 && newRealm?.settlements[0]?.lord && newRealm.leaders.length && newRealm.planeId==="astaria","融合政权、治所与领主永久入图");
+assert(E.getPolityPerspectiveRelations(postFusion,newRealm.id).length && E.resolveActiveSettlement(postFusion,newRealm.settlements[0].name).polity.id===newRealm.id,"新政权纳入外交和地点路由");
+const occupation=world41();
+const fallenWar=E.startDimensionalWar(occupation,"future",{settlementId:pearl});
+for (let i=0;i<4;i++) E.advanceDimensionalWar(occupation,"retreat");
+assert(fallenWar.outcome==="defeat" && lookupCity(occupation,pearl).lordTitle==="异界占领军督军" && occupation.npcUndercurrents[0].title.includes("地下抵抗"),"沦陷易主与地下反抗");
+
+for (const [outcome, sentence] of [["victory","我军彻底封印了裂隙。"],["fusion","双方签署双界共存和约。"],["defeat","珍珠湾失守。"]]) {
+  const w=world41(), war=E.startDimensionalWar(w,"parallel",{settlementId:pearl});
+  const story=(s,reply={hasMajorChange:false})=>E.applyMidgameRebuild(w,reply,"新正文",false,{recent:s});
+  story("如果裂隙被封死，危机就解除了。珍珠湾尚未沦陷。",{warProgress:{warId:war.id,outcome:"victory",evidence:"捏造结局"}});
+  assert(war.active,"拒绝假设、否定、无证据结算");
+  story(sentence);
+  assert(!war.active && war.outcome===outcome && !packet41(w).packet.includes("<dimensional_war>"),"正文独立结算 "+outcome);
+}
+const timeWorld=D.createDemoSandboxState(), oldEvent=timeWorld.chronicle.find(e=>e.id==="era_elf_schism");
+const oldBody=oldEvent.summary, oldRegime=timeWorld.polities.find(p=>p.id==="lusentia").regime;
+const emergent=E.rewritePast(timeWorld,oldEvent.id,"emergence");
+assert(emergent.parentIds[0]===oldEvent.id && oldEvent.summary===oldBody && timeWorld.polities.find(p=>p.id==="lusentia").regime===oldRegime && packet41(timeWorld).packet.includes("旧史和已聊剧情全部成立"),"局部涌现保留旧剧情与原政体");
+const rewritten=E.rewritePast(timeWorld,oldEvent.id,"overwrite");
+assert(timeWorld.polities.find(p=>p.id==="lusentia").regime.includes("黑方舟") && packet41(timeWorld).packet.includes("六阶强者与公理圣球观测者"),"覆写改变现世与大陆记忆");
+assert(E.buildChronicleSkillTree(timeWorld).edges.some(e=>e.toId===rewritten.id && e.fromId===oldEvent.id && e.track==="temporal"),"专属时空节点连回史源");
+const future=timeWorld.branches.find(b=>b.kind==="future");
+const timeWar=E.startDimensionalWar(timeWorld,"relic");
+const defense=timeWar.defense;
+const warning=E.interveneFromFuture(timeWorld,future.id,"warning");
+assert(warning && timeWar.defense>defense && !E.interveneFromFuture(timeWorld,future.id,"warning"),"血泪预警加防且同一来源不能刷取");
+assert(E.interveneFromFuture(timeWorld,future.id,"blueprint") && timeWorld.relics.some(x=>x.kind==="待验证蓝图"),"逆传蓝图只解锁研究线索");
+const visitor=E.interveneFromFuture(timeWorld,future.id,"visitor","npc_sylva");
+assert(timeWorld.characters[visitor.characterIds[0]].futureOrigin===future.id && visitor.summary.includes("拒绝无条件效忠"),"未来故人独立入档且有冲突");
+const concurrent=packet41(timeWorld,480);
+assert(concurrent.usedTokens<=480 && ["dimensional_war","temporal_paradox"].every(t=>concurrent.slots.some(s=>s.priority==="P0" && s.text.includes("<"+t+">") && s.text.includes("</"+t+">"))),"小预算战时与时空 P0 标签完整共存");
+const settledSentence="逆行者放下武器，接受今天的选择。";
+E.applyMidgameRebuild(timeWorld,{temporalProgress:{id:timeWorld.temporalParadox.id,action:"settle",evidence:settledSentence}},"正文",false,{recent:settledSentence});
+assert(!packet41(timeWorld).packet.includes("<temporal_paradox>") && packet41(timeWorld).packet.includes("<dimensional_war>"),"时空余波落定后独立撤销注入");
+const planes=world41();
+E.enterPlane(planes,"elemental_rift");
+const beforeDays=planes.currentDayTotal;
+const gap=E.returnFromPlane(planes,6);
+assert(gap.localDays===6 && gap.mainDays===3 && gap.changes.length && planes.currentDayTotal===beforeDays+3 && !E.returnFromPlane(planes,6),"元素界 2:1 时差和国政推演只结算一次");
+for(let i=0;i<2;i++){E.enterPlane(planes,"elemental_rift");E.returnFromPlane(planes,1);}
+assert(planes.currentDayTotal===beforeDays+4,"分次旅行保留有理数余数");
+E.enterPlane(planes,"undead_plane");
+assert(E.returnFromPlane(planes,2).mainDays===4,"慢位面 1:2 逆向时差");
+const mvTime=world41();
+const observe=(day,loc,i)=>E.syncFromMvuStatData(mvTime,{世界:{时间:"复兴纪元488年1月"+day+"日",当前地点:loc},主角:{登神长阶:{神国:{名称:"暮海"}}}},i,"fp"+i);
+observe(1,"珍珠湾",1);observe(2,"暮海神国",2);
+E.appendPolityHistory(mvTime,"solentis","商会正式解禁");
+observe(5,"珍珠湾",3);observe(5,"珍珠湾",3);
+assert(mvTime.lastTimeGap?.mainDays===3 && mvTime.lastTimeGap.localDays===9 && mvTime.lastTimeGap.changes.some(x=>x.includes("商会正式解禁")) && mvTime.currentDayTotal===488*365+4,"神国 3:1 真实 MVU 归来，不重复加钟");
+const riftWorld=world41(), leak=E.simulateAuWorldLocally(riftWorld,"au_steam");
+riftWorld.branches.push(leak);
+for (let i=1;i<=4;i++) {
+  const stage=E.setRiftTension(riftWorld,i*25,{planeId:"void_sea",branchId:leak.id});
+  assert(stage.stage===i && (i===4 ? riftWorld.dimensionalWar?.branchId===leak.id : leak.seepageLevel===["","whisper","relic","visitor"][i] && packet41(riftWorld).packet.includes(D.RIFT_STAGES[i])),"跨界预警阶段 "+i);
+}
+const rollback=world41();
+const oldWar=E.startDimensionalWar(rollback,"parallel",{settlementId:pearl});
+E.syncFromMvuStatData(rollback,{},20,"floor20");
+E.trackFloorChanges(rollback,()=>E.applyMidgameRebuild(rollback,{hasMajorChange:false},"自动",false,{recent:"双方签署双界共存和约。"}));
+assert(rollback.polities.length===11,"战果随楼写入");
+E.syncFromMvuStatData(rollback,{},20,"swiped");
+assert(rollback.polities.length===10 && rollback.dimensionalWar.active && lookupCity(rollback,pearl).warZone===oldWar.id && !rollback.chronicle.some(e=>e.crossing==="fusion"),"Swipe 撤回战争、城邦、融合政权和因果节点");
+const vigilance=world41();
+const narrate=(w,text,patch={hasMajorChange:false})=>E.applyMidgameRebuild(w,patch,"正文增量",false,{recent:text});
+const noSignal="港口税册已经签收。";
+narrate(vigilance,noSignal,{riftProgress:{planeId:"undead_plane",delta:25,evidence:noSignal}});
+assert(!vigilance.rift.stage,"无关证据不抬高张力");
+for (const [i,s] of ["裂隙上空天象失真。","城中发现异界遗物。","镜像来客出现在珍珠湾。","天幕撕裂，军团涌入珍珠湾。"].entries()) {
+  narrate(vigilance,s,{riftProgress:{planeId:"undead_plane",delta:25,evidence:s}});
+  assert(vigilance.rift.stage===i+1,"正文推进预警 "+(i+1));
+}
+const front=vigilance.dimensionalWar, trace="珍珠湾守军突袭裂隙中枢。";
+narrate(vigilance,trace,{warProgress:{warId:"old",action:"raid",evidence:trace}});
+narrate(vigilance,"双方签署双界共存和约的提案仍在讨论。裂隙没有被彻底封印。珍珠湾差点失守。");
+assert(front.active && front.turn===0 && front.city==="珍珠湾","正文自动开战，过期战报、提案与否定不触发");
+narrate(vigilance,trace,{warProgress:{warId:front.id,action:"raid",evidence:trace}});
+assert(front.turn===1 && front.breach===64,"对照原句后执行同一套战术");
+narrate(vigilance,"我们终于打赢了这场次元战争。");
+assert(front.outcome==="victory" && !packet41(vigilance).packet.includes("进犯，"),"正文战胜后撤下战时提示");
+const voyager=world41();
+voyager.currentLocation="珍珠湾";
+E.enterPlane(voyager,"elemental_rift");
+assert(E.resolveContextLocation(voyager,"珍珠湾","").activePlane.id==="elemental_rift" && !packet41(voyager).packet.includes("当前落脚城邦/领地：珍珠湾"),"出发地不能抢占异界定位");
+const arriving=E.restoreWorld(E.exportWorld(voyager),"travel");
+assert(E.returnFromPlane(arriving,8).mainDays===4,"旅途中导出导入仍能正确结算");
+for (const breakState of [w=>w.planes[0].rate=[0,1],w=>w.rift.stage=4,w=>w.dimensionalWar={active:true},w=>w.planarTrip={planeId:"missing"}]) {
+  const invalid=world41();breakState(invalid);
+  let refused=false;try{E.restoreWorld(invalid,"invalid");}catch(_){refused=true;}
+  assert(refused,"拒绝损坏的时钟、旅行记录、裂隙或战役导入");
+}
+const short41=world41();
+E.applyMidgameRebuild(short41,{events:[{title:"珍珠湾解禁",summary:"旧港恢复贸易。",polityIds:["solentis"]}]},"追更",false,{ai:true,recent:"珍珠湾今夜解禁，领主重开海关。"});
+assert(short41.chronicle.at(-1).summary.length>=180 && short41.chronicle.at(-1).summary.length<=340,"短模型回包使用同卷材料补足详史");
+assert(short41.chronicle.at(-1).summary.includes("珍珠湾今夜解禁") && short41.chronicle.at(-1).summary.includes("索伦蒂斯") &&
+  !short41.chronicle.at(-1).summary.includes("脆平和局"),"短详史优先对照本城与本国，不混入无关的全局序章");
+const salvage41=world41(), cargoLine=E.simulateAuWorldLocally(salvage41,"au_steam");
+salvage41.branches.push(cargoLine);
+E.ensureBranchPlayable(salvage41,cargoLine);
+const cargoId=cargoLine.salvageRelics[0].id;
+assert(E.salvageBranchRelic(salvage41,cargoLine.id,cargoId) && salvage41.rift.stage===2 &&
+  salvage41.rift.branchId===cargoLine.id && !E.salvageBranchRelic(salvage41,cargoLine.id,cargoId),"旧版打捞联动遗物级预警且不能反复刷取");
+for (const event of D.OFFICIAL_PREHISTORY) {
+  const w=world41(), outcomes=E.pastOptions(event);
+  for (const [i,mode] of ["overwrite","emergence"].entries()) {
+    const result=E.rewritePast(w,event.id,mode);
+    assert(result?.parentIds.includes(event.id) && result.summary.includes(outcomes[i]) && !E.rewritePast(w,event.id,mode),
+      event.id+" 双模式预览、写入与防重复");
+  }
+}
+const far41=world41(), farLine=E.simulateFutureLocally(far41,20);
+far41.branches.push(farLine);
+const farWar=E.startDimensionalWar(far41,"future",{branchId:farLine.id});
+assert(farWar.story.includes("复兴508年") && !farWar.story.includes("十年后大陆沦陷"),"自建未来远征以真实推演年份为准");
+assert(["aether-chronicle-latest.js","dist/aether-chronicle.js"].every(f=>fs.readFileSync(path.join(dir,f),"utf8")===bundled),"离线包、版本脚本、最新版和云端入口内容一致");
+const local41=world41(), port41=lookupCity(local41,pearl), originalLord=port41.lord, oldGuard=port41.garrison;
+local41.currentLocation="珍珠湾";
+const otherTown="银帆城议会任命陆宁为新任领主。", troopReport="珍珠湾的守军抵达城门。";
+narrate(local41,otherTown+"\n"+troopReport,{settlementUpdates:[
+  {polityId:"solentis",settlementId:pearl,lord:"陆宁",evidence:otherTown},
+  {polityId:"solentis",settlementId:pearl,garrisonDelta:7,evidence:troopReport}
+]});
+assert(port41.lord===originalLord && port41.garrison===oldGuard+7,"不同城市的任命分开核验，纯驻军变化也能生效");
+narrate(local41,"天幕撕裂，亡灵军涌入铁炉堡。");
+assert(local41.dimensionalWar?.city==="铁炉堡","明确的入侵地优先于玩家当前位置");
+narrate(local41,"双方签署临时停战和约。");
+assert(local41.dimensionalWar.active,"临时停火不永久合并两界");
+narrate(local41,"敌军打赢了这场次元战争。");
+assert(local41.dimensionalWar.outcome==="defeat","敌军获胜触发本方沦陷");
+// 验证建档容错拆包（外层 data/archive + chronicle 别名不再误报「缺少 events」）与合理放宽输入不二次暗砍
+const unwrapW = world41();
+const wrappedRes = E.applyMidgameRebuild(unwrapW, { data: { chronicle: [{ year: 488, title: "外层包壳容错建档事件", summary: "模型把结果包在 data.chronicle 里也能无损建档入树。" }] } }, "容错拆包测试");
+assert(wrappedRes.applied && unwrapW.chronicle.some(e => e.title === "外层包壳容错建档事件"), "建档容错拆包支持 data/chronicle 包装，杜绝误报缺少 events");
+const bigSrc = E.archiveSources({}, "正文内容".repeat(12000), "", "粘贴记忆".repeat(15000), "龙血表".repeat(12000), "世界书词条".repeat(18000));
+assert(bigSrc.recent.length > 40000 && bigSrc.pasted.length > 50000 && bigSrc.worldbook.length > 60000, "合理放宽输入限制，大段正文/粘贴/世界书不再被 2万/3.2万 硬截断");
+const bigPrompt = E.buildArchivePrompts(world41(), bigSrc, { fullRebuild: true });
+assert(bigPrompt.userPrompt.indexOf("核心主源 · 近期完整 AI 正文") < bigPrompt.userPrompt.indexOf("背景设定校准参考 · 世界书"), "首次建档将玩家亲历正文置于世界书校准参考之前，杜绝输入输出跑偏");
+console.log("[PASS] 9. v4.1.0 全托管真实事件链、单次生成、四大战局、42城战区、三终局、时空双向干涉、P0、位面时差、建档拆包与合理输入上限全通过");
+console.log("\nALL 9 v4.1.0 VERIFICATION SUITES PASSED!");

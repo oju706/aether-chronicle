@@ -1,8 +1,8 @@
 {
-  "version": "4.0.0",
-  "tag": "v4.0.0",
+  "version": "4.1.0",
+  "tag": "v4.1.0",
   "releasedAt": "2027-01-01",
-  "notes": "v4.0.0：编年史升级为「因果技能树」双视图（18条原典因果分叉+点亮亲历正史+挂接IF支线）；全量实装十国42座下辖城邦/公国领/要塞与领主沙盘玩法；总览新增零点击当前落脚城邦智能雷达与精准0冗余路由；新增手机端防状态栏遮挡与醒目「关闭」按钮。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v4.0.0/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v4.0.0.json"
+  "notes": "v4.1.0 · 默认全托管，每批新回复最多一次生成。新增四类次元战争、跨界援军与三种终局，支持过去双模式改写、未来逆流、位面时差及四阶段裂隙预警。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v4.1.0/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v4.1.0.json"
 }

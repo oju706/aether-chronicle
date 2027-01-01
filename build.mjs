@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "4.0.0";
+const VERSION = "4.1.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -26,7 +26,7 @@ const bootJs = fs.readFileSync(path.join(dir, "src/bootstrap.js"), "utf8");
 const banner = [
   `// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE ${TAG}`,
   "// SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿",
-  "// 总览主线、诸国家国、人物暗流、平行IF分叉树、世界书×剧情全自动编年",
+  "// 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流",
   ""
 ].join("\n");
 
@@ -56,7 +56,7 @@ const scriptJson = {
   name: `【命定之诗】虚海纪年仪 ${TAG} · 离线完整包`,
   id: "f8c3a9d2-4e71-4b28-9c56-3a1e7d8b4340",
   content: bundledJs,
-  info: `适配《命定之诗与黄昏之歌》v4.3.4（${TAG}）。内置全部 10 大势力原典与真实统治者、抗 ACU 挤占五桶全量世界书引擎、诸族百年血谱与跨家族血脉树联动、角色/国家双视角关系外交簿、平行 IF 分叉树与 0–12000 Token 动态路由。`,
+  info: `适配《命定之诗与黄昏之歌》v4.3.4（${TAG}）。内置十国、42 座城邦、三万年因果树与百年血谱。默认按新回复托管编年，优先独立 API，其次酒馆主连接。支持平行入侵、位面时差、回溯与未来逆流。`,
   button: {
     enabled: true,
     buttons: [
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG}：编年史升级为「因果技能树」双视图（18条原典因果分叉+点亮亲历正史+挂接IF支线）；全量实装十国42座下辖城邦/公国领/要塞与领主沙盘玩法；总览新增零点击当前落脚城邦智能雷达与精准0冗余路由；新增手机端防状态栏遮挡与醒目「关闭」按钮。`,
+  notes: `${TAG} · 默认全托管，每批新回复最多一次生成。新增四类次元战争、跨界援军与三种终局，支持过去双模式改写、未来逆流、位面时差及四阶段裂隙预警。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

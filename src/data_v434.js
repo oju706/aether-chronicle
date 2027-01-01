@@ -141,13 +141,14 @@ const AETHER_DATA_MODULE = (() => {
       level: "位面级",
       polityIds: ["lusentia", "vannia", "karash"],
       characterIds: [],
-      loreAnchor: "世界书原典：大规模位面交汇撕开空间屏障，战火绵延三百五十年，重创古老精灵霸权并暴露虚海周期潮汐。",
-      summary: "复兴前 1350 年，前所未有的位面大交汇骤然撕裂阿斯塔利亚天幕，蚀界畸变潮汐与异界魔军自虚空裂隙倾泻而下。正处鼎盛的精灵王庭首当其冲，与翼民圣翼军团、草原兽族先祖及东方人类诸邦结成浴血同盟，展开长达三百五十年的惨烈拉锯。无数古纪元名城化作焦土，连世界树外围枝干亦染上难以祛除的蚀界灰痕。直至复兴前 1000 年，联军以数代传奇强者的陨落为代价强行缝合主裂隙，但精灵独霸大陆的时代一去不返。",
-      aftermath: "空间屏障自此留下周期性薄弱带，各文明彻底惊觉主位面并非孤岛，也直接催生了后世的魔法求索机构与战略防线。",
+      loreRevision: 41,
+      loreAnchor: "第一次位面交汇持续三百五十年。翼民的圣律天穹与古代圣造浮岛空舰，是后来断空战役的历史前提。",
+      summary: "复兴前一千三百五十年，阿斯塔利亚上空裂开，蚀界灰烬沿天风飘入世界树外缘。精灵王庭的远洋舰队守得住海峡，却拦不住头顶降下的敌军。翼民以圣纹撑起圣律天穹，古代圣造浮岛空舰浴羽屿、月池屿巡行其间。地上的兽族与人类诸邦循着浮岛投下的阴影迁徙，把粮秣与伤员送过一道道崩坏的防线。三百五十年间，几代守军生死相替，直到复兴前一千年，联军才合拢主裂隙。归航时，精灵船长发现旧海图上那些可以靠泊补水的港口，许多已只剩一个地名。",
+      aftermath: "精灵海权衰落，王庭在禁忌力量的取舍上分裂。翼民守卫圣律天穹，另一批幸存者走上了观测虚海、缔建伯伦斯法环的道路。",
       views: {
-        official: "大规模位面交汇撕开空间屏障，战火绵延三百五十载，精灵王庭元气大伤，大陆文明被迫从孤立走向戒备虚海。",
-        folklore: "人们仍忌讳血月低垂之夜，老一辈总说裂隙里吹出的灰风会让铁甲一夜生锈。",
-        secret: "战后残存的异界观测记录证实，位面交汇遵循某种冷酷的虚海潮汐周期。"
+        official: "第一次位面战争中，圣律天穹与浴羽屿、月池屿构成空中防线。联军历时三百五十年合拢主裂隙。",
+        folklore: "驿路上的老人说，云影逆风而行的时候，赶紧把伤员搬到路旁，那是浮岛上的翼民来接人了。",
+        secret: "天穹守住了天空，裂隙闭合的旧址仍有潮汐起伏。后世的法环正是要测出它下一次回来的时刻。"
       },
       divergenceImpact: 0,
       counterfactualHint: "第一次大灾变基准节点。",
@@ -216,13 +217,14 @@ const AETHER_DATA_MODULE = (() => {
       level: "位面级",
       polityIds: ["vannia", "karash", "augustum", "valentia"],
       characterIds: [],
-      loreAnchor: "世界书原典：复兴前230至前1年，亡灵位面与主位面剧烈重叠，吞没南部古国并形成悲鸣沼泽与无尽地城隐患，诸族联军苦战二百三十载。",
-      summary: "复兴前 230 年，第二次位面大交汇骤然降临，死寂的亡灵位面与主位面南部剧烈重叠，滔天死灵潮水般吞没了昔日繁华的南部古国与多座矮人山脉堡垒，大片沃土沦为死气弥漫的悲鸣沼泽。面对亡灵天灾与蚀界残痕的夹击，翼民圣翼骑士团翱翔苍穹播撒圣光，兽族巡天巨兽载着诸部勇士横扫荒原，人类诸侯与精灵远征军浴血死守。整整两百三十年的焦土抗战消耗了整整几代英雄，直至复兴前 1 年，联军终于在南方核心裂隙处筑起终极封印，迎来劫后重生的曙光。",
-      aftermath: "南部古国彻底化作历史尘埃，幸存矮人被迫北迁至龙脊山脉与精灵北境杂居，而人类文明反而在战火洗礼中快速崛起。",
+      loreRevision: 41,
+      loreAnchor: "第二次位面战争的断空战役、天穹自毁与圣眠所。红叶镇南郊的双剑镇眼和黑角民先祖的见证，至今保留着另一面战史。",
+      summary: "复兴前二百三十年，亡灵位面与大陆南境重叠，古国城池相继陷落。断空战役中，翼民分翼奇袭，圣律天穹最终自毁，以崩解的圣纹封住通道。战事延续至复兴前一年。后人在圣眠所追念战死者，山中的羊族却把另一段往事传给了子孙。困在重灾区的先祖为求生饮下异神污染的水，换得耐受恶境的体质与黑魔法，也背上返祖诅咒。他们自称艾普迈斯，世人称之为黑角民。红叶镇南郊至今仍有一片花海，越过黑云，钟表与罗盘便一同失灵。战场深处黑白双剑交错而立，剑灵遵从旧主遗志，仍在斩杀从裂隙残痕里爬出的蚀界生物。",
+      aftermath: "瓦伦蒂亚家族世守无尽地城封印区。红叶镇古战场的镇眼仍不可拔剑，黑角民在山中立下避世戒律，数百年间不断净化返祖诅咒。",
       views: {
-        official: "亡灵位面与主位面重叠吞没南部古国，翼民圣光、兽族巡天巨兽、精灵与人类联军浴血二百三十年封印通道，终结战乱。",
-        folklore: "秋日古战场的血色残阳至今不散，老兵说起风时还能听见亡灵号角与铁蹄回响。",
-        secret: "悲鸣沼泽的死灵裂隙并未彻底绝迹，永夜盟约更在沼泽深处半位面筑起了血族圣都诺克瓦罗斯。"
+        official: "断空战役分翼奇袭后，圣律天穹自毁封印裂隙。南方古国消亡，幸存者重建秩序，圣眠所长留战殁者的记忆。",
+        folklore: "秋日黄昏，红叶镇南郊血色残阳下又有亡者厮杀。花海里那门白色魔导巨炮，每天仍准时自检。",
+        secret: "越过中环云盖，传讯、定位与召唤尽断。双剑镇眼下的裂隙从未合拢，拔剑将解除镇压。"
       },
       divergenceImpact: 0,
       counterfactualHint: "复兴纪元开启前的决定性大灾变。",
@@ -924,6 +926,14 @@ const AETHER_DATA_MODULE = (() => {
       currentDayTotal: 488 * 365,
       currentPlaneId: "astaria",
       currentLocation: "",
+      rift: { stage: 0, tension: 0, planeId: "", branchId: "", signal: "" },
+      dimensionalWar: null,
+      temporalParadox: null,
+      timelineChanges: [],
+      planarTrip: null,
+      lastTimeGap: null,
+      relics: [],
+      autoProgress: { turns: 0, lastReply: "" },
       divergencePct: 0,
       planes: JSON.parse(JSON.stringify(INITIAL_PLANES)),
       polities: JSON.parse(JSON.stringify(INITIAL_POLITIES)),
@@ -1685,6 +1695,10 @@ const AETHER_DATA_MODULE = (() => {
       { id: "log_demo_1", time: "23:35:04", status: "ok", trigger: "首次自动建档", mode: "世界书+龙血数据库", model: "gemini-2.5-flash", summary: "完成 7 国格局、9 条角色视角关系与 5 篇家国故事建档", detail: "已自动直读世界书既有政权设定与龙血玄黄数据库纪要表" }
     ];
 
+    base.rift = { stage: 1, tension: 25, planeId: "void_sea", branchId: "if_erosion_fall", signal: RIFT_STAGES[1] };
+    Object.assign(base.planes.find(p => p.id === "void_sea"), {
+      convergencePct: 25, convergenceStage: "omen", permeability: { sound: true, light: true, matter: false, living: false }
+    });
     return base;
   }
 
@@ -1756,6 +1770,30 @@ const AETHER_DATA_MODULE = (() => {
   for (const pol of INITIAL_POLITIES) {
     pol.settlements = JSON.parse(JSON.stringify(INITIAL_SETTLEMENTS_BY_POLITY[pol.id] || []));
   }
+  // 战局为玩家可触发的分歧，与既定前史分开保存。
+  const WAR_SCENARIOS = {
+    parallel: {
+      name: "平行世界入侵", planeId: "void_sea", city: "set_sol_pearl", parent: "era_488",
+      faction: "镜海远征廷", commander: "镜像执政官", land: "倒影群岛",
+      story: "镜像军团沿倒置的海岸线登陆，要把异线的疆界搬到现世。双方同名者的誓约互相牵制。"
+    },
+    convergence: {
+      name: "第三次位面交汇", planeId: "undead_plane", city: "set_val_capital", parent: "era_inv2",
+      faction: "灰潮亡国议庭", commander: "蚀界督军", land: "灰烬河谷",
+      story: "瓦伦蒂亚无尽地城的封魔圣纹裂响，异界信徒里应外合。红叶镇古战场双剑镇眼松动，亡灵与蚀界大潮自南境涌来。"
+    },
+    relic: {
+      name: "古兵器与英灵次元乱战", planeId: "elemental_rift", city: "set_ber_mistport", parent: "era_inv1",
+      faction: "失落浮岛舰盟", commander: "断翼舰队长", land: "悬天列岛",
+      story: "浴羽屿、月池屿与星冕巨舟·曦凤裁决争夺制空权。意识海深层的英灵座只投下从者，须由英灵认可契约，御主持续供魔。器灵有自己的意志。"
+    },
+    future: {
+      name: "绝望未来逆行远征", planeId: "corrosion", city: "set_aug_ironforge", parent: "era_488",
+      faction: "终夜远征政府", commander: "逆行军首席执政", land: "明日废土",
+      story: "十年后大陆沦陷，携着今日死者名册的远征军穿越时间，宣称唯有铁血接管大陆才能阻止灭世。"
+    }
+  };
+  const RIFT_STAGES = ["天幕平静", "跨界传闻与天象失真", "异界遗物与残骸现世", "镜像或未来来客降临", "天幕撕裂 · 次元战争"];
 
   return {
     RELATIONS: {
@@ -1784,6 +1822,7 @@ const AETHER_DATA_MODULE = (() => {
       "4h": { label: "4H 中转", endpoint: "", model: "gemini-4-hydrogen" },
       deepseek: { label: "DeepSeek", endpoint: "https://api.deepseek.com/v1/chat/completions", model: "deepseek-chat" }
     },
+    WAR_SCENARIOS, RIFT_STAGES,
     OFFICIAL_PREHISTORY,
     INITIAL_PLANES,
     INITIAL_POLITIES,

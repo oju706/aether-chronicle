@@ -23,6 +23,7 @@
       if (name === "injectPrompts" && typeof injectPrompts === "function") return injectPrompts;
       if (name === "uninjectPrompts" && typeof uninjectPrompts === "function") return uninjectPrompts;
       if (name === "generateRaw" && typeof generateRaw === "function") return generateRaw;
+      if (name === "stopGenerationById" && typeof stopGenerationById === "function") return stopGenerationById;
       if (name === "eventOn" && typeof eventOn === "function") return eventOn;
       if (name === "getButtonEvent" && typeof getButtonEvent === "function") return getButtonEvent;
       if (name === "waitGlobalInitialized" && typeof waitGlobalInitialized === "function") return waitGlobalInitialized;
@@ -101,8 +102,24 @@
     return mvuReady;
   }
 
+  function readChat() {
+    const chat = getStContext()?.chat;
+    if (Array.isArray(chat) && chat.length) return chat;
+    try {
+      const last = getLastMsgIdSafe();
+      const messages = getThApi("getChatMessages")?.(typeof last === "number" ? "0-" + last : "0-{{lastMessageId}}");
+      if (Array.isArray(messages)) return messages;
+    } catch (_) {}
+    return [];
+  }
+  const visible = m => m && !m.is_system && !m.is_hidden && m.role !== "system";
+  const bodyOf = m => String(m?.mes ?? m?.message ?? m?.content ?? "").trim();
+  const isUser = m => visible(m) && (m.is_user === true || m.role === "user") && !!bodyOf(m);
   let memory = null;
-  let ownCalls = 0;
+  const ownCalls = new Map();
+  function cancelOwnCalls() {
+    for (const cancel of [...ownCalls.values()]) cancel();
+  }
   const clearMemory = () => { memory = null; };
   const tavernBridge = {
     preview: hostWin.__aetherPreview === true,
@@ -110,8 +127,18 @@
       const fn = getThApi(name);
       if (name !== "generateRaw" || typeof fn !== "function") return fn;
       return async options => {
-        ownCalls++;
-        try { return await fn(options); } finally { ownCalls--; }
+        const id = options.generation_id;
+        let timer;
+        const stopped = new Promise((_, reject) => {
+          const cancel = () => {
+            try { getThApi("stopGenerationById")?.(id); } catch (_) {}
+            reject(new Error("静默生成超时或已取消"));
+          };
+          ownCalls.set(id,cancel);
+          timer = setTimeout(cancel, 120000);
+        });
+        try { return await Promise.race([fn(options), stopped]); }
+        finally { clearTimeout(timer); ownCalls.delete(id); }
       };
     },
     getPromptMemory() {
@@ -275,7 +302,7 @@
     async readPolityWorldbookCore() {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
       if (!entries.length) return { bookCount, entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
-      const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 32000 });
+      const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 64000 });
       return { bookCount, ...picked };
     },
     async readActiveWorldbooks(charLimit = 22000, focusText = "") {
@@ -314,16 +341,17 @@
     },
     getChatId: getChatIdSafe,
     isHotUpdateLoader: Boolean(hostWin.__aetherChronicleFromLoader),
+    latestMessageId: getLastMsgIdSafe,
     hasRealUserTurns() {
-      try {
-        const chat = getStContext()?.chat;
-        if (Array.isArray(chat)) return chat.some(m => m && m.is_user && !m.is_system && String(m.mes || "").trim().length > 0);
-      } catch (_) {}
-      try {
-        const last = getLastMsgIdSafe();
-        if (typeof last === "number" && last >= 1) return true;
-      } catch (_) {}
-      return false;
+      return readChat().some(isUser);
+    },
+    latestReplyKey() {
+      const chat = readChat();
+      const last = chat.at(-1);
+      if (!visible(last) || isUser(last) || (last.role && last.role !== "assistant") ||
+          !AETHER_ENGINE_MODULE.cleanStory(bodyOf(last)) || !chat.some(isUser)) return "";
+      return AETHER_ENGINE_MODULE.fastHash(JSON.stringify([getChatIdSafe(), last.message_id ?? chat.length - 1,
+        last.swipe_id, bodyOf(last)]));
     },
     execInScriptScope(code) {
       if (!code || !code.includes("AETHER_UI_MODULE")) return false;
@@ -458,8 +486,8 @@
     // 完整读取最近 N 轮 AI 正文（跳过玩家输入与系统消息，不截断 360 字尾巴，确保长文跑团完整入史！）
     getRecentChatText(aiRounds = 1, opts = {}) {
       const targetRounds = Math.max(1, Number(aiRounds) || 1);
-      const maxPerFloor = Number(opts.maxPerFloor) || 12000;
-      const maxTotal = Number(opts.maxTotal) || 32000;
+      const maxPerFloor = Number(opts.maxPerFloor) || 24000;
+      const maxTotal = Number(opts.maxTotal) || 80000;
       const last = getLastMsgIdSafe();
       const scanSpan = Math.max(targetRounds * 3 + 4, 14);
       let list;
@@ -468,11 +496,13 @@
         list = getThApi("getChatMessages")?.(range);
       } catch (_) {}
       if (!Array.isArray(list) || !list.length) list = getStContext()?.chat || [];
-      const aiMsgs = list.filter(m => {
+      const firstId = Number.isInteger(last) ? last + 1 - list.length : 0;
+      const aiMsgs = list.filter((m, index) => {
         if (!m) return false;
+        if (Number.isInteger(opts.afterMessageId) && (m.message_id ?? firstId + index) <= opts.afterMessageId) return false;
         if (m.is_system || m.is_hidden || m.role === "system") return false;
         if (m.is_user === true || m.role === "user") return false;
-        return true;
+        return !m.role || m.role === "assistant";
       }).slice(-targetRounds);
       const blocks = [];
       let used = 0;
@@ -482,7 +512,9 @@
         const body = typeof m === "string" ? m : m?.message ?? m?.content ?? m?.mes;
         const txt = AETHER_ENGINE_MODULE.cleanStory(body).replace(/\n{3,}/g, "\n\n").trim();
         if (!txt) continue;
-        const piece = `[AI正文·${String(name).slice(0, 24)}]\n${txt.slice(0, maxPerFloor)}`;
+        // 超长正文同时保留开场与收尾，避免裁掉最后一句战果。
+        const bodyText = txt.length > maxPerFloor ? txt.slice(0, Math.floor(maxPerFloor / 3)) + "\n…\n" + txt.slice(-Math.floor(maxPerFloor * 2 / 3)) : txt;
+        const piece = `[AI正文·${String(name).slice(0, 24)}]\n${bodyText}`;
         if (used + piece.length > maxTotal) {
           const remain = maxTotal - used;
           if (remain > 400) blocks.unshift(piece.slice(0, remain));
@@ -548,7 +580,9 @@
 
   // 2. 绑定关键生命周期事件（含 MESSAGE_SENT 修复 GENERATION_AFTER_COMMANDS 时序坑）
   const tEv = getThApi("tavern_events") || getStContext()?.eventTypes || {};
-  const external = fn => (...args) => { if (!ownCalls) return fn(...args); };
+  const external = fn => (...args) => {
+    if (!ownCalls.size && !args[0]?.dryRun && !String(args[0]?.generation_id || "").startsWith("ac_gen_")) return fn(...args);
+  };
   bindEvent(tEv.CHAT_COMPLETION_PROMPT_READY || "chat_completion_prompt_ready", external(payload => {
     if (payload?.dryRun || String(payload?.generation_id || "").startsWith("ac_gen_")) return;
     memory = { chatId: getChatIdSafe(), text: AETHER_ENGINE_MODULE.collectPromptMemory(payload) };
@@ -557,9 +591,9 @@
   bindEvent(tEv.GENERATION_AFTER_COMMANDS || "generation_after_commands", external(() => app.handleGenerationStart()));
   bindEvent(tEv.GENERATION_ENDED || "generation_ended", external(() => app.handleGenerationEnded(true)));
   bindEvent(tEv.GENERATION_STOPPED || "generation_stopped", external(() => app.handleGenerationEnded(false)));
-  bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => { clearMemory(); app.handleChatChanged(); });
+  bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => { cancelOwnCalls(); clearMemory(); app.handleChatChanged(); });
   for (const ev of [tEv.MESSAGE_DELETED || "message_deleted", tEv.MESSAGE_SWIPED || "message_swiped", tEv.MESSAGE_EDITED || "message_edited"]) {
-    bindEvent(ev, () => { clearMemory(); app.handleHistoryChanged(); });
+    bindEvent(ev, () => { cancelOwnCalls(); clearMemory(); app.handleHistoryChanged(); });
   }
   const variableEvents = new Set();
   function monitorVariables(ev) {
@@ -581,6 +615,7 @@
     while (unsubs.length) {
       try { unsubs.pop()(); } catch (_) {}
     }
+    cancelOwnCalls();
     clearMemory();
     try { app.dispose(); } catch (_) {}
     try { hostWin.removeEventListener("pagehide", disposeAll); } catch (_) {}
