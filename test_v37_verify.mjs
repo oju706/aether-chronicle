@@ -122,7 +122,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "3.8.2" && verJson.tag === "v3.8.2" && E.compareSemver("3.9.0", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "3.8.3" && verJson.tag === "v3.8.3" && E.compareSemver("3.9.0", verJson.version) > 0, "version.json 与 Tag 正常");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
 assert(demo.syncLogs[0].summary.includes("7 条国史") && demo.syncLogs.length === 3, "API 调用更新日志正常记录");
 console.log("[PASS] 5. 自动热更新外壳 + version.json + API 调用更新记录全通关");

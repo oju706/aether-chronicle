@@ -68,22 +68,23 @@ fs.writeFileSync(jsPath, bundledJs, "utf8");
 fs.writeFileSync(path.join(dir, "dist", "aether-chronicle.js"), bundledJs, "utf8");
 fs.writeFileSync(path.join(dir, "aether-chronicle-latest.js"), bundledJs, "utf8");
 const REPO = "oju706/aether-chronicle";
-const TAG = "v3.8.2";
+const TAG = "v3.8.3";
 fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
-  version: "3.8.2",
+  version: "3.8.3",
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: "v3.8.2：升级「全量防漏 × 防爆 Token」世界书引擎（22,000 字默认 / 3 档可调，绝不炸 30-50 万）：10 国核心 100% 保底 + 全库 797 条按正文/人物/地点关键词精准狙击，剔除 78 万字纯代码与 ACU 噪音，全部 12 项 AI 推演无截断打通。",
+  notes: "v3.8.3：彻底修复云端热更新与设置页「立即原地热更新」——新增 jsDelivr 实时标签测速（0 缓存延迟）、清除旧版死锁 URL、支持四节点容灾 + 抗 CORS/CSP 原生 script 标签双引擎热更，并在顶栏清晰显示当前版本号。",
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json`
 }, null, 2), "utf8");
 
-// 生成永久免重新下载的「云端多节点自动热更新外壳」（约 3KB，导入一次后自动从 GitHub/jsDelivr 拉取最新 Tag 代码，带本地离线缓存兜底！）
+// 生成永久免重新下载的「云端多节点自动热更新外壳」（约 3.8KB，并行测速 + 抗 CORS/CSP 原生 <script> 双引擎 + 离线缓存兜底！）
 const loaderCode = `// 【命定之诗】虚海纪年仪 · 云端自动热更新外壳（oju706/aether-chronicle）
-// 导入此脚本一次即可永久自动获取最新版，无需再反复下载导入 JSON！
+// 导入此脚本一次即可永久自动获取最新版，请停用/删除旧版离线包避免冲突！
 (() => {
   "use strict";
   const hostWin = (() => { try { return window.parent && window.parent.document ? window.parent : window; } catch (_) { return window; } })();
+  hostWin.__aetherChronicleFromLoader = true;
   const REPO = "${REPO}";
   const URL_KEY = "aether_chronicle_loader_url";
   const CACHE_KEY = "aether_chronicle_loader_cache";
@@ -94,16 +95,19 @@ const loaderCode = `// 【命定之诗】虚海纪年仪 · 云端自动热更�
     ref => \`https://fastly.jsdelivr.net/gh/\${REPO}@\${ref}/dist/aether-chronicle.js\`,
     ref => \`https://raw.githubusercontent.com/\${REPO}/\${ref}/dist/aether-chronicle.js\`
   ];
-  const MANIFESTS = [
-    \`https://raw.githubusercontent.com/\${REPO}/main/version.json\`,
-    \`https://gcore.jsdelivr.net/gh/\${REPO}@main/version.json\`,
-    \`https://cdn.jsdelivr.net/gh/\${REPO}@main/version.json\`
-  ];
   const getHeaders = () => {
     try { return hostWin.SillyTavern?.getContext?.()?.getRequestHeaders?.() || hostWin.getRequestHeaders?.() || {}; }
     catch (_) { return {}; }
   };
-  async function fetchText(url, ms = 7000) {
+  const cmp = (a, b) => {
+    const pa = String(a || "0").replace(/^v/i, "").split(".").map(n => parseInt(n, 10) || 0);
+    const pb = String(b || "0").replace(/^v/i, "").split(".").map(n => parseInt(n, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    }
+    return 0;
+  };
+  async function fetchText(url, ms = 6000) {
     const bust = url + (url.includes("?") ? "&" : "?") + "_t=" + Date.now();
     const fn = typeof hostWin.fetch === "function" ? hostWin.fetch.bind(hostWin) : fetch;
     const tryOne = async (u, init) => {
@@ -123,44 +127,100 @@ const loaderCode = `// 【命定之诗】虚海纪年仪 · 云端自动热更�
     (new Function(code))();
     return true;
   }
+  function loadViaScriptTag(url, ms = 8500) {
+    return new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      let done = false;
+      const fin = (ok) => { if (done) return; done = true; clearTimeout(t); ok ? resolve(true) : reject(new Error("script failed")); };
+      const t = setTimeout(() => { s.remove(); fin(false); }, ms);
+      s.async = true;
+      s.src = url;
+      s.onload = () => fin(true);
+      s.onerror = () => { s.remove(); fin(false); };
+      (document.head || document.documentElement || document.body).appendChild(s);
+    });
+  }
+  async function resolveLatestRef() {
+    const probes = [
+      async () => {
+        const d = JSON.parse(await fetchText(\`https://data.jsdelivr.net/v1/packages/gh/\${REPO}\`, 4500));
+        const vers = (d?.versions || []).map(v => String(v?.version || "").replace(/^v/i, "")).filter(Boolean).sort((a, b) => cmp(b, a));
+        if (!vers.length) throw new Error("empty");
+        return "v" + vers[0];
+      },
+      async () => {
+        const d = JSON.parse(await fetchText(\`https://gcore.jsdelivr.net/gh/\${REPO}@main/version.json\`, 4500));
+        if (!d?.tag && !d?.version) throw new Error("empty");
+        return String(d.tag || ("v" + d.version)).trim();
+      },
+      async () => {
+        const d = JSON.parse(await fetchText(\`https://cdn.jsdelivr.net/gh/\${REPO}@main/version.json\`, 4500));
+        if (!d?.tag && !d?.version) throw new Error("empty");
+        return String(d.tag || ("v" + d.version)).trim();
+      },
+      async () => {
+        const d = JSON.parse(await fetchText(\`https://raw.githubusercontent.com/\${REPO}/main/version.json\`, 4500));
+        if (!d?.tag && !d?.version) throw new Error("empty");
+        return String(d.tag || ("v" + d.version)).trim();
+      }
+    ];
+    const res = await Promise.allSettled(probes.map(fn => fn()));
+    const refs = res.filter(r => r.status === "fulfilled" && r.value).map(r => r.value).sort((a, b) => cmp(b, a));
+    return refs[0] || "main";
+  }
   (async () => {
+    // 清理旧版可能残留的死锁版本链接，避免卡在旧版不升级
     const customUrl = (hostWin.localStorage.getItem(URL_KEY) || "").trim();
-    if (customUrl) {
+    if (customUrl && /oju706\\/aether-chronicle|jsdelivr\\.net|aether-chronicle-latest\\.js/i.test(customUrl)) {
+      try { hostWin.localStorage.removeItem(URL_KEY); } catch (_) {}
+    } else if (customUrl) {
       try {
         const code = await fetchText(customUrl, 6000);
         if (runCode(code)) {
           try { hostWin.localStorage.setItem(CACHE_KEY, code); } catch (_) {}
+          console.info("[虚海纪年仪·热更新] 已加载自定义地址:", customUrl);
           return;
         }
       } catch (_) {}
     }
-    // 1. 先检查 version.json 获取最新 Tag（绕过 @main CDN 缓存延迟，发版即秒更！）
-    let ref = "main";
-    for (const mUrl of MANIFESTS) {
-      try {
-        const info = JSON.parse(await fetchText(mUrl, 4500));
-        if (info?.tag) { ref = String(info.tag).trim(); break; }
-      } catch (_) {}
-    }
+    // 1. 并行测速拿最新真实 Tag（jsDelivr 实时 API + 多 CDN，0 缓存延迟！）
+    const ref = await resolveLatestRef();
     const cached = hostWin.localStorage.getItem(CACHE_KEY);
     const cachedVer = hostWin.localStorage.getItem(VER_KEY);
-    if (cached && ref !== "main" && cachedVer === ref && runCode(cached)) return;
-    // 2. 四节点自动容灾拉取最新版（gcore → cdn → fastly → raw，全支持酒馆 /proxy/ 抗跨域）
+    if (cached && ref !== "main" && cachedVer === ref && runCode(cached)) {
+      console.info("[虚海纪年仪·热更新] 已秒开本地最新缓存:", ref);
+      return;
+    }
+    // 2. 通道 A：四节点容灾 fetch + 脚本作用域执行 + 写入离线缓存
     for (const mk of CDNS) {
+      const url = mk(ref);
       try {
-        const code = await fetchText(mk(ref), 7000);
+        const code = await fetchText(url, 6500);
         if (runCode(code)) {
           try {
             hostWin.localStorage.setItem(CACHE_KEY, code);
             hostWin.localStorage.setItem(VER_KEY, ref);
           } catch (_) {}
+          console.info("[虚海纪年仪·热更新] 已自动升级至:", ref, url);
           return;
         }
       } catch (_) {}
     }
-    // 3. 离线/弱网秒开兜底：自动执行本地缓存版本
-    if (cached && runCode(cached)) return;
-    console.warn("[虚海纪年仪·自动热更新] 所有节点暂不可达且暂无本地缓存，请检查网络或导入离线完整包。");
+    // 3. 通道 B（终极抗 CORS / CSP 兜底）：原生 <script src> 标签直载（与任务助手同级稳定！）
+    for (const mk of CDNS.slice(0, 3)) {
+      try {
+        await loadViaScriptTag(mk(ref), 8500);
+        try { hostWin.localStorage.setItem(VER_KEY, ref); } catch (_) {}
+        console.info("[虚海纪年仪·热更新] 已通过原生脚本通道加载:", ref);
+        return;
+      } catch (_) {}
+    }
+    // 4. 离线/弱网兜底：运行旧缓存版本
+    if (cached && runCode(cached)) {
+      console.info("[虚海纪年仪·热更新] 离线兜底已启用本地缓存:", cachedVer || "cache");
+      return;
+    }
+    console.warn("[虚海纪年仪·自动热更新] 所有云端节点暂不可达且暂无本地缓存，请检查网络或导入离线完整包。");
   })();
 })();`;
 new Function(loaderCode);

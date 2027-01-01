@@ -313,6 +313,30 @@
       return null;
     },
     getChatId: getChatIdSafe,
+    isHotUpdateLoader: Boolean(hostWin.__aetherChronicleFromLoader),
+    execInScriptScope(code) {
+      if (!code || !code.includes("AETHER_UI_MODULE")) return false;
+      (new Function(code))();
+      return true;
+    },
+    loadScriptTagInIframe(url, timeoutMs = 9000) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        let done = false;
+        const finish = (ok, err) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          if (ok) resolve(true); else reject(err || new Error("脚本标签加载失败"));
+        };
+        const timer = setTimeout(() => { s.remove(); finish(false, new Error("脚本加载超时")); }, timeoutMs);
+        s.async = true;
+        s.src = url + (url.includes("?") ? "&" : "?") + "_t=" + Date.now();
+        s.onload = () => finish(true);
+        s.onerror = () => { s.remove(); finish(false, new Error("脚本节点加载失败")); };
+        (document.head || document.documentElement || document.body).appendChild(s);
+      });
+    },
     hostFetch(url, init) {
       const fn = typeof hostWin.fetch === "function" ? hostWin.fetch.bind(hostWin) : fetch;
       return fn(url, init);

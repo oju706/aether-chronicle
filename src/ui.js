@@ -473,7 +473,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.8.2";
+    const CURRENT_VERSION = "3.8.3";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
@@ -1294,8 +1294,8 @@ const AETHER_UI_MODULE = (() => {
         <div class="two">${act("export","导出世界线","seed")}${act("import","导入世界线","book")}</div>
         <input type="file" name="importFile" accept=".json,application/json" hidden>
         ${heading("版本自动更新与更新记录","stars","","h3")}
-        <small>当前版本：v${CURRENT_VERSION}。配置远程 version.json（如 GitHub Raw / 本机测试地址）后支持自动检查并「原地热更新」，不用每次手动下载重新导入 JSON！</small>
-        ${field("updateUrl","远程更新地址（version.json 或 aether-chronicle-latest.js）",settings.updateManifestUrl || win.localStorage.getItem("aether_chronicle_loader_url") || "","https://raw.githubusercontent.com/用户名/仓库/main/version.json","url",'spellcheck="false"')}
+        <small>当前运行版本：<b>v${CURRENT_VERSION}</b>（${bridge.isHotUpdateLoader ? "云端自动热更新外壳 · 刷新自动追新版" : "离线完整包 · 建议改导 3KB 自动热更新外壳实现永久自动更新"}）。留空默认直连官方仓库多节点自动测速更新。</small>
+        ${field("updateUrl","远程更新地址（留空默认官方仓库，也可填本机测试链接）",settings.updateManifestUrl || "","留空自动使用 oju706/aether-chronicle 多节点热更新","url",'spellcheck="false"')}
         ${toggle("auto-update", settings.autoCheckUpdate !== false ? "启动时自动检查新版本：已开启" : "启动时自动检查新版本：已关闭", "sync", settings.autoCheckUpdate !== false)}
         <div class="two">${act("check-update","检查新版本","sync","","btn")}${act("hot-reload","立即原地热更新","stars","","btn primary")}</div>
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
@@ -1312,7 +1312,7 @@ const AETHER_UI_MODULE = (() => {
           </div>
         </details>
         ${act("reset","重置当前存档","close","","btn danger")}
-        <span class="rubric">AETHER CHRONICLE // 3.7</span>
+        <span class="rubric">AETHER CHRONICLE // v${CURRENT_VERSION}</span>
       </div>`;
     }
     function sheetContent(w, sheet) {
@@ -1625,7 +1625,7 @@ const AETHER_UI_MODULE = (() => {
         : renderHistory(w);
       root.innerHTML = `<div class="shell" role="dialog" aria-modal="true" aria-label="虚海纪年仪">
         <header class="bar row">
-          <div class="brand">${icon("stars",41)}<div><b>虚海纪年仪</b><span class="rubric">AETHER CHRONICLE</span></div>
+          <div class="brand">${icon("stars",41)}<div><b>虚海纪年仪</b><span class="rubric">AETHER CHRONICLE · v${CURRENT_VERSION}</span></div>
             <span class="edition ${settings.mode}">${sandbox() ? "示范沙盒" : "真实存档"}</span></div>
           <div class="bar-tools">${!sandbox() && (!firstRun(w) || ui.tab !== "overview") ? act("sync","同步最新剧情","sync") : ""}
             ${glyph("settings","设置与存档","gear")}${glyph("close","关闭纪年仪","close")}</div>
@@ -2505,50 +2505,98 @@ const AETHER_UI_MODULE = (() => {
         case "auto-drama": settings.autoTurnDrama = !settings.autoTurnDrama; break;
         case "auto-update": settings.autoCheckUpdate = settings.autoCheckUpdate === false; break;
         case "check-update": {
-          const url = val("updateUrl") || settings.updateManifestUrl;
+          const url = val("updateUrl") || settings.updateManifestUrl || "";
           settings.updateManifestUrl = url;
           saveSettings();
-          return run("正在检查新版本…", async active => {
+          return run("正在并行测速检查云端最新版本…", async active => {
             const info = await E.checkPluginUpdate(url, CURRENT_VERSION, bridge);
             if (!active()) return;
             ui.updateInfo = info;
             renderSheet();
-            toast(info.hasUpdate ? `发现新版本 v${info.latestVersion}！可点击下方按钮下载更新包。` : `当前已是最新版本 v${CURRENT_VERSION}。`);
+            toast(info.hasUpdate ? `发现新版本 v${info.latestVersion}（${info.via || "云端"}）！点「立即原地热更新」即可秒升。` : `当前已是最新版本 v${CURRENT_VERSION}（${info.via || "已核对"}）。`);
           });
         }
         case "hot-reload": {
-          const rawUrl = (val("updateUrl") || settings.updateManifestUrl || win.localStorage.getItem("aether_chronicle_loader_url") || "").trim();
-          if (!rawUrl) return toast("请先在上方填写远程更新地址（version.json 或 aether-chronicle-latest.js 链接）。");
+          const rawUrl = (val("updateUrl") || settings.updateManifestUrl || "").trim();
           settings.updateManifestUrl = rawUrl;
           saveSettings();
-          return run("正在拉取最新代码并原地热更新…", async active => {
-            let scriptUrl = rawUrl;
-            if (/version\.json(?:$|\?)/i.test(rawUrl)) {
+          // 自动清除旧版可能残留的死锁版本 URL（防永远卡在 v3.7.0！）
+          try {
+            const prevLock = win.localStorage.getItem("aether_chronicle_loader_url") || "";
+            if (/oju706\/aether-chronicle|jsdelivr\.net|aether-chronicle-latest\.js/i.test(prevLock)) {
+              win.localStorage.removeItem("aether_chronicle_loader_url");
+            }
+          } catch (_) {}
+          return run("正在多节点并行拉取最新版并原地热更新…", async active => {
+            let candidates = [];
+            let targetVer = "";
+            const isDirectJs = /\.js(?:$|\?)/i.test(rawUrl);
+            if (isDirectJs) {
+              candidates = [rawUrl];
+              if (!/oju706\/aether-chronicle/i.test(rawUrl)) {
+                try { win.localStorage.setItem("aether_chronicle_loader_url", rawUrl); } catch (_) {}
+              }
+            } else {
               const info = await E.checkPluginUpdate(rawUrl, CURRENT_VERSION, bridge);
               if (!active()) return;
               ui.updateInfo = info;
-              const baseDir = rawUrl.replace(/version\.json.*$/i, "");
-              scriptUrl = info.scriptUrl || (info.downloadUrl && /\.js(?:$|\?)/i.test(info.downloadUrl) ? info.downloadUrl : baseDir + "aether-chronicle-latest.js");
-              if (scriptUrl.startsWith("./")) scriptUrl = baseDir + scriptUrl.slice(2);
+              targetVer = info.tag || ("v" + info.latestVersion);
+              candidates = Array.isArray(info.cdnUrls) && info.cdnUrls.length ? info.cdnUrls : [info.scriptUrl].filter(Boolean);
             }
-            try { win.localStorage.setItem("aether_chronicle_loader_url", scriptUrl); } catch (_) {}
-            const bust = scriptUrl + (scriptUrl.includes("?") ? "&" : "?") + "_t=" + Date.now();
-            let code = "";
-            try {
-              const res = await (bridge.hostFetch ? bridge.hostFetch(bust, { cache: "no-store" }) : fetch(bust, { cache: "no-store" }));
-              if (!res.ok) throw new Error("HTTP " + res.status);
-              code = await res.text();
-            } catch (err) {
-              if (!bridge.isInSillyTavern?.()) throw err;
-              const res = await bridge.hostFetch("/proxy/" + encodeURIComponent(bust), { headers: bridge.getStRequestHeaders?.() || {} });
-              if (!res.ok) throw new Error("代理拉取失败 HTTP " + res.status);
-              code = await res.text();
+            if (!candidates.length) throw new Error("未解析出可用的远程脚本地址。");
+
+            const fetchOne = async (u) => {
+              const bust = u + (u.includes("?") ? "&" : "?") + "_t=" + Date.now();
+              try {
+                const res = await (bridge.hostFetch ? bridge.hostFetch(bust, { cache: "no-store" }) : fetch(bust, { cache: "no-store" }));
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                return await res.text();
+              } catch (err) {
+                if (!bridge.isInSillyTavern?.()) throw err;
+                const res = await bridge.hostFetch("/proxy/" + encodeURIComponent(bust), { headers: bridge.getStRequestHeaders?.() || {} });
+                if (!res.ok) throw new Error("代理 HTTP " + res.status);
+                return await res.text();
+              }
+            };
+
+            let updated = false, lastErr = "";
+            // 通道 1：四节点容灾 fetch + 在酒馆助手脚本 iframe 原生作用域执行（同时写入本地离线缓存）
+            for (const u of candidates) {
+              try {
+                const code = await fetchOne(u);
+                if (!active()) return;
+                if (!code || !code.includes("AETHER_UI_MODULE")) throw new Error("脚本校验未通过");
+                try {
+                  win.localStorage.setItem("aether_chronicle_loader_cache", code);
+                  if (targetVer) win.localStorage.setItem("aether_chronicle_loader_ver", targetVer);
+                } catch (_) {}
+                if (typeof bridge.execInScriptScope === "function") bridge.execInScriptScope(code);
+                else (new Function(code))();
+                updated = true;
+                break;
+              } catch (err) {
+                lastErr = err?.message || "节点失败";
+              }
             }
-            if (!active()) return;
-            if (!code || !code.includes("AETHER_UI_MODULE")) throw new Error("拉取到的文件不是合法的虚海纪年仪脚本，请检查链接。");
-            try { win.localStorage.setItem("aether_chronicle_loader_cache", code); } catch (_) {}
-            (new win.Function(code))();
-            setTimeout(() => { try { win.__aetherChronicleOpen?.(); } catch (_) {} }, 120);
+            // 通道 2（终极抗 CORS / 抗 CSP 兜底）：直接在酒馆助手 iframe 内注入 <script src="..."> 加载
+            if (!updated && typeof bridge.loadScriptTagInIframe === "function") {
+              for (const u of candidates.filter(x => /jsdelivr\.net/i.test(x))) {
+                try {
+                  await bridge.loadScriptTagInIframe(u, 9000);
+                  if (targetVer) {
+                    try { win.localStorage.setItem("aether_chronicle_loader_ver", targetVer); } catch (_) {}
+                  }
+                  updated = true;
+                  break;
+                } catch (err) {
+                  lastErr = err?.message || "脚本标签失败";
+                }
+              }
+            }
+            if (!updated) throw new Error(`全部云端节点均未拉取成功（${lastErr}），请检查网络或下载离线包。`);
+            setTimeout(() => {
+              try { win.__aetherChronicleOpen?.(); } catch (_) {}
+            }, 150);
           });
         }
         case "download-update": {

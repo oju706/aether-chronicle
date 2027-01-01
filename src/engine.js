@@ -4535,32 +4535,107 @@ const AETHER_ENGINE_MODULE = (() => {
     return 0;
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.2", tavernApi) {
+  const OFFICIAL_REPO = "oju706/aether-chronicle";
+  function buildOfficialCdnUrls(ref = "main") {
+    return [
+      `https://gcore.jsdelivr.net/gh/${OFFICIAL_REPO}@${ref}/dist/aether-chronicle.js`,
+      `https://cdn.jsdelivr.net/gh/${OFFICIAL_REPO}@${ref}/dist/aether-chronicle.js`,
+      `https://fastly.jsdelivr.net/gh/${OFFICIAL_REPO}@${ref}/dist/aether-chronicle.js`,
+      `https://raw.githubusercontent.com/${OFFICIAL_REPO}/${ref}/dist/aether-chronicle.js`
+    ];
+  }
+
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.3", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
-    if (!rawUrl) throw new Error("请先填写远程更新清单地址（version.json 的 http/https 链接）。");
-    let parsedUrl;
-    try { parsedUrl = new URL(rawUrl); } catch (_) { throw new Error("更新清单地址格式不正确，请填写完整的 http/https 链接。"); }
-    if (!/^https?:$/.test(parsedUrl.protocol)) throw new Error("仅支持 http 或 https 更新地址。");
-    const bustUrl = rawUrl + (rawUrl.includes("?") ? "&" : "?") + "_t=" + Date.now();
-    let txt;
-    try {
-      txt = await fetchTimed(tavernApi, bustUrl, { method: "GET", cache: "no-store" }, 8000);
-    } catch (err) {
-      if (!tavernApi?.isInSillyTavern?.()) throw err;
-      txt = await viaProxy(tavernApi, bustUrl, { method: "GET" }, 8000);
+    const isCustomNonOfficial = Boolean(rawUrl && !rawUrl.includes(OFFICIAL_REPO));
+    const candidates = [];
+    if (isCustomNonOfficial) {
+      let parsedUrl;
+      try { parsedUrl = new URL(rawUrl); } catch (_) { throw new Error("更新清单地址格式不正确，请填写完整的 http/https 链接。"); }
+      if (!/^https?:$/.test(parsedUrl.protocol)) throw new Error("仅支持 http 或 https 更新地址。");
+      candidates.push({ kind: "manifest", via: "自定义清单", url: rawUrl });
+    } else {
+      // 官方仓库多节点并行/容灾查最新 Tag：优先 jsDelivr 实时包 API（国内快且 0 缓存延迟）+ Raw + 多 CDN 清单
+      candidates.push(
+        { kind: "jsdelivr_api", via: "jsDelivr 实时标签", url: `https://data.jsdelivr.com/v1/packages/gh/${OFFICIAL_REPO}` },
+        { kind: "manifest", via: "gcore 清单", url: `https://gcore.jsdelivr.net/gh/${OFFICIAL_REPO}@main/version.json` },
+        { kind: "manifest", via: "cdn 清单", url: `https://cdn.jsdelivr.net/gh/${OFFICIAL_REPO}@main/version.json` },
+        { kind: "manifest", via: "fastly 清单", url: `https://fastly.jsdelivr.net/gh/${OFFICIAL_REPO}@main/version.json` },
+        { kind: "manifest", via: "GitHub Raw", url: `https://raw.githubusercontent.com/${OFFICIAL_REPO}/main/version.json` }
+      );
     }
-    const info = repairAndParseJson(txt);
-    if (!info || typeof info !== "object" || !info.version) {
-      throw new Error("未在目标地址解析出合法的 version.json（缺少 version 字段）。");
+
+    const probeOne = async (cand) => {
+      const bustUrl = cand.url + (cand.url.includes("?") ? "&" : "?") + "_t=" + Date.now();
+      let txt;
+      try {
+        txt = await fetchTimed(tavernApi, bustUrl, { method: "GET", cache: "no-store" }, 6500);
+      } catch (err) {
+        if (!tavernApi?.isInSillyTavern?.()) throw err;
+        txt = await viaProxy(tavernApi, bustUrl, { method: "GET" }, 6500);
+      }
+      const parsed = repairAndParseJson(txt);
+      if (!parsed || typeof parsed !== "object") throw new Error("JSON 无效");
+      if (cand.kind === "jsdelivr_api") {
+        const vers = Array.isArray(parsed.versions) ? parsed.versions.map(v => String(v?.version || "").replace(/^v/i, "")).filter(Boolean) : [];
+        if (!vers.length) throw new Error("未返回版本列表");
+        vers.sort((a, b) => compareSemver(b, a));
+        const latest = vers[0];
+        const tag = "v" + latest;
+        return {
+          version: latest,
+          tag,
+          via: cand.via,
+          notes: `检测到最新正式版 ${tag}（由 jsDelivr 实时同步）`,
+          scriptUrl: `https://gcore.jsdelivr.net/gh/${OFFICIAL_REPO}@${tag}/dist/aether-chronicle.js`,
+          cdnUrls: buildOfficialCdnUrls(tag),
+          downloadUrl: `https://raw.githubusercontent.com/${OFFICIAL_REPO}/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json`,
+          releasedAt: ""
+        };
+      }
+      if (!parsed.version) throw new Error("缺少 version 字段");
+      const latest = String(parsed.version).trim().replace(/^v/i, "");
+      const tag = String(parsed.tag || ("v" + latest)).trim();
+      const baseDir = cand.url.replace(/version\.json.*$/i, "");
+      let scriptUrl = String(parsed.scriptUrl || "").trim();
+      if (scriptUrl.startsWith("./")) scriptUrl = baseDir + scriptUrl.slice(2);
+      if (!scriptUrl) scriptUrl = isCustomNonOfficial ? (baseDir + "aether-chronicle-latest.js") : `https://gcore.jsdelivr.net/gh/${OFFICIAL_REPO}@${tag}/dist/aether-chronicle.js`;
+      return {
+        version: latest,
+        tag,
+        via: cand.via,
+        notes: String(parsed.notes || parsed.changelog || "").trim().slice(0, 300),
+        scriptUrl,
+        cdnUrls: isCustomNonOfficial ? [scriptUrl] : Array.from(new Set([scriptUrl, ...buildOfficialCdnUrls(tag)])),
+        downloadUrl: String(parsed.downloadUrl || scriptUrl).trim(),
+        releasedAt: String(parsed.releasedAt || "").trim()
+      };
+    };
+
+    // 并行探测全部节点，取返回成功的最高版本（且优先保留含详细 notes 的 version.json 说明）
+    const settled = await Promise.allSettled(candidates.map(probeOne));
+    const okList = settled.filter(r => r.status === "fulfilled" && r.value).map(r => r.value);
+    if (!okList.length) {
+      const reasons = settled.map((r, i) => `${candidates[i].via}:${r.reason?.message || "失败"}`).slice(0, 3).join(" / ");
+      throw new Error(`全部更新节点暂不可达（${reasons}），请检查网络或稍后重试。`);
     }
-    const hasUpdate = compareSemver(info.version, currentVersion) > 0;
+    okList.sort((a, b) => compareSemver(b.version, a.version) || (b.notes.length - a.notes.length));
+    const best = okList[0];
+    // 若 jsDelivr API 拿到了最新版本号，同时有清单含完整更新说明且版本一致，合并其 notes
+    const sameWithNotes = okList.find(x => compareSemver(x.version, best.version) === 0 && x.via !== "jsDelivr 实时标签" && x.notes);
+    const notes = sameWithNotes ? sameWithNotes.notes : best.notes;
+    const hasUpdate = compareSemver(best.version, currentVersion) > 0;
     return {
       hasUpdate,
       currentVersion,
-      latestVersion: String(info.version).trim(),
-      notes: String(info.notes || info.changelog || "").trim().slice(0, 300),
-      downloadUrl: String(info.downloadUrl || info.scriptUrl || "").trim(),
-      releasedAt: String(info.releasedAt || "").trim()
+      latestVersion: best.version,
+      tag: best.tag,
+      via: best.via,
+      notes,
+      scriptUrl: best.scriptUrl,
+      cdnUrls: best.cdnUrls,
+      downloadUrl: best.downloadUrl,
+      releasedAt: sameWithNotes?.releasedAt || best.releasedAt
     };
   }
 
