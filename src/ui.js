@@ -512,6 +512,7 @@ const AETHER_UI_MODULE = (() => {
     }
     @media (max-width:600px) {
       .edition.live { display:none } .bar-tools { flex-shrink:0 } .brand b { white-space:nowrap }
+      .sub-tabs { gap:5px } .sub-tab { padding:6px 9px; font-size:12.5px; min-height:36px }
       .portals { grid-template-columns:1fr } .portal { min-height:90px; padding:17px 18px }
       .pair { display:flex; flex-direction:column; align-items:flex-start; gap:10px }
       .pair>.sigil { display:none } .pair>div { width:100%; padding-left:12px; border-left:2px solid var(--line) }
@@ -718,7 +719,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.6";
+    const CURRENT_VERSION = "5.1.7";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -891,14 +892,14 @@ const AETHER_UI_MODULE = (() => {
       }
       if (card.kind === "adversary") {
         const { adv } = card;
-        const isPast = adv.origin !== "future";
         const cl = E.formatAdversaryCharacterLayer(adv);
+        const isEngaged = adv.encounterStage === "engaged";
         storyBarRoot.innerHTML = `<div class="sb-wrap temporal${paperCls}">
           <div class="sb-ribbon" data-sb="toggle">
             <span class="sb-emblem">${icon("hour", 15)}</span>
             <div class="sb-head">
-              <span class="sb-kicker">${isPast ? "过去逆行来敌" : "未来逆流来敌"} · 现身于 ${esc(adv.targetCityName)}（正文仅含设定与目的）</span>
-              <span class="sb-title">${esc(adv.name)}</span>
+              <span class="sb-kicker">${isEngaged ? `活跃强敌 · ${esc(adv.targetCityName)}` : `地方风声 · ${esc(adv.targetCityName)}（绿灯按正文自然触发）`}</span>
+              <span class="sb-title">${isEngaged ? esc(cl.name) : esc(E.clipClean(cl.rumorHook, 32))}</span>
             </div>
             <div class="sb-mini-btns">
               <button type="button" class="sb-iconbtn" data-sb="toggle">${chevron}</button>
@@ -906,14 +907,18 @@ const AETHER_UI_MODULE = (() => {
             </div>
           </div>
           ${exp ? `<div class="sb-body">
-            <p class="sb-desc"><b>角色设定：</b>${esc(cl.setting)}<br><b>行动目的：</b>${esc(cl.goal)}<br><b>可见异常：</b>${esc(cl.observableAnomaly)}</p>
+            <p class="sb-desc">${isEngaged
+              ? `<b>人物印象：</b>${esc(cl.setting)}<br><b>当前动向：</b>${esc(cl.goal)}<br><b>外在异象：</b>${esc(cl.observableAnomaly)}`
+              : `<b>当地风声：</b>${esc(cl.rumorHook)}<br><small>平时不打断日常剧情；当你在正文走向${esc(adv.targetCityName)}、打听这股风声或提及线索时，绿灯词条将自然亮起。</small>`}</p>
             <div class="sb-actions">
+              ${isEngaged ? `
               <button type="button" class="sb-btn danger" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="fight">填入迎战拦截</button>
               <button type="button" class="sb-btn primary" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="parley">填入当面对质</button>
-              <button type="button" class="sb-btn" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="persuade">填入戒备周旋</button>
-              <button type="button" class="sb-btn" data-sb="open-adv">查看观众层档案</button>
+              <button type="button" class="sb-btn" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="persuade">填入戒备周旋</button>` : `
+              <button type="button" class="sb-btn primary" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="investigate">填入打听风声</button>`}
+              <button type="button" class="sb-btn" data-sb="open-adv">查看后台档案</button>
             </div>
-            <div class="sb-foot"><span>已启用三维隔离（因果盲区 × 现世已知白名单自动滚动）· 不改动思维链</span></div>
+            <div class="sb-foot"><span>原生绿灯按剧情自然亮起 · 不改动思维链</span></div>
           </div>` : ""}
         </div>`;
         return;
@@ -1008,12 +1013,14 @@ const AETHER_UI_MODULE = (() => {
         const adv = (w.temporalAdversaries || []).find(a => a.id === btn.dataset.id);
         if (!adv) return;
         const m = btn.dataset.mode;
+        const cl = E.formatAdversaryCharacterLayer(adv);
         const promptMap = {
-          fight: `我赶往${adv.targetCityName}拦截正在行动的「${adv.name}」，在正面交锋中试探对方的真实实力与企图。`,
-          parley: `我在${adv.targetCityName}拦住「${adv.name}」展开对质，并未轻信对方说辞，步步追问其真实身份与目的。`,
-          persuade: `面对步步紧逼的「${adv.name}」，我保持高度戒备与其交涉周旋，试探对方的真实底线与意图。`
+          investigate: `我留意到近来在${adv.targetCityName}一带流传的古怪风声，决定顺路向当地守军与商旅打听个究竟。`,
+          fight: `我赶往${adv.targetCityName}拦截正在行动的「${cl.name}」，在正面交锋中试探对方的真实实力与企图。`,
+          parley: `我在${adv.targetCityName}拦住「${cl.name}」展开对质，并未轻信对方说辞，步步追问其真实身份与目的。`,
+          persuade: `面对步步紧逼的「${cl.name}」，我保持高度戒备与其交涉周旋，试探对方的真实底线与意图。`
         };
-        fillOrNotify(promptMap[m] || promptMap.parley, adv.name);
+        fillOrNotify(promptMap[m] || promptMap.investigate, cl.name);
         return;
       }
       if (actType === "fill-paradox" && w.temporalParadox?.active) {
@@ -1391,11 +1398,16 @@ const AETHER_UI_MODULE = (() => {
             <small>${apiReady() ? "一批合并记录史事、国政、战果和人物关系。仅格式出错时会额外请求一次。" : "主连接不可用，按正文与结构化变量同步可核实的变化。"}</small></div>
         ${pilotToggle()}${act("sync","立即同步","sync","","btn primary")}</div>` : "";
       const war = w.dimensionalWar;
-      const crossing = `<div class="auto-banner"><div><b>${war?.active ? esc(war.city) + " · 次元战区" : "时空与战争 · " + esc(D.RIFT_STAGES[w.rift.stage])}</b>
+      const activeAdvsNow = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
+      const topAdv = activeAdvsNow[0];
+      const crossing = `<div class="auto-banner"><div><b>${war?.active ? esc(war.city) + " · 次元战区"
+        : topAdv ? (topAdv.encounterStage === "engaged" ? `强敌现身 · ${esc(topAdv.name)}` : `风声暗涌 · ${esc(topAdv.targetCityName)}`)
+        : "时空与战争 · " + esc(D.RIFT_STAGES[w.rift.stage])}</b>
         <small>${war?.active ? `防线 ${war.defense} · 裂隙 ${war.breach} · 和谈 ${war.accord}` :
+          topAdv ? esc(topAdv.encounterStage === "engaged" ? `${topAdv.name}活跃于${topAdv.targetCityName}，已同步至正文战局` : E.formatAdversaryCharacterLayer(topAdv).rumorHook) :
           esc(w.planarTrip ? "当前位面 · " + byId(w.planes,w.planarTrip.planeId)?.name : w.rift.stage ? w.rift.signal :
-            war?.outcome ? E.warOutcomes[war.outcome] + " · " + war.city : "从异线发动入侵，或在因果树上改写过去。")}</small></div>
-        ${act("rift-sub",war?.active ? "进入战区" : "次元战争","swords","war",war?.active ? "btn danger" : "btn")}
+            war?.outcome ? E.warOutcomes[war.outcome] + " · " + war.city : "大变局时后台会自动酝酿地方风声，也可随时手动推演。")}</small></div>
+        ${topAdv && !war?.active ? act("rift-sub","查看时空来敌","hour","adversaries","btn primary") : act("rift-sub",war?.active ? "进入战区" : "次元战争","swords","war",war?.active ? "btn danger" : "btn")}
         ${act("rift-sub",w.planarTrip ? "异界归程" : "位面与裂隙","rift","planes","link")}</div>` + temporalStrip(w) + gapCard(w);
 
       const latestLog = (w.syncLogs || [])[0];
@@ -1916,21 +1928,23 @@ const AETHER_UI_MODULE = (() => {
         const cl = E.formatAdversaryCharacterLayer(a);
         const revOrigin = Boolean(a.revealed?.origin);
         const revWeak = Boolean(a.revealed?.weakness);
+        const isEngaged = a.encounterStage === "engaged";
         return `<article class="adv-card ${isPast ? "past" : "future"}">
           <div>
-            <span class="rubric">${isPast ? "来自过去的逆行强敌" : "来自未来的逆流强敌"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
+            <span class="rubric">${isEngaged ? "已正面现身 · 同步战局" : "风声潜伏期 · 绿灯自然触发"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
             <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
           </div>
           <div class="adv-box" style="border-color:rgba(143,205,187,.45)">
-            <b style="color:var(--jade)">角色层 · 已同步至正文世界书（含因果盲区防全知，绝不变现代人）</b>
-            <div><b>角色设定：</b>${esc(cl.setting)}</div>
-            <div style="margin-top:4px"><b>反派主观私有记忆（仅本人言行，旁人不可读心）：</b>${esc(cl.subjectiveMemory)}</div>
-            <div style="margin-top:4px"><b>行动目的：</b>${esc(cl.goal)}</div>
-            <div style="margin-top:4px"><b>外在可观测异常（仅现象，不知原理）：</b>${esc(cl.observableAnomaly)}</div>
-            <div style="margin-top:4px"><b>现世众人当前已知（副 API 自动滚动更新）：</b>${esc(cl.inWorldKnown.length ? cl.inWorldKnown.join("；") : "尚无实证线索（仅目睹其现身与敌意行动）")}</div>
+            <b style="color:var(--jade)">原生世界书档案（${isEngaged ? "已同步战局与绿灯人物条" : "仅留 1 句自然风声 + 绿灯人物条，不强行拍脸"}）</b>
+            <div><b>地方风声：</b>${esc(cl.rumorHook)}</div>
+            <div style="margin-top:4px"><b>人物印象：</b>${esc(cl.setting)}</div>
+            <div style="margin-top:4px"><b>内在执念：</b>${esc(cl.subjectiveMemory)}</div>
+            <div style="margin-top:4px"><b>当前动向：</b>${esc(cl.goal)}</div>
+            <div style="margin-top:4px"><b>外在异象：</b>${esc(cl.observableAnomaly)}</div>
+            <div style="margin-top:4px"><b>现世所见：</b>${esc(cl.inWorldKnown.length ? cl.inWorldKnown.join("；") : "尚无实证线索（靠近或打听风声时绿灯自动亮起）")}</div>
           </div>
           <details open style="margin:2px 0">
-            <summary style="min-height:36px;font-size:12.5px;padding-block:4px">观众层后台档案（仅玩家可见 · 默认 0 字节发给正文）${icon("down")}</summary>
+            <summary style="min-height:36px;font-size:12.5px;padding-block:4px">后台编年档案（仅玩家可见 · 默认 0 字节发给正文）${icon("down")}</summary>
             <div class="adv-dates" style="margin:6px 0 8px">
               <span>${isPast ? "原史关键日" : "所属未来日"}：${esc(a.originDateLabel)}</span>
               <span>→ ${isPast ? "历史变异日" : "逆流触发日"}：${esc(a.divergenceDateLabel)}</span>
@@ -1944,10 +1958,11 @@ const AETHER_UI_MODULE = (() => {
           </details>
           <div class="toolbar">
             ${a.characterId && w.characters?.[a.characterId] ? act("person", "查看人物档案", "eye", a.characterId, "btn") : ""}
-            ${act("adv-fill", "填入迎战拦截", "swords", `${a.id}|fight`, "btn danger")}
-            ${act("adv-fill", "填入当面对质", "echo", `${a.id}|parley`, "btn primary")}
-            ${act("adv-reveal", revOrigin ? "来历：已释出正文" : "来历：仅观众层隐藏", "eye", `${a.id}|origin`, revOrigin ? "btn selected" : "btn")}
-            ${act("adv-reveal", revWeak ? "弱点：已释出正文" : "弱点：仅观众层隐藏", "eye", `${a.id}|weakness`, revWeak ? "btn selected" : "btn")}
+            ${act("adv-stage", isEngaged ? "退回风声潜伏" : "升为正面现身", "rift", `${a.id}|${isEngaged ? "rumor" : "engaged"}`, isEngaged ? "btn selected" : "btn primary")}
+            ${act("adv-fill", isEngaged ? "填入迎战拦截" : "填入打听风声", "swords", `${a.id}|${isEngaged ? "fight" : "investigate"}`, isEngaged ? "btn danger" : "btn")}
+            ${act("adv-fill", "填入当面对质", "echo", `${a.id}|parley`, "btn")}
+            ${act("adv-reveal", revOrigin ? "来历：已释出正文" : "来历：仅后台隐藏", "eye", `${a.id}|origin`, revOrigin ? "btn selected" : "btn")}
+            ${act("adv-reveal", revWeak ? "弱点：已释出正文" : "弱点：仅后台隐藏", "eye", `${a.id}|weakness`, revWeak ? "btn selected" : "btn")}
             ${!w.dimensionalWar?.active ? act("adv-escalate", "升级为次元战局", "rift", a.id, "btn") : ""}
             ${act("reconcile-adv", "说服归附现世", "shield", a.id, "btn")}
             ${act("adv-resolve", "击败驱逐", "check", `${a.id}|defeated`, "btn")}
@@ -2311,6 +2326,7 @@ const AETHER_UI_MODULE = (() => {
         <details><summary>独立连接与模型设置（可选）${icon("down")}</summary><div id="connection">${apiFields()}</div></details>
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
         ${toggle("auto-drama",settings.autoTurnDrama ? "同步演化幕后暗流 · 开" : "同步演化幕后暗流 · 关","eye",settings.autoTurnDrama)}
+        ${toggle("auto-world-events",settings.autoWorldEvents !== false ? "大变局自动酝酿地方风声与绿灯来客 · 开" : "大变局自动酝酿地方风声 · 关（仅手动）","stars",settings.autoWorldEvents !== false)}
         ${select("autoEvery","每几轮同步一次",[1,2,3,4,5].map(n => [String(n), "每 " + n + " 轮 AI 正文回复"]), String(settings.autoSyncEvery))}
         ${select("wbBudget", "世界书设定读取深度（默认 12 万字全读角色+诸国 · 最高支持 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 轻载档"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 全部角色与诸国全卷档（推荐）"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 120000))}
         <details><summary>高级操作 · 重建档案与手动补记${icon("down")}</summary>
@@ -3158,7 +3174,7 @@ const AETHER_UI_MODULE = (() => {
         if (cooldown) ui.cooldown--;
         const { parsed, route: usedRoute, reason, inputChars, outputChars } = await E.runAutopilotPass(w, sources, settings,
           sandbox() && !E.hasCustomApiConfigured(settings) ? { preview:true } : bridge,
-          { fullRebuild, turnDrama: settings.autoTurnDrama, cooldown, recentText: recentStory(),
+          { fullRebuild, turnDrama: settings.autoTurnDrama, autoWorldEvents: settings.autoWorldEvents !== false, cooldown, recentText: recentStory(),
             canContinue: () => active() && (!silent || validReply(opts.reply)) && !waitingForMvu() });
         while (active() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
         if (!active() || (silent && !validReply(opts.reply)) || (reply && bridge.latestReplyKey?.() !== reply)) return;
@@ -3175,7 +3191,7 @@ const AETHER_UI_MODULE = (() => {
           const evidenceCorpus = [newStory, recentTextNow, pasted, sources.shujuku, sources.memory].filter(Boolean).join("\n");
           const result = E.applyMidgameRebuild(draft, parsed, sourceTag, !mvuTime, {
             recent: newStory, evidenceCorpus, allowRebuildSettlement: isInitial || Boolean(pasted),
-            ai: !offline, turnDrama: settings.autoTurnDrama
+            ai: !offline, turnDrama: settings.autoTurnDrama, autoWorldEvents: settings.autoWorldEvents !== false
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
@@ -3906,12 +3922,23 @@ const AETHER_UI_MODULE = (() => {
           const [advId, mode] = String(id || "").split("|");
           const adv = (w.temporalAdversaries || []).find(a => a.id === advId);
           if (!adv) return;
-          const txt = mode === "fight"
-            ? `我赶往${adv.targetCityName}拦截正在行动的「${adv.name}」，在正面交锋中试探对方的真实实力与企图。`
-            : `我在${adv.targetCityName}拦住「${adv.name}」展开对质，并未轻信对方说辞，步步追问其真实身份与目的。`;
+          const cl = E.formatAdversaryCharacterLayer(adv);
+          const txt = mode === "investigate"
+            ? `我留意到近来在${adv.targetCityName}一带流传的古怪风声，决定顺路向当地守军与商旅打听个究竟。`
+            : mode === "fight"
+              ? `我赶往${adv.targetCityName}拦截正在行动的「${cl.name}」，在正面交锋中试探对方的真实实力与企图。`
+              : `我在${adv.targetCityName}拦住「${cl.name}」展开对质，并未轻信对方说辞，步步追问其真实身份与目的。`;
           if (bridge.fillChatInput?.(txt)) { closePanel(); return toast("已填入酒馆输入框，可自由修改后发送。"); }
           w.directorCues.unshift({ id: E.uid("cue"), once: true, text: txt });
           return saveChange("已将互动行动写入下幕导演纸条");
+        }
+        case "adv-stage": {
+          const [advId, nextStage] = String(id || "").split("|");
+          const adv = E.setAdversaryStage(w, advId, nextStage || "engaged");
+          if (!adv) return;
+          return saveChange(adv.encounterStage === "engaged"
+            ? `「${adv.name}」已升为正面现身（同步至战局世界书）`
+            : `「${adv.name}」已退回风声潜伏期（仅留 1 句自然风声 + 绿灯词条）`);
         }
         case "adv-reveal": {
           const [advId, slot] = String(id || "").split("|");
@@ -4177,6 +4204,7 @@ const AETHER_UI_MODULE = (() => {
           return saveChange(`已安排「${u.title}」在下幕正文自然露出蛛丝马迹！`);
         }
         case "auto-drama": settings.autoTurnDrama = !settings.autoTurnDrama; break;
+        case "auto-world-events": settings.autoWorldEvents = settings.autoWorldEvents === false; break;
         case "auto-update": settings.autoCheckUpdate = settings.autoCheckUpdate === false; break;
         case "check-update": {
           const url = val("updateUrl") || settings.updateManifestUrl || "";

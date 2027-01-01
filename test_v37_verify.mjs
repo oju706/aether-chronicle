@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.6" && verJson.tag === "v5.1.6" && E.compareSemver("5.1.7", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.7" && verJson.tag === "v5.1.7" && E.compareSemver("5.1.8", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.6" && bundled.includes('CURRENT_VERSION = "5.1.6"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.7" && bundled.includes('CURRENT_VERSION = "5.1.7"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -905,9 +905,15 @@ assert(pastAdv.origin === "past" && pastAdv.normalHistory.includes("正常历史
   "过去来敌完整包含正常历史走向、历史变异原因与三段精确到天日期");
 assert(w11.characters[pastAdv.characterId]?.originPolityName.includes("过去时间线"), "过去来敌自动建档进人物列表并标记来源时间线");
 const activeAdvBundle = E.compileWorldbookPromptBundle(w11);
-assert(activeAdvBundle.temporal.includes("角色设定：") && activeAdvBundle.temporal.includes("行动目的：") && activeAdvBundle.temporal.includes(pastAdv.name) &&
-  !activeAdvBundle.temporal.includes("正常历史走向") && !activeAdvBundle.temporal.includes("历史变异原因") && !activeAdvBundle.temporal.includes("时间排异"),
-  "活跃时空来敌自动激活 [虚海纪年仪]时空异动与战局 且严格只写角色设定与行动目的（观众层原史/变异/弱点 0 字节泄露）");
+assert(pastAdv.encounterStage === "rumor" && activeAdvBundle.overview.includes("地方风声：") && activeAdvBundle.temporal === "" &&
+  activeAdvBundle.characters[pastAdv.characterId].text.includes("人物印象：") && activeAdvBundle.characters[pastAdv.characterId].keys.includes(pastAdv.targetCityName) &&
+  !activeAdvBundle.characters[pastAdv.characterId].text.includes("正常历史走向") && !activeAdvBundle.characters[pastAdv.characterId].text.includes("时间排异"),
+  "新生成的时空来敌默认进入风声潜伏期（1句原生风声+干净绿灯人物词条，不占常驻蓝灯硬拍脸，0系统黑话与剧透）");
+E.setAdversaryStage(w11, pastAdv.id, "engaged");
+const engagedAdvBundle = E.compileWorldbookPromptBundle(w11);
+assert(engagedAdvBundle.temporal.includes("人物印象：") && engagedAdvBundle.temporal.includes("当前动向：") && engagedAdvBundle.temporal.includes(pastAdv.name) &&
+  !engagedAdvBundle.temporal.includes("正常历史走向") && !engagedAdvBundle.temporal.includes("旁人不可读心"),
+  "升为正面现身后自动激活 [虚海纪年仪]时空异动与战局 且保持纯原生无括号世界书文风");
 E.resolveTemporalAdversary(w11, pastAdv.id, "reconciled", { polityId: freeFed.id, note: "阵前对质后认同自由联邦新秩序" });
 assert(pastAdv.status === "reconciled" && w11.characters[pastAdv.characterId].polityId === freeFed.id, "说服归附后自动更新国籍至现存政权");
 const futAdv = E.spawnTemporalAdversary(w11, "future", { branchId: futBranch.id, polityId: freeFed.id });
@@ -930,15 +936,17 @@ assert(!warHost.storyBar().innerHTML, "日常和平期正文微卡完全隐身�
 warHost.click("open");
 warHost.submit("spawn-adv", { origin: "past", eventId: "era_inv2", polityId: "solentis", useAi: false });
 await warHost.flush();
-assert(warHost.state.book.some(e => e.name === branded + "时空异动与战局"), "过去来敌激活后主书自动写入 [虚海纪年仪]时空异动与战局 条目");
-assert(insertedBar && warHost.storyBar().innerHTML.includes("过去逆行来敌"), "活跃时空来敌时正文上方浮现星金折叠微卡");
+assert(insertedBar && warHost.storyBar().innerHTML.includes("地方风声"), "风声潜伏期正文上方仅呈现克制的地方风声微卡，且不占常驻战局蓝灯");
 warHost.storyBar().listeners.click({ stopPropagation: () => {}, target: { closest: () => ({ dataset: { sb: "toggle" } }) } });
-assert(warHost.storyBar().innerHTML.includes("角色设定：") && warHost.storyBar().innerHTML.includes("行动目的：") && warHost.storyBar().innerHTML.includes("可见异常：") && !warHost.storyBar().innerHTML.includes("破局线索"),
-  "点击折叠微卡展开后仅展示角色层设定、行动目的与可见异常，不向剧内剧透隐藏弱点");
+assert(warHost.storyBar().innerHTML.includes("当地风声：") && !warHost.storyBar().innerHTML.includes("破局线索"),
+  "风声期微卡展开后仅展示当地风声与打听按钮，不向剧内剧透隐藏弱点");
 const activeAdvId = warHost.saved().temporalAdversaries[0].id;
-warHost.storyBar().listeners.click({ stopPropagation: () => {}, target: { closest: () => ({ dataset: { sb: "fill-adv", id: activeAdvId, mode: "parley" } }) } });
-assert(filledText.includes("展开对质") && filledText.includes(warHost.saved().temporalAdversaries[0].name) && !filledText.includes("破局线索"),
-  "点击特殊互动按钮仅填入无剧透的角色层探索行动供修改，绝不自动发送");
+warHost.storyBar().listeners.click({ stopPropagation: () => {}, target: { closest: () => ({ dataset: { sb: "fill-adv", id: activeAdvId, mode: "investigate" } }) } });
+assert(filledText.includes("打听个究竟") && !filledText.includes("破局线索"),
+  "点击打听风声按钮仅填入自然的探索行动供修改，绝不自动发送");
+warHost.click("adv-stage", activeAdvId + "|engaged");
+await warHost.flush();
+assert(warHost.state.book.some(e => e.name === branded + "时空异动与战局"), "升为正面现身后主书自动写入 [虚海纪年仪]时空异动与战局 条目");
 warHost.click("adv-resolve", activeAdvId + "|defeated");
 await warHost.flush();
 assert(!warHost.state.book.some(e => e.name === branded + "时空异动与战局"), "时空来敌击败后主书自动移除 [虚海纪年仪]时空异动与战局 条目（0 Token）");
@@ -1053,12 +1061,12 @@ const dedicatedHost = mockTavern({ autoCheckUpdate: false }, true, () => {}, ({ 
     Mvu: { getMvuData: stat, events: { VARIABLE_UPDATE_STARTED: "mvu_start", VARIABLE_UPDATE_ENDED: "mvu_end" }, isDuringExtraAnalysis: () => false },
     getVariables: stat,
     updateVariablesWith: (fn, opt) => { const next = fn(stat(opt)); floors.set(opt.message_id, next); return next; },
-    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.6"] }),
+    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.7"] }),
     getChatWorldbookName: () => "",
     getGlobalWorldbookNames: () => [],
-    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.6" ? dedicatedEntries : primaryOrig,
+    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.7" ? dedicatedEntries : primaryOrig,
     updateWorldbookWith: async (name, fn) => {
-      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.6", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
+      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.7", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
       dedicatedEntries = await fn(dedicatedEntries);
       return dedicatedEntries;
     },
@@ -1185,64 +1193,84 @@ assert(customFutAdv.originDateLabel === "复兴纪元 620 年 · 11月9日" && c
 // 15B. 验证 AI 返回日期倒挂（如 620年11月12日 -> 620年8月5日）时引擎自动修正为次年，绝不出现时间倒流！
 E.applyTemporalAdversaryAiPatch(w15, customFutAdv, {
   originMonth: 11, originDay: 12, divMonth: 8, divDay: 5,
+  rumorHook: "近日索伦蒂斯港外海夜雾里偶有商船回报，称见过浑身缠绕苍银霜气的冷峻剑士。",
   characterSetting: "四阶巅峰苍银剑士，神情冷峻，擅长冰晶魔导剑术与精准布局，战力受限于四阶上限。",
-  subjectiveMemory: "在他主观记忆里，仿佛早已与深蓝议会的几位巨头交锋多年，熟知港口暗哨轮换与尚未启用的新式船闸。",
-  actionGoal: "在索伦蒂斯港截获深蓝议会的星海航道密契并制造商团内乱。",
+  subjectiveMemory: "在他主观记忆里，仿佛早已与深蓝议会的几位巨头交锋多年，熟知古老港口的旧暗道。",
+  actionGoal: "在索伦蒂斯港寻找深蓝议会的星海航道古契并试探各方反应。",
   observableAnomaly: "连续施展高阶冰晶斩击时，其肩后残缺银环会发出刺耳嗡鸣并洒落细碎盐沫。",
   normalHistory: "在复兴620年11月12日的未来变局中，该反派野心受挫。",
   divergenceCause: "次年8月5日，他私下启动禁忌星锚逆行回现世准备先下手为强。",
   weakness: "肩后苍银环承受现世时间排异，连续高强度施法会自行崩裂。"
 });
+const patchedEv15 = w15.chronicle.find(e => e.id === customFutAdv.eventId);
+assert(patchedEv15 && patchedEv15.summary.includes("复兴620年11月12日的未来变局") && !patchedEv15.summary.includes("诸国混战中失势"),
+  "AI 编修完成后同步刷新总览编年事件，彻底消除旧占位词打架");
 assert(customFutAdv.originDateLabel === "复兴纪元 620 年 · 11月12日" && customFutAdv.divergenceDateLabel === "复兴纪元 621 年 · 8月5日",
   "AI 输出逆流触发日早于所属未来日时，引擎自动推延至次年杜绝日期倒挂，实测=" + customFutAdv.divergenceDateLabel);
 
 console.log("[PASS] 15. 未触发角色原典直读防 OOC、100万字世界书解限、多别名绿灯触发与未来敌人精确来源时间/防倒挂");
 
-// ===== 16. 三维隔离（主观私有记忆防变现代人 × 因果盲区治全知眼 × 副 API 自动滚动现世已知白名单 × 0 字节观众层泄露）=====
+// ===== 16. 原生绿灯自然触发（风声潜伏→正面现身）× 去插件味世界书 × 副 API 自动酝酿与滚动认知 × 跨时代信息差 =====
 w15.lineageEdges.push({ id: "sec_edge", branchId: "main", fromId: "player", toId: "serena", kind: "bond", label: "商契伙伴", aToB: "合作融洽", bToA: "谨慎试探", secret: "绝对不可提前剧透的密室暗号7749" });
 w15.npcUndercurrents.push({ id: "uc_hidden", title: "秘密政变计划", detail: "暗中策动港口政变的未暴露阴谋9981", charIds: ["serena"], exposed: false });
 E.simulateFutureLocally(w15, { yearsAhead: 15 });
-const isolatedBundle = E.compileWorldbookPromptBundle(w15);
-const allSentToStory = isolatedBundle.flatFallback + "\n" + isolatedBundle.overview + "\n" + isolatedBundle.temporal + "\n" + Object.values(isolatedBundle.characters).map(c => c.text).join("\n");
-assert(isolatedBundle.temporal.includes("因果盲区") && isolatedBundle.temporal.includes("四阶巅峰苍银剑士") &&
-  isolatedBundle.temporal.includes("熟知港口暗哨轮换") && isolatedBundle.temporal.includes("截获深蓝议会的星海航道密契") &&
-  isolatedBundle.temporal.includes("肩后残缺银环会发出刺耳嗡鸣") && isolatedBundle.temporal.includes("现世众人当前已知："),
-  "角色层正文世界书完整携带因果盲区法则、丰满角色设定、反派主观私有记忆、行动目的、仅现象不写原理的异常与现世已知白名单（绝不变现代人）");
+const rumorBundle = E.compileWorldbookPromptBundle(w15);
+const advCharEntry = rumorBundle.characters[customFutAdv.characterId];
+assert(rumorBundle.overview.includes("苍银霜气的冷峻剑士") && rumorBundle.temporal === "" &&
+  advCharEntry.text.includes("四阶巅峰苍银剑士") && advCharEntry.text.includes("熟知古老港口的旧暗道") &&
+  advCharEntry.text.includes("肩后残缺银环会发出刺耳嗡鸣") && !advCharEntry.text.includes("旁人不可读心") && !advCharEntry.text.includes("因果盲区"),
+  "风声期不占常驻蓝灯、去除了生硬系统括号，仅留 1 句自然风声 + 原生风格绿灯人物词条");
+const allSentToStory = rumorBundle.flatFallback + "\n" + rumorBundle.overview + "\n" + rumorBundle.temporal + "\n" + Object.values(rumorBundle.characters).map(c => c.text).join("\n");
 assert(!allSentToStory.includes("复兴纪元 620") && !allSentToStory.includes("复兴620") && !allSentToStory.includes("禁忌星锚") &&
   !allSentToStory.includes("时间排异") && !allSentToStory.includes("自行崩裂") && !allSentToStory.includes("未来时间线") &&
   !allSentToStory.includes("正常历史走向") && !allSentToStory.includes("原本所属未来") && !allSentToStory.includes("未决预言") &&
   !allSentToStory.includes("密室暗号7749") && !allSentToStory.includes("未暴露阴谋9981"),
-  "观众层机密（未来年份、原史/未来分支、逆流原因、攻略弱点答案、未公开秘密、未暴露暗流、未来分支预言）全部 0 字节发给正文世界书！");
-// 16B. 副 API 自动同步滚动更新「现世众人当前已知白名单」（0 手动点击！）
+  "后台机密（未来年份、原史/未来分支、逆流原因、攻略弱点答案、未公开秘密、未暴露暗流、未来分支预言）全部 0 字节发给正文世界书！");
+// 16B. 副 API 自动推进 stage:"engaged" 并滚动更新「现世所见」（0 手动点击！）
 const syncPrompt16 = E.buildArchivePrompts(w15, { recent: "激战中众人亲眼看见他肩后银环嗡鸣震颤了一下。" });
 assert(syncPrompt16.systemPrompt.includes("adversaryIntelUpdates") && syncPrompt16.userPrompt.includes("活跃强敌现世认知账本"),
   "每回合副 API 同步提示词自动携带活跃强敌现世认知账本");
 const intelRes = E.applyMidgameRebuild(w15, {
   hasMajorChange: true,
-  adversaryIntelUpdates: [{ id: customFutAdv.id, newKnown: ["激战中众人亲眼目睹其肩后银环在连发冰霜时发出刺耳嗡鸣"], revealOrigin: false, revealWeakness: false }]
+  adversaryIntelUpdates: [{ id: customFutAdv.id, stage: "engaged", newKnown: ["激战中众人亲眼目睹其肩后银环在连发冰霜时发出刺耳嗡鸣"], revealOrigin: false, revealWeakness: false }]
 }, "自动同步", false, { recent: "激战中众人亲眼看见他肩后银环嗡鸣震颤了一下。", ai: true });
-assert(intelRes.applied && E.compileWorldbookPromptBundle(w15).temporal.includes("亲眼目睹其肩后银环") && !E.compileWorldbookPromptBundle(w15).temporal.includes("时间排异"),
-  "副 API 自动滚动追加现世已目睹线索进入世界书，同时未证实的攻略弱点与未来年份依然 0 字节锁死");
+assert(intelRes.applied && customFutAdv.encounterStage === "engaged" &&
+  E.compileWorldbookPromptBundle(w15).temporal.includes("亲眼目睹其肩后银环") && !E.compileWorldbookPromptBundle(w15).temporal.includes("时间排异"),
+  "副 API 检测到正文已正式照面交锋后自动推进至 engaged 并同步现世所见，同时未证实的攻略弱点与未来年份依然 0 字节锁死");
 // 手动逐条解锁后才精准放行对应条目，再关回立刻重新隔离
 E.toggleAdversaryReveal(w15, customFutAdv.id, "origin");
 const originRevealed = E.compileWorldbookPromptBundle(w15);
 assert(originRevealed.temporal.includes("复兴纪元 620 年 · 11月12日") && !originRevealed.temporal.includes("时间排异"),
-  "手动释出「来历」后仅放行来历，弱点依然保持锁死在观众层");
+  "手动释出「来历」后仅放行来历，弱点依然保持锁死在后台");
 E.toggleAdversaryReveal(w15, customFutAdv.id, "weakness");
-assert(E.compileWorldbookPromptBundle(w15).temporal.includes("时间排异"), "手动释出「弱点」后对应破绽才同步进入角色层");
+assert(E.compileWorldbookPromptBundle(w15).temporal.includes("时间排异"), "手动释出「弱点」后对应破绽才同步进入世界书");
 E.toggleAdversaryReveal(w15, customFutAdv.id, "origin");
 E.toggleAdversaryReveal(w15, customFutAdv.id, "weakness");
 assert(!E.compileWorldbookPromptBundle(w15).temporal.includes("复兴纪元 620") && !E.compileWorldbookPromptBundle(w15).temporal.includes("时间排异"),
   "重新关闭开关后立刻恢复 0 字节物理隔离");
-// 16C. 验证过去强敌正向因果护栏（严禁预知未来/被封印，且不把近期微剧情塞进起源生成以免强行硬贴上下文）
+// 16C. 验证大变局自动酝酿自然风声（organicRumor）— 不必手动填表刷怪！
+const wOrg = world41();
+wOrg.archiveInitialized = true;
+wOrg.divergencePct = 42;
+wOrg.autoProgress = { turns: 8, lastReply: "" };
+const orgPrompt = E.buildArchivePrompts(wOrg, { recent: "大陆局势剧变。" }, { autoWorldEvents: true });
+assert(orgPrompt.systemPrompt.includes("organicRumor"), "高偏离度且无活跃来敌时副 API 提示词自然开放克制的 organicRumor 酝酿槽");
+E.applyMidgameRebuild(wOrg, {
+  hasMajorChange: true,
+  organicRumor: { origin: "past", name: "霜戟旧卫·瓦伦", polityId: "solentis", race: "古人类", tier: "四阶", rumorHook: "港口酒馆近来传言，北礁灯塔外每逢大雾便有身披古旧霜甲的孤影驻足。", characterSetting: "沉静冷峻的旧纪元重甲骑士。", subjectiveMemory: "记忆仍停留在数百年前的北境守望之夜。", actionGoal: "寻找旧盟誓碑的残片。", observableAnomaly: "长戟霜纹在近海咸风中偶有微弱回响。" }
+}, "自动同步", false, { recent: "大陆局势剧变。", ai: true, autoWorldEvents: true });
+assert(wOrg.temporalAdversaries.length === 1 && wOrg.temporalAdversaries[0].encounterStage === "rumor" &&
+  E.compileWorldbookPromptBundle(wOrg).overview.includes("北礁灯塔外每逢大雾"),
+  "副 API 自然酝酿的神秘来客默认以风声潜伏期 + 绿灯词条无感融入世界");
+// 16D. 验证过去强敌正向因果与跨时代信息差铁律（不喂入近期微剧情与今日亲历微事件，防止跨万年自带卫星监控）
 const pastPrompts16 = E.buildTemporalAdversaryPrompts(w15, "past", { eventId: "era_elf_schism" }, "刚在酒馆喝了一杯蜂蜜酒并捡到一块伏星会银楔");
 assert(pastPrompts16.systemPrompt.includes("绝对不可能预先知道未来") && pastPrompts16.systemPrompt.includes("更不可能提前知道自己会被封印") &&
-  pastPrompts16.systemPrompt.includes("严禁强行绑定当下剧情") && !pastPrompts16.userPrompt.includes("伏星会银楔"),
-  "过去强敌提示词明确注入正向因果与独立机制铁律，且不喂入近期微剧情防止 AI 硬蹭当下上下文");
+  pastPrompts16.systemPrompt.includes("跨时代信息差铁律") && !pastPrompts16.userPrompt.includes("伏星会银楔"),
+  "过去强敌提示词明确注入正向因果与跨时代信息差铁律，且切断近期微剧情与今日微事件防止自带今日监控");
 assert(Object.values(E.PAST_ADVERSARY_TEMPLATES).every(t => !/提前泄露了现世|倒映回复兴元年|现世近期|现世封印区震动/.test(t.divergenceCause) && t.characterSetting && t.subjectiveMemory && t.actionGoal && t.observableAnomaly),
-  "所有过去强敌内置模板均严格遵守正向因果、独立触发机制，且自带完整四件套角色层设定");
+  "所有过去强敌内置模板均严格遵守正向因果、独立触发机制，且自带完整原生设定");
 
-// 16D. 验证强敌生成 100% 读入全部国家详卷 + 角色卡本体 + 无[角色]括号的普通世界书词条(otherLore)
+// 16E. 验证强敌生成 100% 读入全部国家详卷 + 角色卡本体 + 无[角色]括号的普通世界书词条(otherLore)
 const rawMixedEntries = [
   { bookName: "命定主书", title: "艾莉希雅补充志", keys: ["艾莉希雅"], constant: false, content: "艾莉希雅是东海龙脊遗留下的古老冰霜龙裔，极度珍视自由，绝不甘心沦为傀儡。" },
   { bookName: "命定主书", title: "[历史]白焰港前传", keys: ["白焰港"], constant: false, content: "白焰港原为精灵与人类商船交汇的自由贸易深水良港。" }
@@ -1255,5 +1283,5 @@ assert(advLorePrompt16.userPrompt.includes("角色卡本体") && advLorePrompt16
   advLorePrompt16.userPrompt.includes("[历史]白焰港前传") && advLorePrompt16.userPrompt.includes("现世全部国家政权详卷"),
   "生成强敌时完整送入角色卡本体 + 全部国家政权详卷 + 全量世界书角色与历史词条，绝不漏读设定");
 
-console.log("[PASS] 16. 三维隔离（主观私有记忆 × 因果盲区 × 副 API 自动滚动现世已知白名单 × 0 剧透）、过去正向因果与全量角色/国家设定直读");
-console.log("\nALL 16 v5.1.6 VERIFICATION SUITES PASSED!");
+console.log("[PASS] 16. 原生绿灯自然触发（风声潜伏→正面现身）、去插件味世界书、大变局自动酝酿风声、总览同步与跨时代信息差");
+console.log("\nALL 16 v5.1.7 VERIFICATION SUITES PASSED!");
