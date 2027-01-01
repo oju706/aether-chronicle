@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.0.0" && verJson.tag === "v5.0.0" && E.compareSemver("5.0.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.0.1" && verJson.tag === "v5.0.1" && E.compareSemver("5.0.2", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.0.0" && bundled.includes('CURRENT_VERSION = "5.0.0"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.0.1" && bundled.includes('CURRENT_VERSION = "5.0.1"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -953,5 +953,60 @@ warHost.win.__aetherChronicleDispose();
 const srcAll = ["src/bootstrap.js", "src/engine.js", "src/ui.js"].map(f => fs.readFileSync(f, "utf8")).join("\n");
 assert(!/故国旧朝志|归档旧朝|招安|国玺|设伏围剿/.test(srcAll), "全源码已校准为西幻史诗文风，无中式古风词残留");
 
+// ===== 12. 平行宇宙独立百年史 + 未来中间经过与严密人设推理 + 分支续写 + 严禁把陌生现有角色写成亲戚 =====
+const w12 = world41();
+w12.characters.player = { id: "player", name: "主角", race: "人类", tier: "二阶", initialSetting: "旅者", currentHistoricalTitle: "旅者", relationToPlayer: "本人", present: true };
+w12.characters.weapon = {
+  id: "weapon", name: "星冕巨舟·曦凤裁决", race: "魔导兵器", tier: "五阶战略兵器", polityId: "",
+  originPolityName: "原精灵王庭", allegianceNote: "原精灵王庭残余旧脉", relationToPlayer: "敌对宿敌",
+  mvuFavor: -80, initialSetting: "古代最终战略兵器", currentHistoricalTitle: "古代最终战略兵器", objectiveProfile: "只认旧王庭圣律指令。"
+};
+w12.characters.shopkeep = {
+  id: "shopkeep", name: "佐诺尔·伦", race: "人类", tier: "一阶", polityId: "solentis",
+  relationToPlayer: "初遇", mvuFavor: 8, initialSetting: "珍珠湾典当行店主", currentHistoricalTitle: "珍珠湾典当行店主", objectiveProfile: "精明谨慎的市井鉴物手。"
+};
+// 12A. 未来推演：多阶段中间经过 + 严密人设推理（器灵不乱洗白生子、市井店主不乱升官）
+const fut10 = E.simulateFutureLocally(w12, 10);
+assert(fut10.events.length >= 5 && fut10.events.every(e => e.summary.length >= 60 && e.causalNote), "10年未来史具备5阶段以上充实中间经过与人设因果依据");
+assert(!/共谱新世代|中流砥柱|晋升/.test(fut10.characterFates.weapon) && /非人|魔导造物|旧指令|敌对/.test(fut10.characterFates.weapon), "古代战略兵器按非人器灵与-80敌意推理，绝不乱洗白或乱生子");
+assert(!/中流砥柱|晋升/.test(fut10.characterFates.shopkeep) && /市井|本分|生计|营生/.test(fut10.characterFates.shopkeep), "低好感典当行店主按市井本分推理，绝不越阶升官");
+// 12B. 平行宇宙 AU 自带百年独立编年史 + IF 分支自带4幕完整后续史 + 一键续写
+const steamAu = E.simulateAuWorldLocally(w12, "au_steam");
+assert(steamAu.events.length >= 5 && steamAu.events[0].year < 0 && steamAu.events.at(-1).year === w12.currentYear, "异界 AU 拥有跨越百年的完整独立编年史（古史根源→当下现世）");
+assert(steamAu.events.every(e => /\d+月\d+日/.test(e.dateLabel) && e.causalNote), "异界 AU 独立史每幕均精确到天并附因果依据");
+const ifFull = E.simulateIfLocally(w12, "若自由联邦与索伦蒂斯提前签署免税海运宪章", w12.chronicle.at(-1));
+assert(ifFull.events.length >= 4 && ifFull.events.every(e => e.summary.length >= 50), "IF 分支诞生即带 4 幕完整后续历史");
+const contPatch = E.continueBranchHistoryLocally(w12, ifFull, 5);
+const contRes = E.appendBranchContinuation(w12, ifFull, contPatch);
+assert(contRes && contRes.addedCount === 3 && ifFull.events.length >= 7 && ifFull.events.every(e => /\d+月\d+日/.test(e.dateLabel)), "分支一键续写成功追加3幕精确到天后续详史");
+// 12C. 防强行拉郎配护栏：阻止 AI 把素不相识的现有角色（佐诺尔·伦）强行写成主角或他人的亲戚！
+const genPrompt12 = E.buildHouseGenealogyPrompts(w12, "player", { spanYears: 350 }, "");
+assert(genPrompt12.systemPrompt.includes("严禁把当前已出场、原本素不相识") && genPrompt12.userPrompt.includes("佐诺尔·伦"), "百年血谱提示词明确列出无血缘出场角色并严禁拉郎配成亲戚");
+const appliedGene = E.applyHouseGenealogy(w12, "player", {
+  houseName: "星海旅者氏族",
+  spanYears: 350,
+  generations: [{ gen: 1, patriarch: "奥德里克", deed: "立族于旧港" }],
+  linkedHouses: [
+    { targetCharId: "shopkeep", targetHouseName: "伦氏典当世家", relationType: "bloodline", fromGen: 2, label: "失散表亲", detail: "AI 乱编的血缘亲戚" },
+    { targetCharId: "", targetHouseName: "佐诺尔·伦氏族", relationType: "marriage", fromGen: 2, label: "联姻", detail: "AI 借名字强行攀亲" },
+    { targetCharId: "", targetHouseName: "灰岩旧商盟旁支", relationType: "offshoot", fromGen: 2, label: "历史外迁旁支", detail: "纯原创历史背景氏族" }
+  ]
+});
+assert(appliedGene.linkedHouses.length === 1 && appliedGene.linkedHouses[0].targetHouseName === "灰岩旧商盟旁支", "运行时硬护栏成功拦截 AI 把素不相识的现有角色写成亲戚，仅保留纯原创背景氏族");
+const beforeEdges12 = w12.lineageEdges.length;
+E.applyFamilyHistories(w12, [{
+  characterId: "player",
+  name: "主角",
+  summary: "开局前独立成长。",
+  milestones: ["复兴470年：离乡游历"],
+  kinHints: [
+    { name: "佐诺尔·伦", kind: "blood", label: "失散胞兄", title: "典当行店主" },
+    { name: "艾德温·星陨", kind: "blood", label: "生父", title: "退休星象测绘师" }
+  ]
+}]);
+assert(!w12.lineageEdges.some(e => (e.fromId === "player" && e.toId === "shopkeep") || (e.fromId === "shopkeep" && e.toId === "player")), "开局前家史硬护栏成功阻止把初次见面的现有角色（佐诺尔·伦）写成血亲");
+assert(Object.values(w12.characters).some(c => c.name === "艾德温·星陨") && w12.lineageEdges.length === beforeEdges12 + 1, "纯新构想的未出场直系先辈仍可正常写入家史");
+
 console.log("[PASS] 11. 人物国籍迁籍、过去/未来时空宿敌（正常历史走向+变异原因）、精确到天分支、动态时空世界书与西幻文风");
-console.log("\nALL 11 v5.0.0 VERIFICATION SUITES PASSED!");
+console.log("[PASS] 12. 平行宇宙独立百年史、未来多阶段中间经过与严密人设推理、分支一键续写与防强行攀亲硬护栏");
+console.log("\nALL 12 v5.0.1 VERIFICATION SUITES PASSED!");

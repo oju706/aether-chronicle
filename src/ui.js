@@ -1,4 +1,4 @@
-// src/ui.js · 虚海纪年仪 v5.0.0
+// src/ui.js · 虚海纪年仪 v5.0.1
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -145,6 +145,24 @@ const AETHER_UI_MODULE = (() => {
     .st-twig { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:8px 11px; border:1px solid rgba(196,178,217,.45); background:linear-gradient(108deg,rgba(196,178,217,.11),transparent 70%),var(--base); text-align:left; font-size:12.5px; color:var(--ink) }
     .st-twig.future { border-color:rgba(143,205,187,.5); background:linear-gradient(108deg,rgba(143,205,187,.1),transparent 70%),var(--base) }
     .st-twig:hover { border-color:var(--gold) }
+    .hist-compact-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 10px; padding:8px 12px; margin:0 0 10px; border:1px solid var(--line); background:var(--stage) }
+    .hist-compact-bar .hist-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:12px; color:var(--soft) }
+    .hist-compact-bar .hist-meta b { color:var(--ink); font-size:13px }
+    .hist-scope-row { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px }
+    .st-tree.compact { margin:2px 0 16px }
+    .st-tree.compact .st-connector { padding:0 }
+    .st-tree.compact .st-stem { height:10px }
+    .st-tree.compact .st-branch-bar { height:7px }
+    .st-tree.compact .st-tier-head { padding:2px 9px; margin-bottom:6px; font-size:11px }
+    .st-tree.compact .st-tier-row { grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:8px }
+    .st-tree.compact .st-tier-row.single { max-width:520px }
+    .st-tree.compact .st-node { padding:8px 11px; gap:3px }
+    .st-tree.compact .st-node h4 { font-size:14px; line-height:1.3 }
+    .st-tree.compact .st-node p { font-size:12px; line-height:1.42; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:0 }
+    .st-tree.compact .st-twig { padding:5px 9px; font-size:12px }
+    .br-chronicle { display:flex; flex-direction:column; gap:10px; margin:8px 0 14px; padding-left:14px; border-left:2px solid rgba(214,183,124,.45) }
+    .br-chapter { padding:10px 13px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:5px }
+    .br-chapter .br-cause { padding:5px 8px; border-left:2px solid var(--jade); background:rgba(143,205,187,.08); font-size:12px; color:var(--soft); line-height:1.5 }
     .edition { font:13px/1.5 var(--serif); color:var(--gold); letter-spacing:.12em; padding-left:16px; border-left:1px solid var(--line) }
     .bar-tools { display:flex; align-items:center; gap:8px } .bar .btn { margin-right:4px }
     .close-pill { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:36px; padding:5px 11px; border:1px solid rgba(237,160,150,.55); background:rgba(135,63,57,.28); color:var(--ink); font:600 13px/1.2 "PingFang SC","Microsoft YaHei",sans-serif; white-space:nowrap; flex-shrink:0 }
@@ -684,10 +702,10 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.0.0";
+    const CURRENT_VERSION = "5.0.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
-      nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"tree", settlementPolityFilter:"__all__",
+      nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"tree", historyCompact:true, historyScope:"main", settlementPolityFilter:"__all__",
       diag:"", diagClass:"", busy:"", syncing:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
       scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoFailStreak:0, cooldown:0, lastSyncNote:"",
       ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
@@ -1847,13 +1865,22 @@ const AETHER_UI_MODULE = (() => {
           </div>
         </div>`;
 
+      const branchChronicleHtml = `${heading(b.isAu ? `本平行宇宙独立编年史（共 ${(b.events || []).length} 幕 · 精确到天）` : `分支后续完整编年史（${b.anchorDateLabel || ""} → ${b.targetDateLabel || ""} · 共 ${(b.events || []).length} 幕）`, "quill", `<span class="inline">${act("if-continue", "续写后续历史 (+5年)", "stars", `${b.id}|5`, "btn primary", ui.busy ? "disabled" : "")}${act("history-scope", "在编年史页全屏读", "book", b.id, "link")}</span>`, "h3")}
+        ${b.isAu ? `<p class="hint">该平行宇宙拥有独立的百年演进史与人物履历，每幕均标注日期与人设因果依据。</p>` : `<p class="hint">分歧日（${esc(b.anchorDateLabel || "")}）之前沿用主世界正史，以下为分歧之后的完整中间经过与后续演变；可随时点击右上角继续向后续写。</p>`}
+        ${(b.events || []).length ? `<div class="br-chronicle">${b.events.map((e, idx) => `<article class="br-chapter">
+          <div class="row"><span class="rubric">第 ${idx + 1} 幕 · ${esc(e.dateLabel || ("复兴 " + e.year + " 年"))}</span></div>
+          <b>${esc(e.title)}</b>
+          <p style="margin:0;font-size:13.5px;line-height:1.7">${esc(e.summary)}</p>
+          ${e.causalNote ? `<div class="br-cause"><b>人设与史实因果依据：</b>${esc(e.causalNote)}</div>` : ""}
+        </article>`).join("")}</div>` : `<p class="empty">该旧版分支尚未展开后续详史，点击右上角「续写后续历史 (+5年)」即可立刻补全！</p>`}`;
+
       return `<div class="comparisons">
         ${worldBibleHtml}
+        ${branchChronicleHtml}
         ${polities ? heading("国家变化对比","crown","","h3")+polities : ""}
-        ${chars ? heading("人物命运对比","fork","","h3")+chars : ""}
+        ${chars ? heading("人物命运对比（严格遵循人设/实力/原籍推理）","fork","","h3")+chars : ""}
         ${nextPlayHtml}
         <details><summary>高级分支操作 · 跨界传闻、打捞、导出与删除${icon("down")}</summary>${bringToMainHtml}</details>
-        ${b.events?.length ? `<details><summary>查看这条平行线发生过的事（共 ${b.events.length} 幕 · 精确到天）${icon("down")}</summary>${b.events.map(e => `<p><b>${esc(e.dateLabel || ("复兴 " + e.year + " 年"))} · ${esc(e.title)}</b><br>${esc(e.summary)}</p>`).join("")}</details>` : ""}
       </div>`;
     }
 
@@ -2045,71 +2072,101 @@ const AETHER_UI_MODULE = (() => {
       </section>`).join("")}</div>`;
     }
 
-    // ===== 5. 自动编年（默认「因果技能树」双视图切换 + 节点详史抽屉 + 单条 AI 扩写详史）=====
+    // ===== 5. 自动编年（一屏紧凑因果树 + 详卡树 + 详史长卷流 + 平行世界独立编年史切换）=====
     function renderHistory(w) {
       const asc = ui.historyOrder !== "desc";
       const allEvents = w.chronicle.slice().sort((a, b) => E.compareChronicleEvents(a, b, asc ? "asc" : "desc"));
       const playerCount = allEvents.filter(e => !e.isCanonicalSeed).length;
       const canonCount = allEvents.length - playerCount;
+      const branches = altLines(w);
+      if (ui.historyScope !== "main" && !branches.some(b => b.id === ui.historyScope)) ui.historyScope = "main";
+      const scopedBranch = ui.historyScope !== "main" ? byId(branches, ui.historyScope) : null;
       const events = ui.historyFilter === "player" ? allEvents.filter(e => !e.isCanonicalSeed)
         : ui.historyFilter === "canon" ? allEvents.filter(e => e.isCanonicalSeed)
         : allEvents;
-      const branches = altLines(w);
       const isTree = ui.historyView !== "list";
+
+      const scopeRow = branches.length ? `<div class="hist-scope-row">
+        <button class="char-pill ${ui.historyScope === "main" ? "selected" : ""}" data-act="history-scope" data-id="main">主世界正史 (${allEvents.length}节)</button>
+        ${branches.map(b => `<button class="char-pill ${ui.historyScope === b.id ? "selected" : ""}" data-act="history-scope" data-id="${esc(b.id)}">${b.isAu ? "异界史" : b.kind === "future" ? "未来史" : "IF史"} · ${esc(b.name.slice(0, 12))} (${(b.events || []).length}幕)</button>`).join("")}
+      </div>` : "";
+
+      if (scopedBranch) {
+        E.ensureBranchExactDates(w, scopedBranch);
+        const forkEv = scopedBranch.forkEventId ? byId(w.chronicle, scopedBranch.forkEventId) : null;
+        return scopeRow + `<div class="hist-compact-bar">
+          <div class="hist-meta">
+            <b>${esc(scopedBranch.name)}</b>
+            <span>${scopedBranch.isAu ? "独立平行宇宙编年史" : `分歧日 ${esc(scopedBranch.anchorDateLabel)} → ${esc(scopedBranch.targetDateLabel)}`} · 共 ${(scopedBranch.events || []).length} 幕</span>
+          </div>
+          <span class="inline">
+            ${act("if-continue", "续写后续历史 (+5年)", "stars", `${scopedBranch.id}|5`, "btn primary", ui.busy ? "disabled" : "")}
+            ${act("jump-branch", "查看国家与人物对比", "rift", scopedBranch.id, "btn")}
+            ${act("history-scope", "返回主世界正史", "quill", "main", "link")}
+          </span>
+        </div>
+        ${!scopedBranch.isAu && forkEv ? `<div class="inset" style="margin-bottom:10px"><b>共源旧史锚点：</b>${esc(forkEv.dateLabel)}《${esc(forkEv.title)}》（此日之前与主世界共享全部正史；此日之后由此分化出独立历史进程）</div>` : ""}
+        <div class="br-chronicle">${(scopedBranch.events || []).map((e, idx) => `<article class="br-chapter">
+          <div class="row"><span class="rubric">第 ${idx + 1} 幕 · ${esc(e.dateLabel || ("复兴 " + e.year + " 年"))}</span></div>
+          <h4 style="margin:0;font-size:15px">${esc(e.title)}</h4>
+          <p style="margin:0;font-size:13.5px;line-height:1.72">${esc(e.summary)}</p>
+          ${e.causalNote ? `<div class="br-cause"><b>人设与史实因果依据：</b>${esc(e.causalNote)}</div>` : ""}
+        </article>`).join("") || `<p class="empty">此分支尚无完整后续史，点击上方「续写后续历史 (+5年)」即可补全。</p>`}</div>`;
+      }
+
       const viewTabs = `<nav class="sub-tabs" aria-label="编年史视图切换">
-        <button class="sub-tab ${isTree ? "active" : ""}" data-act="history-view" data-id="tree">因果技能树 (${allEvents.length} 节 · ${branches.length} 支线)</button>
+        <button class="sub-tab ${isTree && ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="compact">一屏紧凑树 (${allEvents.length})</button>
+        <button class="sub-tab ${isTree && !ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="tree">详卡因果树</button>
         <button class="sub-tab ${!isTree ? "active" : ""}" data-act="history-view" data-id="list">详史长卷流</button>
       </nav>`;
-      const autoBanner = `<div class="auto-banner">
-        <div>
-          <b>${sandbox() ? "示范编年" : settings.autoRealtimeSync ? "自动编年" : "手动精控"} · 原典 ${canonCount} 节 · 亲历点亮 ${playerCount} 节 · 衍生 ${branches.length} 条分支</b>
-          <small>${sandbox() ? "沙盒只演示功能，不随聊天推进。" : settings.autoRealtimeSync ? `每 ${settings.autoSyncEvery} 轮新回复同步一次，自动挂接因果前置节点。` : "点顶部「同步」整理最新剧情，也可从总览恢复托管。"}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
+
+      const compactBar = `<div class="hist-compact-bar">
+        <div class="hist-meta">
+          <b>原典 ${canonCount} · 亲历 ${playerCount} · 分支 ${branches.length}</b>
+          <button class="char-pill ${ui.historyFilter === "all" ? "selected" : ""}" data-act="history-filter" data-id="all">全部</button>
+          <button class="char-pill ${ui.historyFilter === "player" ? "selected" : ""}" data-act="history-filter" data-id="player">亲历 (${playerCount})</button>
+          <button class="char-pill ${ui.historyFilter === "canon" ? "selected" : ""}" data-act="history-filter" data-id="canon">原典 (${canonCount})</button>
         </div>
         <span class="inline">
-          ${act("sync-logs","API 记录（" + (w.syncLogs || []).length + "）","scroll","","btn")}
-          ${!isTree ? act("toggle-history-order", asc ? "顺序：从古至今 ↓" : "顺序：最新在前 ↑", "sync", "", "btn") : ""}
-          ${advanced("手动编修", act("record","补记史事","add"))}
+          ${!isTree ? act("toggle-history-order", asc ? "从古至今 ↓" : "最新在前 ↑", "sync", "", "link") : ""}
+          ${act("record","补记","add","","link")}
+          ${act("sync-logs","日志(" + (w.syncLogs || []).length + ")","scroll","","link")}
         </span>
-      </div>
-      <div class="hist-pill-bar">
-        <button class="char-pill ${ui.historyFilter === "all" ? "selected" : ""}" data-act="history-filter" data-id="all">全部三万年因果 (${allEvents.length})</button>
-        <button class="char-pill ${ui.historyFilter === "player" ? "selected" : ""}" data-act="history-filter" data-id="player">仅看我点亮的正史 (${playerCount})</button>
-        <button class="char-pill ${ui.historyFilter === "canon" ? "selected" : ""}" data-act="history-filter" data-id="canon">仅看原典三万年史 (${canonCount})</button>
       </div>`;
 
       if (isTree) {
         const tree = E.buildChronicleSkillTree(w, ui.historyFilter);
-        const statusLabel = { canon: "原典既定", nexus: "命运奇点", unlocked: "亲历点亮", rewritten: "重大改写" };
-        const legend = `<div class="st-legend">
+        const statusLabel = { canon: "原典", nexus: "奇点", unlocked: "亲历", rewritten: "改写" };
+        const legend = !ui.historyCompact ? `<div class="st-legend">
           <span><i class="st-dot canon"></i>原典因果节点</span>
           <span><i class="st-dot nexus"></i>复兴488交汇奇点</span>
           <span><i class="st-dot unlocked"></i>你点亮的亲历正史</span>
           <span><i class="st-dot rewritten"></i>大幅改写时代线</span>
-          <span><i class="st-dot if"></i>裂变 IF / 未来支线（点任意节点读完整详史与操作）</span>
-        </div>`;
-        const treeHtml = tree.tiers.length ? `<div class="st-tree">${tree.tiers.map((t, tIdx) => {
+          <span><i class="st-dot if"></i>裂变 IF / 未来支线（点任意节点读完整详史）</span>
+        </div>` : "";
+        const treeHtml = tree.tiers.length ? `<div class="st-tree ${ui.historyCompact ? "compact" : ""}">${tree.tiers.map((t, tIdx) => {
           const single = t.nodes.length === 1;
           return `<section class="st-tier">
             ${tIdx > 0 ? `<div class="st-connector"><span class="st-stem ${t.isPlayerTier ? "player" : ""}"></span>${!single ? `<span class="st-branch-bar ${t.isPlayerTier ? "player" : ""}"></span>` : ""}</div>` : ""}
             <div class="st-tier-head ${t.isPlayerTier ? "player" : ""}">${esc(t.title)} · ${esc(t.sub)}</div>
             <div class="st-tier-row ${single ? "single" : ""}">${t.nodes.map(nd => {
               const ev = nd.event;
-              const parentTitles = nd.parentIds.map(pid => tree.nodeMap.get(pid)?.event?.title).filter(Boolean).map(s => s.slice(0, 12));
-              const snippet = E.clipClean(ev.summary || ev.views?.official || "", 110);
+              const parentTitles = nd.parentIds.map(pid => tree.nodeMap.get(pid)?.event?.title).filter(Boolean).map(s => s.slice(0, 10));
+              const snippet = E.clipClean(ev.summary || ev.views?.official || "", ui.historyCompact ? 68 : 110);
               return `<div class="st-node-wrap">
                 <button type="button" class="st-node track-${esc(nd.track)} status-${esc(nd.status)}" data-act="chronicle-node" data-id="${esc(ev.id)}">
                   <div class="st-node-top">
                     <span class="rubric">${esc(ev.dateLabel)}</span>
-                    <span class="st-status ${esc(nd.status)}">${ev.crossing ? "时空因果 · " : ""}${esc(statusLabel[nd.status] || "纪年")}${ev.userExpanded ? " · 详卷" : ""}</span>
+                    <span class="st-status ${esc(nd.status)}">${ev.crossing ? "时空·" : ""}${esc(statusLabel[nd.status] || "纪年")}${ev.userExpanded ? "·详" : ""}</span>
                   </div>
                   <h4>${esc(ev.title)}</h4>
-                  ${parentTitles.length ? `<div class="st-parents">承自因果：${esc(parentTitles.join(" + "))}</div>` : ""}
-                  <p>${esc(snippet)}${String(ev.summary || ev.views?.official || "").length > 110 ? "…" : ""}</p>
-                  ${nd.polityNames.length ? `<div class="fig-chips">${nd.polityNames.slice(0,3).map(n => `<span class="fig-chip">${esc(n.slice(0,6))}</span>`).join("")}${nd.polityNames.length > 3 ? `<span class="fig-chip">+${nd.polityNames.length - 3}</span>` : ""}</div>` : ""}
+                  ${!ui.historyCompact && parentTitles.length ? `<div class="st-parents">承自因果：${esc(parentTitles.join(" + "))}</div>` : ""}
+                  <p>${esc(snippet)}${String(ev.summary || ev.views?.official || "").length > (ui.historyCompact ? 68 : 110) ? "…" : ""}</p>
+                  ${!ui.historyCompact && nd.polityNames.length ? `<div class="fig-chips">${nd.polityNames.slice(0,3).map(n => `<span class="fig-chip">${esc(n.slice(0,6))}</span>`).join("")}${nd.polityNames.length > 3 ? `<span class="fig-chip">+${nd.polityNames.length - 3}</span>` : ""}</div>` : ""}
                 </button>
-                ${nd.forks.length ? `<div class="st-twigs">${nd.forks.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="jump-branch" data-id="${esc(b.id)}">
-                  <span><b>${b.kind === "future" ? "未来分枝" : "IF 分叉"}：</b>${esc(b.name)}（Δ${Number(b.divergencePct || 0).toFixed(0)}%）</span>
-                  <small style="color:var(--gold);white-space:nowrap">进入支线 ›</small>
+                ${nd.forks.length ? `<div class="st-twigs">${nd.forks.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="history-scope" data-id="${esc(b.id)}">
+                  <span><b>${b.kind === "future" ? "未来分枝" : "IF 分叉"}：</b>${esc(b.name)} · ${(b.events || []).length} 幕完整史</span>
+                  <small style="color:var(--gold);white-space:nowrap">读分支史 ›</small>
                 </button>`).join("")}</div>` : ""}
               </div>`;
             }).join("")}</div>
@@ -2118,15 +2175,15 @@ const AETHER_UI_MODULE = (() => {
         ${tree.looseBranches.length ? `<section class="st-tier">
           <div class="st-connector"><span class="st-stem player"></span></div>
           <div class="st-tier-head" style="border-color:var(--violet);color:var(--violet)">虚海衍生支线 · 独立未来推演与异界 AU (${tree.looseBranches.length})</div>
-          <div class="st-tier-row">${tree.looseBranches.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="jump-branch" data-id="${esc(b.id)}">
-            <span><b>${b.isAu ? "完全异界 AU" : b.kind === "future" ? "未来视界" : "平行 IF"}：</b>${esc(b.name)}</span>
-            <small style="color:var(--gold);white-space:nowrap">进入支线 ›</small>
+          <div class="st-tier-row">${tree.looseBranches.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="history-scope" data-id="${esc(b.id)}">
+            <span><b>${b.isAu ? "异界独立史" : b.kind === "future" ? "未来视界史" : "平行 IF 史"}：</b>${esc(b.name)} · ${(b.events || []).length} 幕</span>
+            <small style="color:var(--gold);white-space:nowrap">读分支史 ›</small>
           </button>`).join("")}</div>
-        </section>` : ""}</div>` : `<p class="empty">当前筛选下暂无因果节点。推进剧情或切换到「全部三万年因果」即可俯瞰整棵阿斯塔利亚历史技能树！</p>`;
-        return viewTabs + heading("历史因果技能树（点任意节点展读详史与分叉）","fork",`<span class="rubric">${tree.totalNodes} 节点</span>`) + autoBanner + legend + treeHtml;
+        </section>` : ""}</div>` : `<p class="empty">当前筛选下暂无因果节点。推进剧情或切换到「全部」即可一屏俯瞰阿斯塔利亚历史技能树！</p>`;
+        return viewTabs + scopeRow + compactBar + legend + treeHtml;
       }
 
-      return viewTabs + heading("全自动历史编年史（三万年原典 × 亲历正史）","quill",`<span class="rubric">${asc ? "从古至今 ↓" : "最新在前 ↑"}</span>`) + autoBanner +
+      return viewTabs + scopeRow + compactBar +
         (events.length ? `<div class="timeline">${events.slice(0,ui.more).map(e => {
           const forks = branches.filter(b => b.forkEventId === e.id);
           const body = e.summary || e.views?.official || e.title;
@@ -2140,12 +2197,12 @@ const AETHER_UI_MODULE = (() => {
             ${polTags.length ? `<div class="fig-chips" style="margin-top:8px">${polTags.map(n => `<span class="fig-chip">${esc(n)}</span>`).join("")}</div>` : ""}
             ${af ? `<div class="aftermath-note">格局余波：${esc(af)}</div>` : ""}
             <div class="inline">
-              ${act("expand-event", e.userExpanded ? "重新 AI 扩写详史" : "AI 扩写为长篇详史", "stars", e.id, "link", 'title="由史官 AI 考据世界书扩写为 240–400 字纪传体详史"')}
+              ${act("expand-event", e.userExpanded ? "重新 AI 扩写详史" : "AI 扩写为长篇详史", "stars", e.id, "link", 'title="由史官 AI 考据世界书扩写为纪传体详史"')}
               ${act("cue","下幕剧情提一下","echo",e.id,"link",'title="让 AI 在下一轮剧情里自然提起这段历史"')}
               ${act("fork","从这件事分叉出平行世界","fork",e.id,"link",'title="以此事件为起点推演另一条平行世界"')}
             </div></article>`;
         }).join("")}</div>
-        ${events.length > ui.more ? act("more","展开更多历史 · 还有 " + (events.length-ui.more) + " 条","down") : ""}` : `<p class="empty">当前筛选下暂无事件。推进剧情或切换到「全部三万年因果」即可浏览从创世纪元至复兴488年的完整长卷！</p>`);
+        ${events.length > ui.more ? act("more","展开更多历史 · 还有 " + (events.length-ui.more) + " 条","down") : ""}` : `<p class="empty">当前筛选下暂无事件。推进剧情或切换到「全部」即可浏览完整编年史！</p>`);
     }
 
     function apiFields() {
@@ -2237,7 +2294,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.0.0</b> · 改制、亡国与复国现已分开记录。支持自定义国家制度、旧国史修复、主世界书动态条目和楼层回退。</div>
+            <div><b>v5.0.1</b> · 编年史升级一屏紧凑树并支持直读平行/未来世界独立编年史；平行宇宙补全百年独立史，未来/IF 补全多阶段中间经过、人设因果校验与一键续写；新增防强行拉郎配护栏，严禁 AI 将素不相识的现有角色写成亲戚。</div>
+            <div><b>v5.0.0</b> · 政权生命周期、人物国籍迁籍、过去/未来时空宿敌、精确到天分支、动态世界书、楼层独立镜像与克制正文星金微卡。</div>
             <div><b>v4.1.0</b> · 单次同步自动全托管，新增次元战争、位面时差与四阶段裂隙预警。可回溯历史或从未来逆传情报。</div>
             <div><b>v4.0.0</b> · 战略级史诗里程碑：① 编年史升级为「因果技能树（默认）| 详史长卷」双视图，18 条三万年原典真实因果分叉汇流至复兴488奇点，向下点亮你的亲历正史树并直挂 IF/未来分枝，点击任意节点弹开详史抽屉与上下游因果跳转；② 全量实装十国 42 座下辖城市/公国领/要塞/自治域与领主体系（含投资兴建、扩军设防、暗中渗透、册封易主换领主、AI 深挖世界书扩充城镇领主）；③ 总览新增「零点击落脚城市智能雷达」，自动感应你脚下所处城市与掌权领主，后台精准路由仅注入命中的 1 座城邦（其余 41 座占 0 Token）。</div>
             <div><b>v3.9.0</b> · 史诗级体验与信息量全面重塑：① 原典编年史从 5 条扩充至 18 条横跨三万年的纪传体详史（老存档自动无损补全），并新增单条事件「AI 扩写为长篇详史」与三向筛选；② 彻底消灭「以好感18看待对方」机械复读，修正态度方向并升级色彩语义好感徽章，尊重原典物灵/器灵设定保留完整人物视角；③ 诸国/人物页引入 App 级分段子标签，卡片高密度呈现 MVU 特质/能力/心境/位置与四维国力；④ 彻底修复手机端顶栏撞状态栏、卡片标题换行断字与底栏遮挡，并在双端顶栏常驻显示版本号。</div>
@@ -3100,6 +3158,30 @@ const AETHER_UI_MODULE = (() => {
       },true);
     }
 
+    function runContinueBranchHistory(branchId, yearsSpan = 5) {
+      const w = world(), b = byId(w.branches, branchId);
+      if (!b) return;
+      const span = E.clamp(Number(yearsSpan) || 5, 1, 30);
+      return run(`正在为「${b.name}」详写后续 ${span} 年编年史…`, async active => {
+        let patch = null;
+        if (apiReady()) {
+          try {
+            const wb = await loadWorldbookContext(b.name + " " + (b.forkHypothesis || ""));
+            const p = E.buildBranchContinuationPrompts(w, b, span, wb.text, recentStory());
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && Array.isArray(parsed.events) && parsed.events.length) patch = parsed;
+          } catch (_) {}
+        }
+        if (!active()) return;
+        const usedLocal = !patch;
+        if (!patch) patch = E.continueBranchHistoryLocally(w, b, span);
+        const res = E.appendBranchContinuation(w, b, patch);
+        if (!res) return toast("续写后续历史失败，请重试。");
+        saveChange(`已为「${b.name}」续写 ${res.addedCount} 幕完整后续史（推进至 ${b.targetDateLabel}${usedLocal ? " · 本地推演" : " · AI 详史"}）`);
+      }, apiReady());
+    }
+
     function runIfIntervention(branchId, choiceText, tone = "hope") {
       const w = world(), branch = byId(w.branches, branchId);
       if (!branch || branch.prophecyState === "shattered") return;
@@ -3608,7 +3690,7 @@ const AETHER_UI_MODULE = (() => {
 
     // 后台写入串行执行。翻页、查阅档案和切换人物视角不打断托管。
     const browseActions = new Set(["close","dismiss","open","tab","settings","auto-sync","rift-sub","nations-sub","people-sub",
-      "history-filter","history-view","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
+      "history-filter","history-view","history-scope","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
       "var-bridge","sync-logs","filter-set-polity","filter-story-polity","filter-rel-char","filter-dip-polity","kin-mode",
       "toggle-kin","jump-genealogy","select-branch","compare","flip","more"]);
     function onAction(el) {
@@ -3742,11 +3824,25 @@ const AETHER_UI_MODULE = (() => {
           if (q("main")) q("main").scrollTop = 0;
           return;
         case "history-view":
-          ui.historyView = id === "list" ? "list" : "tree";
+          if (id === "compact") { ui.historyView = "tree"; ui.historyCompact = true; }
+          else if (id === "tree") { ui.historyView = "tree"; ui.historyCompact = false; }
+          else { ui.historyView = "list"; }
           render(true);
           if (q("main")) q("main").scrollTop = 0;
           sound("playPageTurn");
           return;
+        case "history-scope":
+          ui.tab = "history";
+          ui.historyScope = id || "main";
+          ui.sheet = null;
+          render(true);
+          if (q("main")) q("main").scrollTop = 0;
+          sound("playPageTurn");
+          return;
+        case "if-continue": {
+          const [bid, spanStr] = String(id || "").split("|");
+          return runContinueBranchHistory(bid, Number(spanStr) || 5);
+        }
         case "chronicle-node": return showSheet("chronicle-node", id);
         case "jump-branch":
           ui.tab = "rift"; ui.riftSub = "branches";

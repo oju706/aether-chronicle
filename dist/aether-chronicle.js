@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.0.0
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.0.1
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -3328,31 +3328,109 @@ const AETHER_ENGINE_MODULE = (() => {
 
     const characterFates = {};
     const lineageOverrides = [];
-    for (const ch of Object.values(world.characters || {})) {
-      if (!ch || ch.id === "player") continue;
-      if (yrs >= 10 && /挚爱|誓约|配偶/.test(ch.relationToPlayer || "")) {
-        characterFates[ch.id] = `${yrs}年后与你共谱新世代，其血脉与理念已写入大陆正史首卷。`;
+    const activeList = activePolities(world);
+    const allChars = Object.values(world.characters || {}).filter(c => c && c.id !== "player");
+    for (const ch of allChars) {
+      const nonHuman = isNonHumanEntity(ch);
+      const fav = Number.isFinite(Number(ch.mvuFavor)) ? Number(ch.mvuFavor) : null;
+      const roleText = `${ch.currentHistoricalTitle || ""} ${ch.initialSetting || ""} ${ch.objectiveProfile || ""} ${ch.mvuBio || ""}`;
+      const isHostile = (fav != null && fav <= -30) || /宿敌|死敌|敌对|反派|残余|通缉/.test(`${ch.relationToPlayer || ""} ${ch.allegianceNote || ""} ${roleText}`);
+      const isCivilian = /店主|典当|商贩|打捞|鉴物|铁匠|旅馆|学徒|药师|吟游|书商|农民|渔夫|市民/.test(roleText) && !/国王|女王|皇帝|议长|元帅|统帅|大公|公爵|将军|大贤者/.test(roleText);
+      const isLongLived = /精灵|血族|龙|神|翼民|不死|星灵/.test(String(ch.race || "")) || nonHuman;
+      const polObj = ch.polityId ? activeList.find(p => p.id === ch.polityId) : null;
+      const polName = polObj?.name || ch.originPolityName || "所在城邦";
+      const profileAnchor = clipClean(ch.objectiveProfile || ch.mvuImpression || ch.initialSetting || "一贯行事风格", 36);
+      if (nonHuman) {
+        if (isHostile) {
+          characterFates[ch.id] = `作为「${ch.currentHistoricalTitle || "古代魔导造物"}」，仍严格执行旧指令与敌对逻辑（原籍：${ch.originPolityName || "旧政权遗产"}）；在复兴${Math.max(world.currentYear + 1, targetYear - 2)}年的封锁冲突后转入深空/秘境休眠警戒，绝不会无故归顺新政权。`;
+        } else {
+          characterFates[ch.id] = `受限于器灵/魔导造物的核心协议与「${profileAnchor}」，在${yrs}年间以非人视角冷眼旁观时代更替，仅在契约与能源条件满足时介入${polName}的战略防务。`;
+        }
+      } else if (isHostile) {
+        characterFates[ch.id] = `基于既有敌意${fav != null ? `（好感 ${fav}）` : ""}与「${ch.allegianceNote || ch.originPolityName || "既有立场"}」，${yrs >= 10 ? `多次联合失势旧派在${polName}外围制造摩擦，直至复兴${targetYear - 2}年前后因孤立无援被迫转入地下或流亡暗海` : `仍在暗中联络旧部与不满势力试探新秩序底线，绝不会突然洗白倒戈`}。`;
+      } else if (isCivilian) {
+        characterFates[ch.id] = `恪守「${ch.currentHistoricalTitle || ch.initialSetting}」的市井本分与「${profileAnchor}」（实力与圈层所限，未涉足高层争霸）；在${polName}商路重塑后的${yrs}年间，靠老练眼力保住生计并成为街巷消息灵通的见证人${fav != null && fav >= 40 ? "，偶尔为主角提供民间情报" : ""}。`;
+      } else if (yrs >= 10 && /挚爱|誓约|配偶/.test(ch.relationToPlayer || "") && (fav == null || fav >= 60)) {
+        characterFates[ch.id] = `顺着既有深厚羁绊与「${profileAnchor}」，在${yrs}年间历经数次政局风波后与你并肩维系${polName}的新平衡，并在复兴${targetYear - Math.floor(yrs / 2)}年前后迎来下一代传承。`;
         lineageOverrides.push({
           fromId: "player",
           toId: "heir_" + ch.id + "_" + targetYear,
           kind: "heir",
           label: `未来后裔（${ch.name.split("·")[0]}一脉 · 复兴${targetYear - Math.floor(yrs / 2)}年生）`
         });
-      } else if (/宿敌|敌/.test(ch.relationToPlayer || "")) {
-        characterFates[ch.id] = yrs >= 10 ? `在复兴${targetYear - 2}年的格局决战中败亡或隐入虚海裂隙。` : `仍在暗处纠集旧势力与异界残痕，图谋反扑。`;
+      } else if (fav != null && fav < 25) {
+        characterFates[ch.id] = `因与主角仅止于有限交集（好感 ${fav}），仍以「${profileAnchor}」和${polName}自身利益为优先，在${yrs}年变局中按自身阶层与派系利益独立行事，既非死忠亦非死敌。`;
       } else {
-        characterFates[ch.id] = `沿「${ch.currentHistoricalTitle || ch.initialSetting}」之轨继续晋升，成为新纪元的中流砥柱。`;
+        characterFates[ch.id] = `依托「${ch.currentHistoricalTitle || ch.initialSetting}」的既有地位与「${profileAnchor}」${isLongLived ? "（凭漫长寿命跨越时代波动）" : ""}，在${polName}历次改革与危机中稳步站稳脚跟，成为新纪元的重要协调者。`;
       }
     }
 
-    const midYear = Math.round(((world.currentYear || 488) + targetYear) / 2);
-    const curExact = resolveExactDate(world, { year: world.currentYear, dateLabel: world.currentDateLabel, useWorldDate: true }, "future:anchor:" + targetYear);
-    const midDate = resolveExactDate(world, { year: midYear }, `future:mid:${midYear}:${eraName}`);
-    const endDate = resolveExactDate(world, { year: targetYear, month: curExact.month, day: curExact.day }, `future:end:${targetYear}:${eraName}`);
-    const events = [
-      { year: midDate.year, month: midDate.month, day: midDate.day, dayTotal: midDate.dayTotal, dateLabel: midDate.dateLabel, seq: 1, title: `${midDate.dateLabel}：新旧格局大碰撞与位面潮汐异动`, summary: `受当前世界偏离度（Δ${Number(world.divergencePct || 0).toFixed(1)}%）牵引，各国与异位面关系进入拐点。` },
-      { year: endDate.year, month: endDate.month, day: endDate.day, dayTotal: endDate.dayTotal, dateLabel: endDate.dateLabel, seq: 2, title: `【宿命预言】${endDate.dateLabel}：${eraName}定型`, summary: headline }
+    const curExact = resolveExactDate(world, { year: world.currentYear || 488, dateLabel: world.currentDateLabel, useWorldDate: true }, "future:anchor:" + targetYear);
+    const leadPol = changed[0] || activeList[0] || { id: "", name: "阿斯塔利亚诸国", regime: "多元共治", settlements: [], leaders: [] };
+    const secondPol = activeList.find(p => p.id !== leadPol.id) || leadPol;
+    const thirdPol = activeList.find(p => p.id !== leadPol.id && p.id !== secondPol.id) || secondPol;
+    const leadCity = leadPol.settlements?.[0]?.name || leadPol.name;
+    const leadHead = leadPol.leaders?.[0]?.name || `${leadPol.name}执政议会`;
+    const allyNpc = allChars.find(c => !isNonHumanEntity(c) && (c.mvuFavor == null || c.mvuFavor >= 25) && !/宿敌|敌/.test(c.relationToPlayer || "")) || allChars[0];
+    const rivalNpc = allChars.find(c => (c.mvuFavor != null && c.mvuFavor <= -20) || /宿敌|敌|残余/.test(`${c.relationToPlayer || ""} ${c.allegianceNote || ""}`));
+    const fallenPol = (world.polities || []).find(p => p.lifecycle === "fallen");
+    const activeWarOrTie = (world.diplomacy || []).find(d => d.status === "war" || d.status === "embargo");
+    const ratios = yrs >= 18 ? [0.1, 0.28, 0.5, 0.72, 0.88, 1.0] : yrs >= 9 ? [0.15, 0.35, 0.6, 0.82, 1.0] : [0.22, 0.5, 0.78, 1.0];
+    const stepYears = ratios.map((r, i) => i === ratios.length - 1 ? targetYear : clamp((world.currentYear || 488) + Math.max(i + 1, Math.round(yrs * r)), (world.currentYear || 488) + 1, targetYear));
+    const dates = stepYears.map((y, i) => i === stepYears.length - 1
+      ? resolveExactDate(world, { year: targetYear, month: curExact.month, day: curExact.day }, `future:end:${targetYear}:${eraName}`)
+      : resolveExactDate(world, { year: y, month: ((curExact.month + (i + 1) * 3) % 12) + 1, day: clamp(curExact.day + (i + 1) * 4, 1, 28) }, `future:s${i + 1}:${y}:${eraName}`));
+    const endDate = dates.at(-1);
+
+    const stageTemplates = [
+      {
+        title: `第一阶段 · ${leadPol.name}新制磨合与地方阵痛`,
+        summary: `${dates[0].dateLabel}，距离复兴${world.currentYear || 488}年变局刚刚过去不久，${leadHead}在${leadCity}正式推行新税则、驻军整编与商道法令。${fallenPol ? `原${fallenPol.name}遗留的旧贵族与失势军官试图借物资短缺制造阻力，` : "地方保守派与旧商会最初对新政心存抵触，"}${allyNpc ? `${allyNpc.name}依照自身「${clipClean(allyNpc.objectiveProfile || allyNpc.currentHistoricalTitle, 24)}」的处事方式出面斡旋，` : ""}最终在港口与核心城邦稳住了第一轮财政与治安。`,
+        causalNote: `人设依据：${leadHead}维护新政合法性；${allyNpc ? `${allyNpc.name}按既有身份与性格推进务实妥协，避免局势失控` : "各方按现实利益先求稳局"}。`
+      },
+      {
+        title: `第二阶段 · 外部施压与${rivalNpc ? rivalNpc.name + "的反扑试探" : secondPol.name + "边境博弈"}`,
+        summary: `${dates[1].dateLabel}，随着${leadPol.name}影响力外溢，${secondPol.name}与${thirdPol.name}开始重新评估大陆均势${activeWarOrTie ? `（既有「${activeWarOrTie.label}」摩擦进一步升级）` : "，边防盘查与海港关税同步收紧"}。${rivalNpc ? `怀有既有敌意的「${rivalNpc.name}」绝未妥协，趁多国猜忌之际暗中串联失势派系，在${leadCity}外围发动试探性袭扰，逼迫各方亮出底牌。` : `多支跨境商团与边防领主在灰色地带展开暗战，情报战与局部摩擦此起彼伏。`}`,
+        causalNote: `人设依据：${rivalNpc ? `${rivalNpc.name}受既有立场与低好感/旧协议驱动，必然趁隙反扑而非莫名归顺` : `${secondPol.name}基于地缘现实必然防备新兴强权`}。`
+      },
+      {
+        title: `第三阶段 · 危机总爆发与跨城邦决断`,
+        summary: `${dates[2].dateLabel}，长期积蓄的内外矛盾与虚海潮汐异动叠加，终于在${leadCity}与周边战略航道引爆决定性危机。${leadPol.name}联合${secondPol.name}中的务实派启动应急联防，${rivalNpc ? `经过数周封锁与正面交锋，彻底切断了「${rivalNpc.name}」的后勤与外援网络，迫使其败退或转入沉寂；` : "通过魔导防线与外交妥协化解了全面战争风险；"}这场危机也淘汰了大批无力应对变局的旧派领主。`,
+        causalNote: `人设依据：实力层级与联盟筹码决定胜负，未靠主角以外的弱势平民越级扭转战局。`
+      },
+      {
+        title: `第四阶段 · 新协约重划商路与世代交替`,
+        summary: `${dates[3].dateLabel}，战后与危机后的重建谈判历时数月终告落定，${leadPol.name}、${secondPol.name}与${thirdPol.name}签下新的关税、防务与虚海观测协定。各城邦普通市民与商坊逐步适应新币制与航线，新一代青年官吏与魔导学徒开始接手前线与议会实务。`,
+        causalNote: `人设依据：各国按战后国力/稳定重新分配话语权，民间人物按各自阶层回归日常营生。`
+      }
     ];
+    if (dates.length >= 5) {
+      stageTemplates.push({
+        title: `第五阶段 · 虚海潮汐逼近与大陆长期均势成形`,
+        summary: `${dates[4].dateLabel}，经过十年以上的制度沉淀，${leadPol.name}的新体制已彻底取代旧时代的惯性记忆。面对逐步抬升的位面交汇张力，诸国在伯伦斯观测记录与沿海灯塔网络基础上建起常态化联防体系，大陆南北迎来难得的战略平衡。`,
+        causalNote: `人设依据：长寿种/器灵跨世代保持延续性，凡人世代完成权力交接。`
+      });
+    }
+    stageTemplates[stageTemplates.length - 1] = dates.length <= 4
+      ? {
+          title: `终局定型 · ${eraName}全面确立`,
+          summary: `${dates.at(-1).dateLabel}，历经上述阶段层层演进，${headline} 如今${leadPol.name}与${secondPol.name}的新秩序已根深蒂固，各人物也严格沿着自身身份、实力与执念步入了属于自己的最终归宿。`,
+          causalNote: `人设依据：所有结局均承接前序各幕经过，无凭空洗白、无低阶角色违背能力上限的强行晋升。`
+        }
+      : stageTemplates[stageTemplates.length - 1];
+    if (dates.length >= 5) {
+      stageTemplates.push({
+        title: `终局定型 · ${eraName}全面确立`,
+        summary: `${dates.at(-1).dateLabel}，跨越 ${yrs} 年的完整起伏至此尘埃落定：${headline} 当年复兴${world.currentYear || 488}年的抉择经由每一代人的博弈、妥协与坚守，最终铸就了这片大陆的新时代面貌。`,
+        causalNote: `人设依据：全链条严格遵循种族寿命、实力层级、原籍立场与既有好感，无 OOC 跳变。`
+      });
+    }
+    const events = dates.map((d, i) => ({
+      year: d.year, month: d.month, day: d.day, dayTotal: d.dayTotal, dateLabel: d.dateLabel, seq: i + 1,
+      title: stageTemplates[i].title,
+      summary: stageTemplates[i].summary,
+      causalNote: stageTemplates[i].causalNote
+    }));
 
     return ensureBranchExactDates(world, {
       id: uid("future"),
@@ -4306,19 +4384,25 @@ const AETHER_ENGINE_MODULE = (() => {
       const pol = c.polityId ? activePolities(world).find(p => p.id === c.polityId)?.name : "";
       const tierInfo = [c.race, c.tier, c.level ? `Lv.${c.level}` : ""].filter(Boolean).join("/");
       const ties = edges.filter(e => e.fromId === c.id || e.toId === c.id).slice(0, 4).map(e => {
-        const other = world.characters?.[e.fromId === c.id ? e.toId : e.fromId];
-        return other ? `${other.id === "player" ? "主角" : other.name}:${e.label}` : "";
-      }).filter(Boolean).join("，");
+        const forward = e.fromId === c.id;
+        const other = world.characters?.[forward ? e.toId : e.fromId];
+        const att = forward ? e.aToB : e.bToA;
+        return other ? `${other.id === "player" ? "主角" : other.name}:${e.label}${att ? `(${clipClean(att, 40)})` : ""}` : "";
+      }).filter(Boolean).join("；");
+      const nonHumanTag = isNonHumanEntity(c) ? "非人造物/器灵（严禁按凡人生子升官推演）" : "";
       const parts = [
         `${c.id} = ${c.name}`,
+        nonHumanTag,
         tierInfo && `种族实力:${tierInfo}`,
-        (pol || c.house) && `归属:${[pol, c.house].filter(Boolean).join("·")}`,
+        `所属政权:${pol || (c.allegianceNote || "无所属/自由身")}${c.originPolityName ? `(原籍:${c.originPolityName})` : ""}${c.house ? "·" + c.house : ""}`,
         `身份演变:${c.initialSetting || "初遇"} → ${c.currentHistoricalTitle || c.initialSetting || "未知"}`,
         `对主角:${c.relationToPlayer || "相识"}${Number.isFinite(Number(c.mvuFavor)) ? `(好感:${c.mvuFavor})` : ""}`,
+        c.mvuImpression && `对主角印象:${clipClean(c.mvuImpression, 60)}`,
         c.mvuMood && `当前状态:${c.mvuMood}`,
+        c.mvuAbilities && `核心能力:${clipClean(c.mvuAbilities, 60)}`,
         ties && `人际网:${ties}`,
         c.objectiveProfile && `客观人设与底线:${c.objectiveProfile}`,
-        c.historicalSummary && `已发生生平:${c.historicalSummary}`
+        c.historicalSummary && `已发生生平:${clipClean(c.historicalSummary, 100)}`
       ].filter(Boolean);
       return "- " + parts.join("｜");
     });
@@ -4334,23 +4418,28 @@ const AETHER_ENGINE_MODULE = (() => {
     const { dossier, wbLore } = buildCharacterLoreDossier(world, focusIds, worldbookText, 14);
     const isFuture = mode === "future";
     const systemPrompt = [
-      `你是《命定之诗》虚海诸天推演仪。请基于当前世界格局与客观人物档案，推演一条丰满立体的${isFuture ? "未来世界线" : "平行 IF 世界线"}（绝不止一句话，必须写出那个世界的视觉风貌、底层法则差异、普通人日常与一段电影级实景切片！）。`,
+      `你是《命定之诗》虚海诸天推演仪。请基于当前世界格局与客观人物档案，推演一条丰满立体、经得起严密人设推理的${isFuture ? "未来世界线" : "平行 IF 世界线"}（绝不止一句话，必须补全从分歧起点到终局之间的完整中间经过细节！）。`,
+      "【未来史中间经过 & 严密人设推理四条铁律】",
+      "1. 中间经过完整不跳步：严禁直接跳到结局喊口号！必须按时间先后写出 4 至 6 幕连贯中间阶段（精确到某年某月某日），每幕交代清楚具体诱因、涉事城邦/人物的行动与代价、关键博弈过程与转折结果。",
+      "2. 实力与阶层守恒：平民、商人、店主、低阶工匠等弱势角色只能沿符合其职业与能力的轨迹演进，严禁凭空把市井人物写成大国统帅或高阶强者。",
+      "3. 种族、寿命与器灵本质守恒：非人造物/古代兵器/器灵（如星冕巨舟）按协议、能源与旧主执念演进，严禁写成凡人升官或生儿育女；长寿种与凡人遵循各自寿命尺度。",
+      "4. 立场与好感守恒：高敌意（负好感）或旧政权流亡残部绝不可莫名其妙洗白效忠；低好感路人绝不会无缘无故替主角卖命。任何重大立场逆转必须在中间某幕交代充分、可信的因果代价！",
       POLITY_LEADER_GUARD,
       OBJECTIVE_LORE_GUARD,
-      "只输出严格合法的纯 JSON（以 { 开头以 } 结尾，禁止额外废话），让低级 Flash 模型也能一次精准出结构：",
+      "只输出严格合法的纯 JSON（以 { 开头以 } 结尾，禁止额外废话）：",
       "{",
       '  "name": "≤18字世界线名",',
       '  "eraName": "≤8字时代名",',
       '  "targetMonth": 7,',
       '  "targetDay": 14,',
       '  "targetDateLabel": "复兴纪元 495 年 · 7月14日",',
-      '  "summary": "≤85字该世界线宏观结局（合乎各方实力与人物性格逻辑）",',
+      '  "summary": "≤110字该世界线宏观结局（合乎各方实力与人物性格逻辑）",',
       '  "worldBible": {"atmosphere":"60-110字：走在那个世界街头看见的旗帜/天空/气味与整体氛围","divergentLaw":"≤65字：这个平行世界与主世界最根本的秩序或法则差异","dailyLife":"≤75字：普通人、酒馆与商队在那个世界的真实日常切片"},',
       '  "sceneSnippet": "110-180字：一段有镜头感的异界实景短篇切片（具体描写某个核心人物在该世界的真实一幕）",',
       '  "seepageAnchor": "≤55字：若该世界线渗入主世界，会飘来什么梦境/传闻/遗物异象",',
       '  "polityOverrides": {"政权id":{"name":"变化后国号","regime":"政体","status":"≤14字现状","power":70,"stability":60}},',
-      '  "characterFates": {"角色id":"≤65字严格合乎其种族、层级与性格底线的异界现状与心境"},',
-      '  "events": [{"year":495,"month":7,"day":14,"dateLabel":"复兴纪元 495 年 · 7月14日","title":"≤18字大事件（必须精确到某月某日）","summary":"≤45字简述"}]',
+      '  "characterFates": {"角色id":"≤95字严格经得起人设推理的命运归宿（必须写明与其种族、实力层级、原籍立场、好感度和性格底线一致的具体因果）"},',
+      '  "events": [{"year":489,"month":3,"day":12,"dateLabel":"复兴纪元 489 年 · 3月12日","title":"≤22字阶段标题（按时间顺序输出4至6幕完整中间经过直至终局！）","summary":"140-280字完整纪传体中间经过详述：写清谁在何地做了何事、各方如何反制、经历了什么具体波折与代价才走向下一阶段","causalNote":"≤65字人设与局势因果校验：说明涉事人物为何会做出此决定"}]',
       "}"
     ].join("\n");
 
@@ -5383,9 +5472,80 @@ const AETHER_ENGINE_MODULE = (() => {
     { id: "au_abyss", tag: "末世孤岛纪", title: "虚海吞没大陆后的浮空群岛纪", premise: "第三次位面交汇早已摧毁整片旧大陆，人类、精灵与兽族残存城邦被迫漂浮在无尽虚海之上，靠有限的星能灯塔维系文明火种。" }
   ];
 
+  function inferRigorousCharacterFate(world, ch, opts = {}) {
+    const nonHuman = isNonHumanEntity(ch);
+    const fav = Number.isFinite(Number(ch.mvuFavor)) ? Number(ch.mvuFavor) : null;
+    const roleText = `${ch.currentHistoricalTitle || ""} ${ch.initialSetting || ""} ${ch.objectiveProfile || ""} ${ch.mvuBio || ""}`;
+    const isHostile = (fav != null && fav <= -30) || /宿敌|死敌|敌对|反派|残余|通缉/.test(`${ch.relationToPlayer || ""} ${ch.allegianceNote || ""} ${roleText}`);
+    const isCivilian = /店主|典当|商贩|打捞|鉴物|铁匠|旅馆|学徒|药师|吟游|书商|农民|渔夫|市民/.test(roleText) && !/国王|女王|皇帝|议长|元帅|统帅|大公|公爵|将军|大贤者/.test(roleText);
+    const profileAnchor = clipClean(ch.objectiveProfile || ch.mvuImpression || ch.initialSetting || "既有性格底线", 32);
+    const worldLabel = opts.worldLabel || "此世界线";
+    const placeName = opts.placeName || "所在城邦";
+    if (nonHuman) {
+      return isHostile
+        ? `作为非人魔导造物/器灵（原属：${ch.originPolityName || "旧政权遗产"}），在「${worldLabel}」中仍严守既有核心指令与敌对逻辑，未因局势变动凭空效忠新政权。`
+        : `作为非人器灵/古老造物，按自身协议与「${profileAnchor}」在「${worldLabel}」中冷眼观测时代变迁，仅在契约条件触发时介入战略层面。`;
+    }
+    if (isHostile) {
+      return `受既有敌意${fav != null ? `（好感 ${fav}）` : ""}与立场牵引，在「${worldLabel}」里并未轻易妥协，而是利用「${placeName}」动荡联络同类势力持续博弈。`;
+    }
+    if (isCivilian) {
+      return `受限于市井身份（${ch.currentHistoricalTitle || ch.initialSetting}）与现实能力，在「${worldLabel}」中依旧立足民间营生与街巷消息网，按「${profileAnchor}」保全自身，不强行越阶参与高层争霸。`;
+    }
+    if (opts.presetId === "au_modern") {
+      return `在现代星港都市中保留「${profileAnchor}」的性格底色，身份对应重塑为符合其原阶层的现代职务，在财团与调查局的暗流里独立周旋。`;
+    }
+    if (opts.presetId === "au_invert") {
+      return `尽管阵营站位镜像翻转，仍严格遵循「${profileAnchor}」的决策逻辑与实力上限，在「${worldLabel}」中以相反立场与各方周旋。`;
+    }
+    return `严格沿着「${ch.currentHistoricalTitle || ch.initialSetting}」的既有阶层、实力层级与「${profileAnchor}」，在「${worldLabel}」的「${placeName}」变局中做出合乎人设的现实选择。`;
+  }
+
+  function buildAuOwnHistory(world, preset, title, premise, leadNpc, secondNpc) {
+    const curYr = world.currentYear || 488;
+    const mk = (year, month, day, seq, t, summary, causalNote) => {
+      const d = resolveExactDate(world, { year, month, day }, `au:${preset.id || title}:${seq}:${t}`);
+      return { year: d.year, month: d.month, day: d.day, dayTotal: d.dayTotal, dateLabel: d.dateLabel, seq, title: t, summary, causalNote };
+    };
+    if (preset.id === "au_steam") {
+      return [
+        mk(-180, 4, 12, 1, "古史分岔：大熔炉魔导蒸汽机专利公开", "复兴前 180 年，矮人地底大熔炉与人类工匠工会打破技术垄断，将魔晶高压蒸汽轮机投入民用冶炼与航运，大陆彻底告别单纯依靠封建骑士与传统魔法塔的旧时代。", "历史根源：技术路径提早分岔，解释为何此平行世界步入魔导工业文明。"),
+        mk(145, 9, 21, 2, "天空革命：第一支铁甲魔导空艇编队横跨虚海沿岸", "复兴 145 年，海商财团联合龙族银行出资建成跨洋铁甲空艇航线，传统陆权王国的关卡与关税防线被空中商路击穿，多国旧贵族被迫让渡议席给工业财阀与工会。", "制度演进：空中物流瓦解封建割据，催生财阀议会与工会共治体制。"),
+        mk(340, 6, 8, 3, "大罢工与星能宪章：财阀、工会与龙族银行三方立约", "复兴 340 年，因魔晶矿场与空艇船坞爆发席卷七座工业港的大罢工，各方在枪炮对峙后签署《星能劳工与航权宪章》，确立了该平行宇宙沿用百余年的工业法统。", "社会结构：奠定当代街头风貌、商会势力与劳资暗流。"),
+        mk(curYr - 3, 11, 4, 4, `近代序幕：${leadNpc}与${secondNpc}卷入星能航线暗战`, `复兴 ${curYr - 3} 年，随着新型高压魔晶炉引爆空艇军备竞赛，${leadNpc}与${secondNpc}按各自原本性格与职业阶层被卷入工业财团与自由工会的明争暗斗。`, "人设落点：角色并非凭空出现，而是生长在三百年魔导工业史的具体阶层里。"),
+        mk(curYr, 7, 15, 5, `当下格局：${title}迈向新纪元临界点`, `复兴 ${curYr} 年，铁甲空艇的阴影笼罩各大港口，龙族银行收紧魔晶信贷，财阀议会与地下改革派的对峙一触即发，同时高空观测站首次截获来自主世界阿斯塔利亚的微弱星象回响。`, "现世节点：完整衔接到当前年代，并保留跨界共振伏笔。")
+      ];
+    }
+    if (preset.id === "au_modern") {
+      return [
+        mk(curYr - 140, 5, 18, 1, "近代奠基：古老魔导世家完成金融与实业转型", `约一百四十年前，昔日掌管土地与法阵的旧氏族放弃冷兵器统治，将血脉秘术与炼金工艺转为现代能源、医药与精密制造财团，在海湾建成现代自由港雏形。`, "历史根源：解释奇幻种族与家族如何在现代都市以财团和社团形态存续。"),
+        mk(curYr - 65, 10, 3, 2, "秘密协议：阿斯塔利亚市超凡保密法案落地", `六十五年前，一场差点暴露异能者存在的港区事故迫使市政议会与各大隐秘财团签署《霓虹帷幕协议》，正式成立异能调查局，将超凡冲突压入地下与资本博弈。`, "秩序来源：确立现代都市表里双层社会规则。"),
+        mk(curYr - 18, 3, 27, 3, "金融风暴与港区重划：旧派财团洗牌", `十八年前的全球航运危机令数家老牌超凡家族破产重组，新兴科技与情报掮客势力趁机崛起，重塑了阿斯塔利亚市上城区与旧码头区的权力版图。`, "近史因果：解释当前各派系强弱与人物出身变迁。"),
+        mk(curYr - 2, 8, 14, 4, `命运交汇前夜：${leadNpc}与${secondNpc}在霓虹暗流中立足`, `两年前，围绕一桩失踪的古老星海遗物走私案，${leadNpc}与${secondNpc}分别沿着符合自身性格与现代身份的轨迹展开调查或布局，彼此开始察觉幕后黑手。`, "人设落点：确保人物在现代世界有合理履历与行为动机。"),
+        mk(curYr, 6, 22, 5, `当下现世：${title}的雨夜交锋`, `如今的阿斯塔利亚市霓虹璀璨、暗流涌动，隐秘财团、异能调查局与街头自由调查者同时盯上了港口异象，而几名核心人物在梦境中反复闪现主世界的陌生剑影。`, "现世节点：经得起推敲的完整都市平行史至此收束至当下。")
+      ];
+    }
+    if (preset.id === "au_invert") {
+      return [
+        mk(-90, 2, 19, 1, "光暗逆转源点：旧日圣约沦为铁血集权工具", "复兴前 90 年，当年高举解放与革新旗帜的英雄同盟在胜利后拒绝交出战时军权，反而以防备灾变为名建立高度集权的铁腕帝国，将异见者与弱势族群尽数打为叛逆。", "历史根源：交代光暗阵营彻底易位的合理历史诱因，而非强行贴标签。"),
+        mk(210, 8, 7, 2, "清洗之冬：昔日反派与流亡者在暗海点起抵抗火种", "复兴 210 年，在帝国严苛的血统与魔导配给法压迫下，被流放至碎星群岛与地下城邦的暗精灵、旧日反抗者及失势贵族结成秘密互助网，反而成为平民最后的庇护所。", "阵营演变：说明为何原世反派在此界拥有真实的民意基础与道义筹码。"),
+        mk(435, 11, 29, 3, "高压盛世的裂痕：帝国边疆税乱与密探清洗", "复兴 435 年，铁血王座为维持庞大常备军不断加税，致使多座边境城邦暗中倒向地下反抗军，密探司与抵抗组织在酒馆与港口展开长达半个世纪的暗战。", "中史铺垫：埋下当代爆发全面对抗的现实土壤。"),
+        mk(curYr - 4, 4, 10, 4, `人物站位定型：${leadNpc}与${secondNpc}分立王座与火把两端`, `复兴 ${curYr - 4} 年，${leadNpc}与${secondNpc}在严酷现实中各自坚守内心最深处的执念——相同的性格底色在颠倒的体制下，将他们自然推向了截然相反的阵营。`, "人设自洽：性格不变但处境颠倒，推理经得起推敲。"),
+        mk(curYr, 7, 9, 5, `当下局势：${title}的全面摊牌前夜`, `复兴 ${curYr} 年，铁血帝国筹备对地下反抗军总部发动总清剿，而反抗军亦握有足以动摇王座根基的秘密档案，整片镜像大陆站上了历史决断的悬崖边。`, "现世节点：完整支撑起镜像平行宇宙的当下主线。")
+      ];
+    }
+    return [
+      mk(curYr - 120, 3, 16, 1, `异界源起：${title}的历史转折点`, `距今约一百二十年前，一场决定整片大陆命运的根本剧变打破了主世界的历史轨迹：「${premise}」由此奠定了该平行宇宙不可逆转的起点。`, "历史根源：补全该平行宇宙独立演化的历史起点。"),
+      mk(curYr - 68, 9, 25, 2, "秩序重构：旧王国解体与新型城邦体系诞生", `在剧变后的半个世纪里，无法适应新法则的旧王朝相继崩解，幸存城邦围绕核心资源、航道与魔导设施重组出全新的政权结构与贸易规约。`, "中史演进：交代当下各国与制度如何一步步演化而来。"),
+      mk(curYr - 24, 5, 11, 3, "资源与信念危机：新一代势力格局定型", `二十四年前，围绕关键命脉与生存空间的全面博弈重划了势力版图，确立了如今各方相互制衡的脆弱平衡。`, "近史脉络：让当代冲突有迹可循。"),
+      mk(curYr - 3, 10, 2, 4, `人物入局：${leadNpc}与${secondNpc}在异界法则下的现实抉择`, `三年前，${leadNpc}与${secondNpc}严格沿着自身性格底线与现实阶层，在这套截然不同的世界规则里站稳脚跟并卷入核心纷争。`, "人设校验：人物身世与行为完全贴合本世界历史。"),
+      mk(curYr, 7, 18, 5, `当下现世：${title}步入新变局`, `截至复兴 ${curYr} 年，这座拥有独立百年历史的平行宇宙正迎来新的时代拐点，其虚海频段也隐约与主世界阿斯塔利亚产生了跨界共鸣。`, "现世节点：收束至当前时代并可继续向后续写。")
+    ];
+  }
+
   function simulateAuWorldLocally(world, presetOrTheme, customPremise = "") {
     const preset = typeof presetOrTheme === "string"
-      ? (AU_WORLD_PRESETS.find(x => x.id === presetOrTheme) || { title: presetOrTheme, premise: customPremise || `彻底重构底层法则的全新平行世界：${presetOrTheme}` })
+      ? (AU_WORLD_PRESETS.find(x => x.id === presetOrTheme) || { id: "custom", title: presetOrTheme, premise: customPremise || `彻底重构底层法则的全新平行世界：${presetOrTheme}` })
       : (presetOrTheme || AU_WORLD_PRESETS[0]);
     const title = String(preset.title || "异界平行宇宙").trim();
     const premise = String(customPremise || preset.premise || title).trim();
@@ -5402,14 +5562,14 @@ const AETHER_ENGINE_MODULE = (() => {
       };
     }
     const npcs = Object.values(world.characters || {}).filter(c => c && c.id !== "player");
-    for (const c of npcs.slice(0, 8)) {
-      characterFates[c.id] = preset.id === "au_modern"
-        ? `保留「${(c.objectiveProfile || c.initialSetting || "原本性格").slice(0, 22)}」的底色，在这座现代霓虹都市里以新身份与你重逢，隐约觉得你无比眼熟。`
-        : preset.id === "au_invert"
-          ? `阵营彻底镜像翻转，但核心性格与执念丝毫未变，以截然相反的立场在「${title}」中与你交锋。`
-          : `沿客观性格底色适应了「${title}」的全新法则，成为该平行宇宙里举足轻重的人物。`;
+    for (const c of npcs.slice(0, 10)) {
+      characterFates[c.id] = inferRigorousCharacterFate(world, c, { worldLabel: title, presetId: preset.id, placeName: title });
     }
-    const curExact = resolveExactDate(world, { year: world.currentYear || 488, dateLabel: world.currentDateLabel, useWorldDate: true }, "au:" + title);
+    const leadNpc = npcs[0]?.name || "核心人物";
+    const secondNpc = npcs[1]?.name || "关键同行者";
+    const ownEvents = buildAuOwnHistory(world, preset, title, premise, leadNpc, secondNpc);
+    const firstEv = ownEvents[0];
+    const lastEv = ownEvents.at(-1);
     return ensureBranchExactDates(world, {
       id: uid("if"),
       name: `异界 AU · ${title}`,
@@ -5419,29 +5579,29 @@ const AETHER_ENGINE_MODULE = (() => {
       forkEventId: null,
       forkHypothesis: premise,
       eraName: title.slice(0, 8),
-      anchorYear: curExact.year,
-      anchorMonth: curExact.month,
-      anchorDay: curExact.day,
-      anchorDateLabel: curExact.dateLabel,
-      targetYear: curExact.year,
-      targetMonth: curExact.month,
-      targetDay: curExact.day,
-      targetDateLabel: curExact.dateLabel,
+      anchorYear: firstEv.year,
+      anchorMonth: firstEv.month,
+      anchorDay: firstEv.day,
+      anchorDateLabel: firstEv.dateLabel,
+      targetYear: lastEv.year,
+      targetMonth: lastEv.month,
+      targetDay: lastEv.day,
+      targetDateLabel: lastEv.dateLabel,
       divergencePct: 99.0,
-      summary: `${premise} 在这个底层法则截然不同的平行宇宙里，熟悉的角色们带着原本的性格底色，演绎出完全不同的时代史诗。`,
+      summary: `${premise} 该平行宇宙拥有从「${firstEv.dateLabel}」演进至「${lastEv.dateLabel}」的完整独立历史，所有政权与人物处境皆有清晰的前史脉络可考。`,
       worldBible: {
-        atmosphere: `这里与主世界阿斯塔利亚判若两个宇宙：${premise.slice(0, 90)} 天空、建筑、通讯方式与权力符号都彻底改头换面。`,
+        atmosphere: `这里与主世界阿斯塔利亚判若两个宇宙：${premise.slice(0, 90)} 天空、建筑、通讯方式与权力符号都历经百年独立演化而彻底不同。`,
         divergentLaw: `完全异质平行宇宙法则：${premise.slice(0, 85)}`,
-        dailyLife: `身处此界的普通居民从未听说过主世界的旧历史，但偶尔会在午夜梦回时瞥见另一个世界里世界树与苍银星海的幻影。`
+        dailyLife: `身处此界的普通居民只认得本世界数百年来形成的史册与律法，偶尔会在午夜梦回时瞥见另一个世界里世界树与苍银星海的幻影。`
       },
-      sceneSnippet: `在「${title}」的雨夜街头，${npcs[0]?.name || "熟悉之人"}停下脚步，望着玻璃倒影里那个穿着截然不同服饰的自己。耳边似有来自另一个宇宙的钟声一闪而过——那是一段此界从未发生过、却令心脏莫名抽痛的陌生记忆。`,
+      sceneSnippet: `在「${title}」的雨夜街头，${leadNpc}停下脚步，望着玻璃倒影里那个穿着截然不同服饰的自己。耳边似有来自另一个宇宙的钟声一闪而过——那是一段此界从未发生过、却令心脏莫名抽痛的陌生记忆。`,
       polityOverrides,
       characterFates,
       lineageOverrides: [],
       seepageLevel: "off",
       seepageAnchor: `来自完全不同平行宇宙「${title}」的奇异回响：${premise.slice(0, 60)}`,
       prophecyState: "none",
-      events: [{ year: curExact.year, month: curExact.month, day: curExact.day, dayTotal: curExact.dayTotal, dateLabel: curExact.dateLabel, seq: 1, title: `异界开辟：${title}`, summary: premise }]
+      events: ownEvents
     });
   }
 
@@ -5475,8 +5635,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const people = Object.values(world.characters);
     for (const ch of people) {
       if (ch.id === "player") continue;
-      const role = /敌|仇/.test(ch.relationToPlayer) ? "旧秩序的代理人" : war ? "边境议和使" : tide ? "裂隙守望者" : failure ? "流亡议会的执印人" : "新约的见证者";
-      characterFates[ch.id] = `${role}，依照「${(ch.objectiveProfile || ch.initialSetting || "原本性格").slice(0, 18)}」的底色，在${focus.name}的变局中做出了全新抉择。`;
+      characterFates[ch.id] = inferRigorousCharacterFate(world, ch, { worldLabel: eraName, placeName: focus.name });
     }
     const anchorExact = resolveExactDate(world, {
       year: parentBranch ? parentBranch.targetYear : (fork?.year ?? world.currentYear),
@@ -5485,13 +5644,21 @@ const AETHER_ENGINE_MODULE = (() => {
       dateLabel: parentBranch ? parentBranch.targetDateLabel : (fork?.dateLabel || world.currentDateLabel),
       useWorldDate: !parentBranch && !fork
     }, `if:anchor:${fork?.id || hypothesis}`);
-    const targetYr = parentBranch ? (parentBranch.targetYear || world.currentYear) + 1 : world.currentYear;
+    const targetYr = parentBranch ? (parentBranch.targetYear || world.currentYear) + 3 : (anchorExact.year + 3);
+    const ifD2 = resolveExactDate(world, { year: anchorExact.year, month: ((anchorExact.month + 3) % 12) + 1, day: clamp(anchorExact.day + 7, 1, 28) }, `if:d2:${eraName}:${hypothesis}`);
+    const ifD3 = resolveExactDate(world, { year: anchorExact.year + 1, month: ((anchorExact.month + 6) % 12) + 1, day: clamp(anchorExact.day + 11, 1, 28) }, `if:d3:${eraName}:${hypothesis}`);
     const targetExact = resolveExactDate(world, {
       year: targetYr,
-      month: anchorExact.month,
-      day: clamp(anchorExact.day + (parentBranch ? 0 : 12), 1, daysInCalendarMonth(anchorExact.month)),
+      month: ((anchorExact.month + 9) % 12) + 1,
+      day: clamp(anchorExact.day + 15, 1, 28),
       useWorldDate: false
     }, `if:target:${eraName}:${hypothesis}`);
+    const keyChar = people.find(c => c.id !== "player");
+    const keyCharName = keyChar?.name || "核心见证者";
+    const rivalName = rival?.name || "周边强邻";
+    const cleanHyp = hypothesis.replace(/[。？?]+$/, "");
+    const nextPolName = polityOverrides[focus.id]?.name || focus.name;
+    const nextPolStatus = polityOverrides[focus.id]?.status || focus.status;
     return ensureBranchExactDates(world, {
       id: uid("if"), name: (parentBranch ? "次级分枝 · " : "IF · ") + eraName, kind: "if",
       parentBranchId: parentBranch ? parentBranch.id : "main",
@@ -5502,14 +5669,35 @@ const AETHER_ENGINE_MODULE = (() => {
       divergencePct: clamp((parentBranch ? parentBranch.divergencePct : world.divergencePct) + (war ? 24 : 15), 0, 99.9),
       summary, polityOverrides, characterFates, lineageOverrides: [],
       worldBible: {
-        atmosphere: `在「${eraName}」的阴影与微光交织下，${focus.name}的城墙悬起与本世截然不同的旗徽，街头行人谈论着完全不同的法令与危机。`,
-        divergentLaw: `这条平行线的核心分歧源于「${hypothesis.slice(0, 42)}」，彻底改写了${focus.name}的权力流向与平民命运。`,
+        atmosphere: `在「${eraName}」的阴影与微光交织下，${nextPolName}的城墙悬起与本世截然不同的旗徽，街头行人谈论着完全不同的法令与危机。`,
+        divergentLaw: `这条平行线的核心分歧源于「${hypothesis.slice(0, 42)}」，彻底改写了${nextPolName}的权力流向与平民命运。`,
         dailyLife: `酒馆与集市里的物价、守军装束和人们私下传唱的歌谣都带着这股异样时代气息，昔日故人也在陌生处境里做出了另一种选择。`
       },
-      sceneSnippet: `${targetExact.dateLabel}傍晚的风穿过${focus.name}的石板长街，墙头张贴着与主世界截然不同的布告。${people.find(c => c.id !== "player")?.name || "熟悉的面孔"}停在街角抬头望向阴晴不定的天幕——若当年那场变故没有走向「${eraName}」，此刻身旁或许会多出一道完全不同的身影。`,
+      sceneSnippet: `${targetExact.dateLabel}傍晚的风穿过${nextPolName}的石板长街，墙头张贴着与主世界截然不同的布告。${keyCharName}停在街角抬头望向阴晴不定的天幕——若当年那场变故没有走向「${eraName}」，此刻身旁或许会多出一道完全不同的身影。`,
       seepageLevel: "off", seepageAnchor: `另一条时间线的${eraName}（${targetExact.dateLabel}）留下印记。${summary}`,
       prophecyState: "none",
-      events: [{ year: targetExact.year, month: targetExact.month, day: targetExact.day, dayTotal: targetExact.dayTotal, dateLabel: targetExact.dateLabel, seq: 1, title: hypothesis, summary }]
+      events: [
+        {
+          year: anchorExact.year, month: anchorExact.month, day: anchorExact.day, dayTotal: anchorExact.dayTotal, dateLabel: anchorExact.dateLabel, seq: 1,
+          title: `分歧爆发：${cleanHyp.slice(0, 22)}`,
+          summary: `${anchorExact.dateLabel}，历史在此骤然偏折：${cleanHyp}。原本的平衡在当日被彻底打破，${focus.name}内部各派系仓促应对，消息迅速沿着商道与传讯法阵传遍阿斯塔利亚各主要城邦。`
+        },
+        {
+          year: ifD2.year, month: ifD2.month, day: ifD2.day, dayTotal: ifD2.dayTotal, dateLabel: ifD2.dateLabel, seq: 2,
+          title: `连锁震荡：${rivalName}趁势介入与人物站队`,
+          summary: `${ifD2.dateLabel}，分歧引发的第一轮余波全面扩散。${rivalName}立即调整边境防务与外交施压，${nextPolName}则被迫改组议事与军政架构（步入「${nextPolStatus}」阶段）。${keyCharName}在动荡中坚守自身性格底线，做出与主世界截然不同的阵营抉择。`
+        },
+        {
+          year: ifD3.year, month: ifD3.month, day: ifD3.day, dayTotal: ifD3.dayTotal, dateLabel: ifD3.dateLabel, seq: 3,
+          title: `格局转折：${eraName}的关键博弈与定约`,
+          summary: `${ifD3.dateLabel}，持续发酵的矛盾最终迎来正面摊牌。${war ? `${nextPolName}与${rivalName}在战略要冲爆发决定性会战，双方精锐与魔导武备倾巢而出，战局彻底重划了大陆势力边界。` : `${nextPolName}与各方代表在重重博弈后达成脆弱而关键的新协定，旧有贵族体系与新兴城邦力量重新划分了税权、航道与防务。`}`
+        },
+        {
+          year: targetExact.year, month: targetExact.month, day: targetExact.day, dayTotal: targetExact.dayTotal, dateLabel: targetExact.dateLabel, seq: 4,
+          title: `后世格局：${eraName}时代全面定型`,
+          summary: `${targetExact.dateLabel}，距离当年分歧已过去数年，${summary} 如今${nextPolName}的新制度、币制与街头风貌已成常态，而${keyCharName}等核心人物的命运亦彻底落定在这条异质时间线的长河之中。`
+        }
+      ]
     });
   }
 
@@ -5698,8 +5886,12 @@ const AETHER_ENGINE_MODULE = (() => {
   // ===== 每国专属国史记录器 & 角色第一视角关系透视器 & 史实扩写引擎 =====
   // 遵循《命定之诗》v4.3 原典 [物灵(器灵)] 设定：高阶兵器/巨舟寄宿独立意识，属于正式有意识角色，保留完整人物视角与情感态度！
   function isNonHumanEntity(name = "", title = "", race = "") {
+    if (name && typeof name === "object") {
+      const ch = name;
+      return isNonHumanEntity(ch.name || "", `${ch.currentHistoricalTitle || ""} ${ch.initialSetting || ""}`, ch.race || "");
+    }
     const s = `${name} ${title} ${race}`;
-    return /(物灵|器灵|愿灵|巨舟|兵器|战舰|战略兵器|神器|方舟|魔剑|圣剑|圣枪|武装)/.test(s)
+    return /(物灵|器灵|愿灵|巨舟|兵器|战舰|战略兵器|神器|方舟|魔剑|圣剑|圣枪|武装|魔导造物|构装体|傀儡|机甲|一号机|二号机)/.test(s)
       && !/(长老|女王|女皇|国王|议长|院长|大公|主母|团长|元帅|船长|店主|学徒|侍女|教皇|圣女)/.test(name);
   }
 
@@ -6065,7 +6257,7 @@ const AETHER_ENGINE_MODULE = (() => {
       seq: (branch.events?.length || 0) + 1,
       title: String(patch.eventTitle || `第 ${branch.step} 幕干预：${choiceText}`).trim(),
       summary: String(patch.eventSummary || branch.summary).trim()
-    }]).slice(-12);
+    }]).slice(-24);
     ensureBranchExactDates(world, branch);
     if (patch.polityPatch && typeof patch.polityPatch === "object") {
       branch.polityOverrides ||= {};
@@ -6091,6 +6283,142 @@ const AETHER_ENGINE_MODULE = (() => {
     }
     world.updatedAt = Date.now();
     return branch;
+  }
+
+  // ===== 分支后续长篇编年史续写器（一键把分支后面的历史从头到尾详细讲完，精确到天！）=====
+  function buildBranchContinuationPrompts(world, branch, yearsSpan = 5, worldbookText = "", recentText = "") {
+    ensureBranchExactDates(world, branch);
+    const span = clamp(Number(yearsSpan) || 5, 1, 30);
+    const fromYear = branch.targetYear || world.currentYear || 488;
+    const toYear = fromYear + span;
+    const focusIds = Object.keys(branch.characterFates || {});
+    const { dossier, wbLore } = buildCharacterLoreDossier(world, focusIds, worldbookText, 10);
+    const systemPrompt = [
+      "你是《命定之诗与黄昏之歌》的西幻史诗编年史官。玩家希望把一条已经分叉出去的平行/未来世界线【后面的历史完整、详细地讲完】。",
+      "请承接该分支已发生的事件，向后推进至目标年代，按日历先后输出 3 至 4 幕充实饱满的后续编年史（每幕 140–280 字，必须精确到某年某月某日！写清各国兴衰、人物命运结局与新时代终局，严禁一两句敷衍）。",
+      "严禁使用中式古风/武侠词，严格保持西幻魔导史诗语境。",
+      POLITY_LEADER_GUARD,
+      OBJECTIVE_LORE_GUARD,
+      "只输出严格合法纯 JSON（以 { 开头以 } 结尾）：",
+      '{"newSummary":"≤110字更新后的分支宏观终局总结","eraName":"≤10字后续时代名","events":[{"year":493,"month":4,"day":18,"dateLabel":"复兴纪元 493 年 · 4月18日","title":"≤24字章节标题","summary":"140-280字完整纪传体详述（写明前因、关键交锋/盟约、人物抉择与深远影响）"}],"polityPatch":{"政权id":{"name":"变化后国号","regime":"政体","status":"≤16字新现状","power":75,"stability":68}},"characterFatePatch":{"角色id":"≤75字该人物在这段后续历史中的最终命运与归宿"}}'
+    ].join("\n");
+    const existingLog = (branch.events || []).map((e, i) => `${i + 1}. ${e.dateLabel || ("复兴" + e.year + "年")}《${e.title}》${e.summary}`).join("\n");
+    const userPrompt = [
+      buildLivingTruthContext(world, recentText),
+      `待续写分支：${branch.name}（分歧日 ${branch.anchorDateLabel} → 当前推演至 ${branch.targetDateLabel}）`,
+      `分支前提与当前总览：${branch.forkHypothesis}｜${branch.summary}`,
+      `续写跨度：自 ${branch.targetDateLabel} 向后详细续写至复兴 ${toYear} 年（+${span}年）`,
+      existingLog ? "--- 该分支已发生的历史 ---\n" + existingLog : "",
+      "--- 该分支当前政权快照 ---\n" + Object.entries(branch.polityOverrides || {}).map(([id, p]) => `${id}:${p.name}(${p.regime}/${p.status})`).join(" | "),
+      "--- 客观人物设定卷宗 ---\n" + dossier,
+      wbLore ? "--- 世界书人物参考 ---\n" + wbLore : "",
+      "直接以 { 开头以 } 结尾输出纯 JSON。"
+    ].filter(Boolean).join("\n\n");
+    return { systemPrompt, userPrompt };
+  }
+
+  function continueBranchHistoryLocally(world, branch, yearsSpan = 5) {
+    ensureBranchExactDates(world, branch);
+    const span = clamp(Number(yearsSpan) || 5, 1, 30);
+    const baseYear = branch.targetYear || world.currentYear || 488;
+    const baseMonth = branch.targetMonth || 6;
+    const baseDay = branch.targetDay || 10;
+    const polEntries = Object.entries(branch.polityOverrides || {});
+    const firstPolId = polEntries[0]?.[0] || activePolities(world)[0]?.id;
+    const firstPol = (firstPolId && (branch.polityOverrides?.[firstPolId] || world.polities.find(p => p.id === firstPolId))) || { name: "核心政权", regime: "新秩序议会", status: "演进中" };
+    const secondPol = activePolities(world).find(p => p.id !== firstPolId) || { name: "周边诸国" };
+    const charIds = Object.keys(branch.characterFates || {}).filter(id => world.characters?.[id]);
+    const mainChar = world.characters?.[charIds[0]] || Object.values(world.characters || {}).find(c => c && c.id !== "player") || { id: "", name: "关键见证者" };
+    const d1 = resolveExactDate(world, { year: baseYear + Math.max(1, Math.round(span * 0.3)), month: ((baseMonth + 2) % 12) + 1, day: clamp(baseDay + 5, 1, 28) }, `${branch.id}:cont1:${baseYear + span}`);
+    const d2 = resolveExactDate(world, { year: baseYear + Math.max(2, Math.round(span * 0.65)), month: ((baseMonth + 6) % 12) + 1, day: clamp(baseDay + 11, 1, 28) }, `${branch.id}:cont2:${baseYear + span}`);
+    const d3 = resolveExactDate(world, { year: baseYear + span, month: ((baseMonth + 9) % 12) + 1, day: clamp(baseDay + 16, 1, 28) }, `${branch.id}:cont3:${baseYear + span}`);
+    const nextEra = branch.eraName ? `${branch.eraName}·后篇` : `复兴${d3.year}新纪`;
+    const polityPatch = {};
+    if (firstPolId) {
+      polityPatch[firstPolId] = {
+        name: firstPol.name,
+        regime: firstPol.regime,
+        status: "新格局彻底稳固·进入后世传承期",
+        power: clamp((firstPol.power || 65) + 5, 15, 99),
+        stability: clamp((firstPol.stability || 60) + 7, 15, 99)
+      };
+    }
+    const characterFatePatch = {};
+    if (mainChar.id) {
+      characterFatePatch[mainChar.id] = `截至${d3.dateLabel}，历经「${branch.name}」的漫长余波后，其抉择与事迹已铭刻在新时代的城邦史册之中，成为后世评价这段分叉历史的关键标尺。`;
+    }
+    return {
+      eraName: nextEra.slice(0, 12),
+      newSummary: `${clipClean(branch.summary, 65)} 截至${d3.dateLabel}，该分支后续历史已完整演进至「${nextEra}」，${firstPol.name}与${secondPol.name}步入长远新平衡。`,
+      events: [
+        {
+          year: d1.year, month: d1.month, day: d1.day, dayTotal: d1.dayTotal, dateLabel: d1.dateLabel,
+          title: `后续余波：${firstPol.name}深化变法与外邦重估`,
+          summary: `${d1.dateLabel}，在前期变局尘埃落定之后，${firstPol.name}着手清理遗留的边疆隐患与商贸摩擦。${secondPol.name}及周边自由城邦不得不承认既成现实，开始重新派遣使团重议航道通行、魔导技术共享与关税协议，大陆进入长达数年的深度调适期。`
+        },
+        {
+          year: d2.year, month: d2.month, day: d2.day, dayTotal: d2.dayTotal, dateLabel: d2.dateLabel,
+          title: `世代考验：旧矛盾总清算与${mainChar.name}的关键抉择`,
+          summary: `${d2.dateLabel}，潜伏已久的反对派与外部危机在关键节点集中爆发，成为检验这条时间线能否存续的终极试金石。${mainChar.name}挺身斡旋于议会与前线之间，凭借多年积累的威望与盟友网络稳住局势，最终促成了跨阵营的长久停火与新法典颁布。`
+        },
+        {
+          year: d3.year, month: d3.month, day: d3.day, dayTotal: d3.dayTotal, dateLabel: d3.dateLabel,
+          title: `终局回望：${d3.dateLabel}的新时代定型`,
+          summary: `${d3.dateLabel}，当年由「${clipClean(branch.forkHypothesis || branch.name, 28)}」掀起的时代巨浪至此真正汇入平稳长河。新一代市民在和平与繁荣中成长，吟游诗人与学院史官将这段截然不同的历史编纂成卷，标志着「${nextEra}」的最终完成。`
+        }
+      ],
+      polityPatch,
+      characterFatePatch
+    };
+  }
+
+  function appendBranchContinuation(world, branch, patch) {
+    if (!branch || !patch || !Array.isArray(patch.events) || !patch.events.length) return null;
+    ensureBranchExactDates(world, branch);
+    const baseSeq = Math.max(0, ...(branch.events || []).map(e => Number(e?.seq) || 0));
+    const added = patch.events.filter(e => e && typeof e.title === "string" && e.title.trim()).slice(0, 6).map((e, idx) => {
+      const d = resolveExactDate(world, {
+        year: e.year ?? ((branch.targetYear || world.currentYear) + idx + 1),
+        month: e.month,
+        day: e.day,
+        dateLabel: e.dateLabel || ""
+      }, `${branch.id}:append:${baseSeq + idx + 1}:${e.title}`);
+      return {
+        year: d.year, month: d.month, day: d.day, dayTotal: d.dayTotal, dateLabel: d.dateLabel,
+        seq: baseSeq + idx + 1,
+        title: String(e.title).trim().slice(0, 48),
+        summary: String(e.summary || "").trim().slice(0, 600),
+        causalNote: String(e.causalNote || "").trim().slice(0, 140)
+      };
+    });
+    if (!added.length) return null;
+    branch.events = (branch.events || []).concat(added).slice(-28);
+    branch.step = (branch.step || 1) + added.length;
+    const lastEv = added.at(-1);
+    if (lastEv) {
+      branch.targetYear = lastEv.year;
+      branch.targetMonth = lastEv.month;
+      branch.targetDay = lastEv.day;
+      branch.targetDateLabel = lastEv.dateLabel;
+    }
+    if (patch.eraName) branch.eraName = String(patch.eraName).trim().slice(0, 14);
+    if (patch.newSummary) branch.summary = String(patch.newSummary).trim().slice(0, 300);
+    if (patch.polityPatch && typeof patch.polityPatch === "object") {
+      branch.polityOverrides ||= {};
+      for (const [pid, pv] of Object.entries(patch.polityPatch)) {
+        if (!pv || typeof pv !== "object") continue;
+        branch.polityOverrides[pid] = { ...(branch.polityOverrides[pid] || {}), ...pv };
+      }
+    }
+    if (patch.characterFatePatch && typeof patch.characterFatePatch === "object") {
+      branch.characterFates ||= {};
+      for (const [cid, txt] of Object.entries(patch.characterFatePatch)) {
+        if (typeof txt === "string" && txt.trim()) branch.characterFates[cid] = txt.trim();
+      }
+    }
+    ensureBranchExactDates(world, branch);
+    world.updatedAt = Date.now();
+    return { branch, addedCount: added.length };
   }
 
   function salvageBranchRelic(world, branchId, relicId) {
@@ -7028,24 +7356,38 @@ const AETHER_ENGINE_MODULE = (() => {
         });
       }
     }
-    // 自动与世界中已有的另一个家族/核心角色建立 1-2 条合理跨族血脉或联姻连结
+    // 仅对「本就存在血亲/婚约设定」的角色自动建立跨族连结；绝不把刚认识的陌生人/普通同伴强行变成亲戚！
     const linkedHouses = [];
     const existingAll = getAllHouseGenealogies(world);
-    const edgePeers = (world.lineageEdges || []).filter(e => e.branchId === "main" && (e.fromId === charId || e.toId === charId));
-    for (const e of edgePeers.slice(0, 2)) {
+    const kinPeers = (world.lineageEdges || []).filter(e =>
+      e.branchId === "main" &&
+      ["blood", "heir", "spouse"].includes(e.kind) &&
+      (e.fromId === charId || e.toId === charId)
+    );
+    for (const e of kinPeers.slice(0, 2)) {
       const otherId = e.fromId === charId ? e.toId : e.fromId;
       const other = world.characters?.[otherId];
       if (!other) continue;
       const otherHouseName = existingAll[otherId]?.houseName || other.house || `${other.name.split(/[·\s]/)[0]}氏族`;
-      const relType = e.kind === "blood" ? "bloodline" : (e.kind === "vendetta" || e.kind === "rival") ? "rival" : e.kind === "spouse" ? "marriage" : "oath";
+      const relType = e.kind === "spouse" ? "marriage" : "bloodline";
       const meta = HOUSE_LINK_TYPES[relType];
       linkedHouses.push({
         targetCharId: otherId,
         targetHouseName: otherHouseName,
         relationType: relType,
-        fromGen: relType === "rival" ? Math.max(2, genCount - 2) : 2,
-        label: `${meta.label} · ${e.label || "先世渊源"}`,
-        detail: `先世早在百余年前便与「${otherHouseName}」结下${meta.label}之缘，其因果延续至当代${other.id === "player" ? "主角" : other.name}身上。`
+        fromGen: 2,
+        label: `${meta.label} · ${e.label || "已有血脉渊源"}`,
+        detail: `依照既有设定与「${otherHouseName}」存在${meta.label}渊源，脉络延续至当代${other.id === "player" ? "主角" : other.name}。`
+      });
+    }
+    if (!linkedHouses.length) {
+      linkedHouses.push({
+        targetCharId: "",
+        targetHouseName: `${polName.slice(0, 4)}旧商盟旁支`,
+        relationType: "offshoot",
+        fromGen: 2,
+        label: "历史外迁分家（原创背景氏族）",
+        detail: `第二代幼支因商路与避祸外迁别港自立门户，属本族历史背景中的独立旁支，不牵扯任何素不相识的现世出场角色。`
       });
     }
     return {
@@ -7089,26 +7431,36 @@ const AETHER_ENGINE_MODULE = (() => {
       .filter(([k]) => k !== charId)
       .map(([k, h]) => `${k}=${h.houseName}(${h.race}/${h.spanYears}年/肇始${h.foundedYearLabel})`)
       .join(" | ");
+    const confirmedKinIds = new Set(
+      (world.lineageEdges || [])
+        .filter(e => e.branchId === "main" && ["blood", "heir", "spouse"].includes(e.kind) && (e.fromId === charId || e.toId === charId))
+        .map(e => e.fromId === charId ? e.toId : e.fromId)
+    );
     const otherCharsSummary = Object.values(world.characters || {})
-      .filter(c => c.id !== charId)
-      .slice(0, 8)
+      .filter(c => c.id !== charId && (confirmedKinIds.has(c.id) || (ch.house && c.house && ch.house === c.house)))
+      .slice(0, 6)
       .map(c => `${c.id}=${c.name}(${c.house || c.race || ""}/${c.currentHistoricalTitle || c.initialSetting || ""})`)
       .join(" | ");
+    const strangerNames = Object.values(world.characters || {})
+      .filter(c => c.id !== charId && !confirmedKinIds.has(c.id) && !(ch.house && c.house && ch.house === c.house))
+      .slice(0, 14)
+      .map(c => c.name)
+      .join("、");
     const systemPrompt = [
-      `你是《命定之诗与黄昏之歌》诸族百年血谱编修史官。请为【${isPlayer ? "主角" : ch.name}】编修一部跨度约【${spanYears} 年】（从 ${formatChronicleYear(foundedYear)} 延续至开局基准时间 复兴 ${startYear} 年）的完整【百年家族血谱与跨族血脉树联动】。`,
+      `你是《命定之诗与黄昏之歌》诸族百年血谱编修史官。请为【${isPlayer ? "主角" : ch.name}】编修一部跨度约【${spanYears} 年】（从 ${formatChronicleYear(foundedYear)} 延续至开局基准时间 复兴 ${startYear} 年）的完整【百年家族血谱】。`,
       "【世界观年代锚点（严禁乱写年代）】",
       "- 创世纪元：数万年前；神明纪元：约 1 万年前。",
       "- 第一次位面交汇与精灵分裂：复兴前 1350–1000 年。",
       "- 第二次位面交汇与南部古国覆灭：复兴前 230–1 年。",
       `- 复兴纪元：复兴 1 年起至当前开局【复兴 ${startYear} 年】（整部复兴纪元正好 ${startYear} 年）。`,
-      "【编修与跨族血脉树联动硬约束】",
+      "【编修硬约束 · 严禁强行把素不相识的现有角色写成亲戚！】",
       `1. 所有先祖与历史事件必须严格早于或等于复兴 ${startYear} 年，最后一代（第 N 代）必须是【${isPlayer ? "主角本人" : ch.name}】在复兴 ${startYear} 年登场。`,
       `2. 共编排 ${genTarget} 代完整世系（肇兴 → 拓业/鼎盛 → 裂变/中衰 → 近代父辈 → 当世传人），每代写清姓名、配偶、封号、生卒年份、110–180字厚重饱满的真实生平事迹与 1–2 条旁系支脉（branches）。`,
-      "3. 【跨家族血脉树联动（重点！）】请在 linkedHouses 中给出 1–3 个与本族存在真实历史联动的【其他家族/重要角色氏族】（例如：某代联姻让对方家族流淌本族血统 bloodline、宗族分裂形成旁系家族 offshoot、跨国联姻 marriage、守望旧约 oath 或百年世仇 rival），务必尽量使用下方已有的角色 id（targetCharId），让两家家旗能互相树状跳转！",
+      "3. 【严禁乱攀亲戚铁律】严禁把当前已出场、原本素不相识或初次见面的角色（包括主角与无血缘设定的 NPC）强行写成亲戚、表亲、同宗、祖先联姻或远房血脉！`linkedHouses` 应优先构想该家族历史上独立存在的原创旁支/旧友/世交氏族（`targetCharId` 留空 `\"\"`）；只有明确列在「已证实存在血亲/同族关系」名单里的角色才可填写 `targetCharId`。",
       "4. 严格贴合种族寿命与客观人设，禁止 OOC 或改写既定出身。",
-      refine ? "5. 【细化模式】完整保留已有血谱的族号与世代主干，进一步细化每代事迹、旁系去向、跨家族血统联姻节点与传世信物细节。" : "",
+      refine ? "5. 【细化模式】完整保留已有血谱的族号与世代主干，进一步细化每代事迹、旁系去向与传世信物细节。" : "",
       "只输出严格合法纯 JSON（以 { 开头以 } 结尾）：",
-      '{"houseName":"氏族全称","race":"种族","spanYears":350,"foundedYearLabel":"复兴138年或复兴前12年","ancestralSeat":"祖地与迁徙地","motto":"≤20字家训","crestDesc":"≤36字族徽纹样","overview":"100-180字百年兴衰总纲","heirlooms":[{"name":"传世信物名","origin":"≤65字来历"}],"familySecret":"≤90字跨百年家族隐秘","linkedHouses":[{"targetCharId":"已有角色id如player或npc_sylva","targetHouseName":"对方家族名","relationType":"bloodline|offshoot|marriage|oath|rival","fromGen":2,"label":"≤18字联动关系标签","detail":"≤70字哪一代如何传出血统/分家/联姻或结怨"}],"generations":[{"gen":1,"eraLabel":"第 1 代 · 开基始祖","phase":"肇兴|拓业|鼎盛|裂变|中衰|潜晦|当世","patriarch":"先祖全名","spouse":"配偶名或—","title":"最高身份/封号","lifespan":"复兴XXX–XXX年","deed":"50-90字该代真实事迹","branches":["旁支称谓：去向与现状"]}]}'
+      '{"houseName":"氏族全称","race":"种族","spanYears":350,"foundedYearLabel":"复兴138年或复兴前12年","ancestralSeat":"祖地与迁徙地","motto":"≤20字家训","crestDesc":"≤36字族徽纹样","overview":"100-180字百年兴衰总纲","heirlooms":[{"name":"传世信物名","origin":"≤65字来历"}],"familySecret":"≤90字跨百年家族隐秘","linkedHouses":[{"targetCharId":"","targetHouseName":"原创历史旁支或世交古族名","relationType":"bloodline|offshoot|marriage|oath|rival","fromGen":2,"label":"≤18字联动关系标签","detail":"≤70字哪一代产生的历史渊源"}],"generations":[{"gen":1,"eraLabel":"第 1 代 · 开基始祖","phase":"肇兴|拓业|鼎盛|裂变|中衰|潜晦|当世","patriarch":"先祖全名","spouse":"配偶名或—","title":"最高身份/封号","lifespan":"复兴XXX–XXX年","deed":"50-90字该代真实事迹","branches":["旁支称谓：去向与现状"]}]}'
     ].filter(Boolean).join("\n");
     const userPrompt = [
       buildLivingTruthContext(world, recentText),
@@ -7116,8 +7468,9 @@ const AETHER_ENGINE_MODULE = (() => {
       `目标人物档案：id=${charId}｜姓名=${ch.name}｜种族=${race}｜现有氏族=${houseHint || "未定"}｜所属势力=${pol?.name || "未定"}｜初始身份=${ch.initialSetting || "无"}｜当前称号=${ch.currentHistoricalTitle || "无"}｜客观底线=${ch.objectiveProfile || "无"}`,
       "--- 当前诸国完整设定与现任领导人卷宗 ---\n" + buildPolityLoreDossier(world, { detailed: true }),
       originHint ? `玩家指定的家族风格/出身偏好：${originHint}` : "",
-      otherHousesSummary ? `--- 世界中已存在的其他家族血谱（请优先与它们编织跨族血脉/联姻/分家联动！）---\n${otherHousesSummary}` : "",
-      otherCharsSummary ? `--- 可联动的重要角色及其氏族 ---\n${otherCharsSummary}` : "",
+      otherHousesSummary ? `--- 世界中已编修的家族血谱参考（仅作时代背景参考，除非存在既定血亲关系，严禁强行攀亲）---\n${otherHousesSummary}` : "",
+      otherCharsSummary ? `--- 已证实存在血亲/同族关系的角色（仅此名单允许绑定 targetCharId）---\n${otherCharsSummary}` : "",
+      strangerNames ? `--- 以下现世出场角色与目标人物并无既定血缘关系（严禁写成亲戚/祖先联姻/同宗！）---\n${strangerNames}` : "",
       refine ? `--- 现有家族血谱（请深度细化）---\n${JSON.stringify(existingSelf).slice(0, 3600)}` : "",
       worldbookText ? `--- 当前世界书参考 ---\n${String(worldbookText).slice(0, 18000)}` : "",
       "直接以 { 开头以 } 结尾输出纯 JSON。"
@@ -7145,26 +7498,48 @@ const AETHER_ENGINE_MODULE = (() => {
     if (!gens.length) return null;
     const ch = world.characters?.[charId];
     const houseName = String(data.houseName || opts.houseName || ch?.house || "未名氏族").trim().slice(0, 36);
+    const hasConfirmedKin = (otherId) => {
+      if (!otherId || otherId === charId) return false;
+      const other = world.characters?.[otherId];
+      if (!other) return false;
+      if (ch?.house && other.house && ch.house === other.house) return true;
+      if ((world.lineageEdges || []).some(e =>
+        e.branchId === "main" &&
+        ["blood", "heir", "spouse"].includes(e.kind) &&
+        ((e.fromId === charId && e.toId === otherId) || (e.fromId === otherId && e.toId === charId))
+      )) return true;
+      // 保留此前手动建立或既定存在的反向联动
+      const otherGene = world.houseGenealogies?.[otherId];
+      if (otherGene?.linkedHouses?.some(x => x.targetCharId === charId)) return true;
+      return false;
+    };
     const linkedHouses = Array.isArray(data.linkedHouses)
       ? data.linkedHouses.filter(lh => lh && (lh.targetHouseName || lh.targetCharId)).slice(0, 6).map(lh => {
           let tid = String(lh.targetCharId || "").trim();
-          if (tid && !world.characters?.[tid]) {
-            const match = Object.values(world.characters || {}).find(c =>
-              (lh.targetHouseName && c.house && c.house.includes(lh.targetHouseName.slice(0, 2))) ||
-              (c.name && lh.targetHouseName && lh.targetHouseName.includes(c.name.split(/[·\s]/)[0]))
-            );
-            tid = match ? match.id : "";
-          }
           const rType = HOUSE_LINK_TYPES[lh.relationType] ? lh.relationType : "bloodline";
+          if (tid && !world.characters?.[tid]) tid = "";
+          // 硬护栏：严禁 AI 把无既定血缘/同族关系的其他出场角色强行拉郎配成亲戚！
+          if (tid && ["bloodline", "offshoot", "marriage"].includes(rType) && !hasConfirmedKin(tid)) {
+            return null;
+          }
+          const rawTargetName = String(lh.targetHouseName || world.characters?.[tid]?.house || "关联氏族").trim().slice(0, 32);
+          // 即使没填 targetCharId，若 AI 企图借无血缘出场角色之名强行写成亲戚，同样拦截
+          if (!tid && ["bloodline", "offshoot", "marriage"].includes(rType)) {
+            const hijacked = Object.values(world.characters || {}).find(c =>
+              c && c.id !== charId && !hasConfirmedKin(c.id) &&
+              ((c.name && rawTargetName.includes(c.name)) || (c.house && c.house.length >= 2 && rawTargetName === c.house))
+            );
+            if (hijacked) return null;
+          }
           return {
             targetCharId: tid,
-            targetHouseName: String(lh.targetHouseName || world.characters?.[tid]?.house || "关联氏族").trim().slice(0, 32),
+            targetHouseName: rawTargetName,
             relationType: rType,
             fromGen: clamp(Number(lh.fromGen) || 2, 1, Math.max(1, gens.length)),
             label: String(lh.label || HOUSE_LINK_TYPES[rType].label).trim().slice(0, 32),
             detail: String(lh.detail || "").trim().slice(0, 140)
           };
-        }).filter(lh => lh.targetCharId !== charId)
+        }).filter(lh => lh && lh.targetCharId !== charId)
       : [];
     const normalized = {
       id: `house_${charId}`,
@@ -7241,6 +7616,7 @@ const AETHER_ENGINE_MODULE = (() => {
       `你是《命定之诗》人物家史编修官。当前故事开局基准时间为【复兴纪元 ${startYear} 年】。请严格依据每个角色的种族寿命、所属国家原典背景、初始身份与客观人设，为目标角色补充【开局（复兴 ${startYear} 年）之前的家庭出身、父辈渊源、2–3 条按年份递进的成长前史与 1 条家族隐秘】。`,
       OBJECTIVE_LORE_GUARD,
       `【时间铁律】所有家庭历史里程碑年份必须早于或等于开局时间（复兴 ${startYear} 年），严禁把开局之后发生的剧情写进开局前家史！`,
+      "【严禁强行攀亲铁律】`kinHints` 只可填写该角色设定中本就存在的亲属，或全新构想的未出场先辈/父辈；严禁把当前已出场、原本素不相识或初次见面的其他角色（含主角与无血缘设定的 NPC）强行写成父母、兄妹或亲戚！",
       "只输出严格合法纯 JSON（以 { 开头以 } 结尾）：",
       '{"histories":[{"characterId":"角色id","name":"角色名","house":"家族/氏族名","summary":"70-120字开局前家庭出身与成长脉络","milestones":["复兴XXX年：具体家庭事件1","复兴XXX年：成长转折2","复兴XXX年：开局前夕状态"],"familySecret":"≤60字鲜为人知的家族往事或遗物伏笔","kinHints":[{"name":"父辈/兄妹名","kind":"blood","label":"生父/生母/兄长/胞妹","title":"≤14字身份"}]}]}'
     ].join("\n");
@@ -7275,12 +7651,21 @@ const AETHER_ENGINE_MODULE = (() => {
         milestones,
         familySecret: String(item.familySecret || "").trim().slice(0, 120)
       };
-      // 若 AI 补充了直系亲属（父母/兄妹），可选轻连到家族树（避免重复）
+      // 若 AI 补充了直系亲属（父母/兄妹），仅允许新角色或原本已有血亲设定的角色；严禁把素不相识的现有角色强行变成亲戚！
       if (Array.isArray(item.kinHints)) {
         for (const k of item.kinHints.slice(0, 2)) {
           if (!k || !k.name || k.name === ch.name) continue;
+          const kName = String(k.name).trim();
+          const existingOther = Object.values(world.characters || {}).find(c => c && c.id !== ch.id && (c.name === kName || (kName.length >= 2 && c.name.includes(kName))));
+          if (existingOther) {
+            const alreadyKin = (world.lineageEdges || []).some(e =>
+              e.branchId === "main" && ["blood", "heir", "spouse"].includes(e.kind) &&
+              ((e.fromId === ch.id && e.toId === existingOther.id) || (e.fromId === existingOther.id && e.toId === ch.id))
+            );
+            if (!alreadyKin) continue;
+          }
           try {
-            const kin = addLineage(world, ch.id, String(k.name).trim(), "blood", String(k.label || "直系血亲").trim(), String(k.title || "族亲").trim());
+            const kin = addLineage(world, ch.id, kName, "blood", String(k.label || "直系血亲").trim(), String(k.title || "族亲").trim());
             if (kin && ch.polityId && !kin.polityId) kin.polityId = ch.polityId;
           } catch (_) {}
         }
@@ -8745,6 +9130,9 @@ const AETHER_ENGINE_MODULE = (() => {
     buildIfInterventionPrompts,
     interveneBranchLocally,
     applyIfIntervention,
+    buildBranchContinuationPrompts,
+    continueBranchHistoryLocally,
+    appendBranchContinuation,
     salvageBranchRelic,
     convergeBranchPolity,
     OBJECTIVE_LORE_GUARD,
@@ -9146,7 +9534,7 @@ const AETHER_VISUALS_MODULE = (() => {
 })();
 
 
-// src/ui.js · 虚海纪年仪 v5.0.0
+// src/ui.js · 虚海纪年仪 v5.0.1
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -9293,6 +9681,24 @@ const AETHER_UI_MODULE = (() => {
     .st-twig { display:flex; align-items:center; justify-content:space-between; gap:8px; width:100%; padding:8px 11px; border:1px solid rgba(196,178,217,.45); background:linear-gradient(108deg,rgba(196,178,217,.11),transparent 70%),var(--base); text-align:left; font-size:12.5px; color:var(--ink) }
     .st-twig.future { border-color:rgba(143,205,187,.5); background:linear-gradient(108deg,rgba(143,205,187,.1),transparent 70%),var(--base) }
     .st-twig:hover { border-color:var(--gold) }
+    .hist-compact-bar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 10px; padding:8px 12px; margin:0 0 10px; border:1px solid var(--line); background:var(--stage) }
+    .hist-compact-bar .hist-meta { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; font-size:12px; color:var(--soft) }
+    .hist-compact-bar .hist-meta b { color:var(--ink); font-size:13px }
+    .hist-scope-row { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px }
+    .st-tree.compact { margin:2px 0 16px }
+    .st-tree.compact .st-connector { padding:0 }
+    .st-tree.compact .st-stem { height:10px }
+    .st-tree.compact .st-branch-bar { height:7px }
+    .st-tree.compact .st-tier-head { padding:2px 9px; margin-bottom:6px; font-size:11px }
+    .st-tree.compact .st-tier-row { grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:8px }
+    .st-tree.compact .st-tier-row.single { max-width:520px }
+    .st-tree.compact .st-node { padding:8px 11px; gap:3px }
+    .st-tree.compact .st-node h4 { font-size:14px; line-height:1.3 }
+    .st-tree.compact .st-node p { font-size:12px; line-height:1.42; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; margin:0 }
+    .st-tree.compact .st-twig { padding:5px 9px; font-size:12px }
+    .br-chronicle { display:flex; flex-direction:column; gap:10px; margin:8px 0 14px; padding-left:14px; border-left:2px solid rgba(214,183,124,.45) }
+    .br-chapter { padding:10px 13px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:5px }
+    .br-chapter .br-cause { padding:5px 8px; border-left:2px solid var(--jade); background:rgba(143,205,187,.08); font-size:12px; color:var(--soft); line-height:1.5 }
     .edition { font:13px/1.5 var(--serif); color:var(--gold); letter-spacing:.12em; padding-left:16px; border-left:1px solid var(--line) }
     .bar-tools { display:flex; align-items:center; gap:8px } .bar .btn { margin-right:4px }
     .close-pill { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:36px; padding:5px 11px; border:1px solid rgba(237,160,150,.55); background:rgba(135,63,57,.28); color:var(--ink); font:600 13px/1.2 "PingFang SC","Microsoft YaHei",sans-serif; white-space:nowrap; flex-shrink:0 }
@@ -9832,10 +10238,10 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.0.0";
+    const CURRENT_VERSION = "5.0.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
-      nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"tree", settlementPolityFilter:"__all__",
+      nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"tree", historyCompact:true, historyScope:"main", settlementPolityFilter:"__all__",
       diag:"", diagClass:"", busy:"", syncing:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
       scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoFailStreak:0, cooldown:0, lastSyncNote:"",
       ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
@@ -10995,13 +11401,22 @@ const AETHER_UI_MODULE = (() => {
           </div>
         </div>`;
 
+      const branchChronicleHtml = `${heading(b.isAu ? `本平行宇宙独立编年史（共 ${(b.events || []).length} 幕 · 精确到天）` : `分支后续完整编年史（${b.anchorDateLabel || ""} → ${b.targetDateLabel || ""} · 共 ${(b.events || []).length} 幕）`, "quill", `<span class="inline">${act("if-continue", "续写后续历史 (+5年)", "stars", `${b.id}|5`, "btn primary", ui.busy ? "disabled" : "")}${act("history-scope", "在编年史页全屏读", "book", b.id, "link")}</span>`, "h3")}
+        ${b.isAu ? `<p class="hint">该平行宇宙拥有独立的百年演进史与人物履历，每幕均标注日期与人设因果依据。</p>` : `<p class="hint">分歧日（${esc(b.anchorDateLabel || "")}）之前沿用主世界正史，以下为分歧之后的完整中间经过与后续演变；可随时点击右上角继续向后续写。</p>`}
+        ${(b.events || []).length ? `<div class="br-chronicle">${b.events.map((e, idx) => `<article class="br-chapter">
+          <div class="row"><span class="rubric">第 ${idx + 1} 幕 · ${esc(e.dateLabel || ("复兴 " + e.year + " 年"))}</span></div>
+          <b>${esc(e.title)}</b>
+          <p style="margin:0;font-size:13.5px;line-height:1.7">${esc(e.summary)}</p>
+          ${e.causalNote ? `<div class="br-cause"><b>人设与史实因果依据：</b>${esc(e.causalNote)}</div>` : ""}
+        </article>`).join("")}</div>` : `<p class="empty">该旧版分支尚未展开后续详史，点击右上角「续写后续历史 (+5年)」即可立刻补全！</p>`}`;
+
       return `<div class="comparisons">
         ${worldBibleHtml}
+        ${branchChronicleHtml}
         ${polities ? heading("国家变化对比","crown","","h3")+polities : ""}
-        ${chars ? heading("人物命运对比","fork","","h3")+chars : ""}
+        ${chars ? heading("人物命运对比（严格遵循人设/实力/原籍推理）","fork","","h3")+chars : ""}
         ${nextPlayHtml}
         <details><summary>高级分支操作 · 跨界传闻、打捞、导出与删除${icon("down")}</summary>${bringToMainHtml}</details>
-        ${b.events?.length ? `<details><summary>查看这条平行线发生过的事（共 ${b.events.length} 幕 · 精确到天）${icon("down")}</summary>${b.events.map(e => `<p><b>${esc(e.dateLabel || ("复兴 " + e.year + " 年"))} · ${esc(e.title)}</b><br>${esc(e.summary)}</p>`).join("")}</details>` : ""}
       </div>`;
     }
 
@@ -11193,71 +11608,101 @@ const AETHER_UI_MODULE = (() => {
       </section>`).join("")}</div>`;
     }
 
-    // ===== 5. 自动编年（默认「因果技能树」双视图切换 + 节点详史抽屉 + 单条 AI 扩写详史）=====
+    // ===== 5. 自动编年（一屏紧凑因果树 + 详卡树 + 详史长卷流 + 平行世界独立编年史切换）=====
     function renderHistory(w) {
       const asc = ui.historyOrder !== "desc";
       const allEvents = w.chronicle.slice().sort((a, b) => E.compareChronicleEvents(a, b, asc ? "asc" : "desc"));
       const playerCount = allEvents.filter(e => !e.isCanonicalSeed).length;
       const canonCount = allEvents.length - playerCount;
+      const branches = altLines(w);
+      if (ui.historyScope !== "main" && !branches.some(b => b.id === ui.historyScope)) ui.historyScope = "main";
+      const scopedBranch = ui.historyScope !== "main" ? byId(branches, ui.historyScope) : null;
       const events = ui.historyFilter === "player" ? allEvents.filter(e => !e.isCanonicalSeed)
         : ui.historyFilter === "canon" ? allEvents.filter(e => e.isCanonicalSeed)
         : allEvents;
-      const branches = altLines(w);
       const isTree = ui.historyView !== "list";
+
+      const scopeRow = branches.length ? `<div class="hist-scope-row">
+        <button class="char-pill ${ui.historyScope === "main" ? "selected" : ""}" data-act="history-scope" data-id="main">主世界正史 (${allEvents.length}节)</button>
+        ${branches.map(b => `<button class="char-pill ${ui.historyScope === b.id ? "selected" : ""}" data-act="history-scope" data-id="${esc(b.id)}">${b.isAu ? "异界史" : b.kind === "future" ? "未来史" : "IF史"} · ${esc(b.name.slice(0, 12))} (${(b.events || []).length}幕)</button>`).join("")}
+      </div>` : "";
+
+      if (scopedBranch) {
+        E.ensureBranchExactDates(w, scopedBranch);
+        const forkEv = scopedBranch.forkEventId ? byId(w.chronicle, scopedBranch.forkEventId) : null;
+        return scopeRow + `<div class="hist-compact-bar">
+          <div class="hist-meta">
+            <b>${esc(scopedBranch.name)}</b>
+            <span>${scopedBranch.isAu ? "独立平行宇宙编年史" : `分歧日 ${esc(scopedBranch.anchorDateLabel)} → ${esc(scopedBranch.targetDateLabel)}`} · 共 ${(scopedBranch.events || []).length} 幕</span>
+          </div>
+          <span class="inline">
+            ${act("if-continue", "续写后续历史 (+5年)", "stars", `${scopedBranch.id}|5`, "btn primary", ui.busy ? "disabled" : "")}
+            ${act("jump-branch", "查看国家与人物对比", "rift", scopedBranch.id, "btn")}
+            ${act("history-scope", "返回主世界正史", "quill", "main", "link")}
+          </span>
+        </div>
+        ${!scopedBranch.isAu && forkEv ? `<div class="inset" style="margin-bottom:10px"><b>共源旧史锚点：</b>${esc(forkEv.dateLabel)}《${esc(forkEv.title)}》（此日之前与主世界共享全部正史；此日之后由此分化出独立历史进程）</div>` : ""}
+        <div class="br-chronicle">${(scopedBranch.events || []).map((e, idx) => `<article class="br-chapter">
+          <div class="row"><span class="rubric">第 ${idx + 1} 幕 · ${esc(e.dateLabel || ("复兴 " + e.year + " 年"))}</span></div>
+          <h4 style="margin:0;font-size:15px">${esc(e.title)}</h4>
+          <p style="margin:0;font-size:13.5px;line-height:1.72">${esc(e.summary)}</p>
+          ${e.causalNote ? `<div class="br-cause"><b>人设与史实因果依据：</b>${esc(e.causalNote)}</div>` : ""}
+        </article>`).join("") || `<p class="empty">此分支尚无完整后续史，点击上方「续写后续历史 (+5年)」即可补全。</p>`}</div>`;
+      }
+
       const viewTabs = `<nav class="sub-tabs" aria-label="编年史视图切换">
-        <button class="sub-tab ${isTree ? "active" : ""}" data-act="history-view" data-id="tree">因果技能树 (${allEvents.length} 节 · ${branches.length} 支线)</button>
+        <button class="sub-tab ${isTree && ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="compact">一屏紧凑树 (${allEvents.length})</button>
+        <button class="sub-tab ${isTree && !ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="tree">详卡因果树</button>
         <button class="sub-tab ${!isTree ? "active" : ""}" data-act="history-view" data-id="list">详史长卷流</button>
       </nav>`;
-      const autoBanner = `<div class="auto-banner">
-        <div>
-          <b>${sandbox() ? "示范编年" : settings.autoRealtimeSync ? "自动编年" : "手动精控"} · 原典 ${canonCount} 节 · 亲历点亮 ${playerCount} 节 · 衍生 ${branches.length} 条分支</b>
-          <small>${sandbox() ? "沙盒只演示功能，不随聊天推进。" : settings.autoRealtimeSync ? `每 ${settings.autoSyncEvery} 轮新回复同步一次，自动挂接因果前置节点。` : "点顶部「同步」整理最新剧情，也可从总览恢复托管。"}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
+
+      const compactBar = `<div class="hist-compact-bar">
+        <div class="hist-meta">
+          <b>原典 ${canonCount} · 亲历 ${playerCount} · 分支 ${branches.length}</b>
+          <button class="char-pill ${ui.historyFilter === "all" ? "selected" : ""}" data-act="history-filter" data-id="all">全部</button>
+          <button class="char-pill ${ui.historyFilter === "player" ? "selected" : ""}" data-act="history-filter" data-id="player">亲历 (${playerCount})</button>
+          <button class="char-pill ${ui.historyFilter === "canon" ? "selected" : ""}" data-act="history-filter" data-id="canon">原典 (${canonCount})</button>
         </div>
         <span class="inline">
-          ${act("sync-logs","API 记录（" + (w.syncLogs || []).length + "）","scroll","","btn")}
-          ${!isTree ? act("toggle-history-order", asc ? "顺序：从古至今 ↓" : "顺序：最新在前 ↑", "sync", "", "btn") : ""}
-          ${advanced("手动编修", act("record","补记史事","add"))}
+          ${!isTree ? act("toggle-history-order", asc ? "从古至今 ↓" : "最新在前 ↑", "sync", "", "link") : ""}
+          ${act("record","补记","add","","link")}
+          ${act("sync-logs","日志(" + (w.syncLogs || []).length + ")","scroll","","link")}
         </span>
-      </div>
-      <div class="hist-pill-bar">
-        <button class="char-pill ${ui.historyFilter === "all" ? "selected" : ""}" data-act="history-filter" data-id="all">全部三万年因果 (${allEvents.length})</button>
-        <button class="char-pill ${ui.historyFilter === "player" ? "selected" : ""}" data-act="history-filter" data-id="player">仅看我点亮的正史 (${playerCount})</button>
-        <button class="char-pill ${ui.historyFilter === "canon" ? "selected" : ""}" data-act="history-filter" data-id="canon">仅看原典三万年史 (${canonCount})</button>
       </div>`;
 
       if (isTree) {
         const tree = E.buildChronicleSkillTree(w, ui.historyFilter);
-        const statusLabel = { canon: "原典既定", nexus: "命运奇点", unlocked: "亲历点亮", rewritten: "重大改写" };
-        const legend = `<div class="st-legend">
+        const statusLabel = { canon: "原典", nexus: "奇点", unlocked: "亲历", rewritten: "改写" };
+        const legend = !ui.historyCompact ? `<div class="st-legend">
           <span><i class="st-dot canon"></i>原典因果节点</span>
           <span><i class="st-dot nexus"></i>复兴488交汇奇点</span>
           <span><i class="st-dot unlocked"></i>你点亮的亲历正史</span>
           <span><i class="st-dot rewritten"></i>大幅改写时代线</span>
-          <span><i class="st-dot if"></i>裂变 IF / 未来支线（点任意节点读完整详史与操作）</span>
-        </div>`;
-        const treeHtml = tree.tiers.length ? `<div class="st-tree">${tree.tiers.map((t, tIdx) => {
+          <span><i class="st-dot if"></i>裂变 IF / 未来支线（点任意节点读完整详史）</span>
+        </div>` : "";
+        const treeHtml = tree.tiers.length ? `<div class="st-tree ${ui.historyCompact ? "compact" : ""}">${tree.tiers.map((t, tIdx) => {
           const single = t.nodes.length === 1;
           return `<section class="st-tier">
             ${tIdx > 0 ? `<div class="st-connector"><span class="st-stem ${t.isPlayerTier ? "player" : ""}"></span>${!single ? `<span class="st-branch-bar ${t.isPlayerTier ? "player" : ""}"></span>` : ""}</div>` : ""}
             <div class="st-tier-head ${t.isPlayerTier ? "player" : ""}">${esc(t.title)} · ${esc(t.sub)}</div>
             <div class="st-tier-row ${single ? "single" : ""}">${t.nodes.map(nd => {
               const ev = nd.event;
-              const parentTitles = nd.parentIds.map(pid => tree.nodeMap.get(pid)?.event?.title).filter(Boolean).map(s => s.slice(0, 12));
-              const snippet = E.clipClean(ev.summary || ev.views?.official || "", 110);
+              const parentTitles = nd.parentIds.map(pid => tree.nodeMap.get(pid)?.event?.title).filter(Boolean).map(s => s.slice(0, 10));
+              const snippet = E.clipClean(ev.summary || ev.views?.official || "", ui.historyCompact ? 68 : 110);
               return `<div class="st-node-wrap">
                 <button type="button" class="st-node track-${esc(nd.track)} status-${esc(nd.status)}" data-act="chronicle-node" data-id="${esc(ev.id)}">
                   <div class="st-node-top">
                     <span class="rubric">${esc(ev.dateLabel)}</span>
-                    <span class="st-status ${esc(nd.status)}">${ev.crossing ? "时空因果 · " : ""}${esc(statusLabel[nd.status] || "纪年")}${ev.userExpanded ? " · 详卷" : ""}</span>
+                    <span class="st-status ${esc(nd.status)}">${ev.crossing ? "时空·" : ""}${esc(statusLabel[nd.status] || "纪年")}${ev.userExpanded ? "·详" : ""}</span>
                   </div>
                   <h4>${esc(ev.title)}</h4>
-                  ${parentTitles.length ? `<div class="st-parents">承自因果：${esc(parentTitles.join(" + "))}</div>` : ""}
-                  <p>${esc(snippet)}${String(ev.summary || ev.views?.official || "").length > 110 ? "…" : ""}</p>
-                  ${nd.polityNames.length ? `<div class="fig-chips">${nd.polityNames.slice(0,3).map(n => `<span class="fig-chip">${esc(n.slice(0,6))}</span>`).join("")}${nd.polityNames.length > 3 ? `<span class="fig-chip">+${nd.polityNames.length - 3}</span>` : ""}</div>` : ""}
+                  ${!ui.historyCompact && parentTitles.length ? `<div class="st-parents">承自因果：${esc(parentTitles.join(" + "))}</div>` : ""}
+                  <p>${esc(snippet)}${String(ev.summary || ev.views?.official || "").length > (ui.historyCompact ? 68 : 110) ? "…" : ""}</p>
+                  ${!ui.historyCompact && nd.polityNames.length ? `<div class="fig-chips">${nd.polityNames.slice(0,3).map(n => `<span class="fig-chip">${esc(n.slice(0,6))}</span>`).join("")}${nd.polityNames.length > 3 ? `<span class="fig-chip">+${nd.polityNames.length - 3}</span>` : ""}</div>` : ""}
                 </button>
-                ${nd.forks.length ? `<div class="st-twigs">${nd.forks.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="jump-branch" data-id="${esc(b.id)}">
-                  <span><b>${b.kind === "future" ? "未来分枝" : "IF 分叉"}：</b>${esc(b.name)}（Δ${Number(b.divergencePct || 0).toFixed(0)}%）</span>
-                  <small style="color:var(--gold);white-space:nowrap">进入支线 ›</small>
+                ${nd.forks.length ? `<div class="st-twigs">${nd.forks.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="history-scope" data-id="${esc(b.id)}">
+                  <span><b>${b.kind === "future" ? "未来分枝" : "IF 分叉"}：</b>${esc(b.name)} · ${(b.events || []).length} 幕完整史</span>
+                  <small style="color:var(--gold);white-space:nowrap">读分支史 ›</small>
                 </button>`).join("")}</div>` : ""}
               </div>`;
             }).join("")}</div>
@@ -11266,15 +11711,15 @@ const AETHER_UI_MODULE = (() => {
         ${tree.looseBranches.length ? `<section class="st-tier">
           <div class="st-connector"><span class="st-stem player"></span></div>
           <div class="st-tier-head" style="border-color:var(--violet);color:var(--violet)">虚海衍生支线 · 独立未来推演与异界 AU (${tree.looseBranches.length})</div>
-          <div class="st-tier-row">${tree.looseBranches.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="jump-branch" data-id="${esc(b.id)}">
-            <span><b>${b.isAu ? "完全异界 AU" : b.kind === "future" ? "未来视界" : "平行 IF"}：</b>${esc(b.name)}</span>
-            <small style="color:var(--gold);white-space:nowrap">进入支线 ›</small>
+          <div class="st-tier-row">${tree.looseBranches.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="history-scope" data-id="${esc(b.id)}">
+            <span><b>${b.isAu ? "异界独立史" : b.kind === "future" ? "未来视界史" : "平行 IF 史"}：</b>${esc(b.name)} · ${(b.events || []).length} 幕</span>
+            <small style="color:var(--gold);white-space:nowrap">读分支史 ›</small>
           </button>`).join("")}</div>
-        </section>` : ""}</div>` : `<p class="empty">当前筛选下暂无因果节点。推进剧情或切换到「全部三万年因果」即可俯瞰整棵阿斯塔利亚历史技能树！</p>`;
-        return viewTabs + heading("历史因果技能树（点任意节点展读详史与分叉）","fork",`<span class="rubric">${tree.totalNodes} 节点</span>`) + autoBanner + legend + treeHtml;
+        </section>` : ""}</div>` : `<p class="empty">当前筛选下暂无因果节点。推进剧情或切换到「全部」即可一屏俯瞰阿斯塔利亚历史技能树！</p>`;
+        return viewTabs + scopeRow + compactBar + legend + treeHtml;
       }
 
-      return viewTabs + heading("全自动历史编年史（三万年原典 × 亲历正史）","quill",`<span class="rubric">${asc ? "从古至今 ↓" : "最新在前 ↑"}</span>`) + autoBanner +
+      return viewTabs + scopeRow + compactBar +
         (events.length ? `<div class="timeline">${events.slice(0,ui.more).map(e => {
           const forks = branches.filter(b => b.forkEventId === e.id);
           const body = e.summary || e.views?.official || e.title;
@@ -11288,12 +11733,12 @@ const AETHER_UI_MODULE = (() => {
             ${polTags.length ? `<div class="fig-chips" style="margin-top:8px">${polTags.map(n => `<span class="fig-chip">${esc(n)}</span>`).join("")}</div>` : ""}
             ${af ? `<div class="aftermath-note">格局余波：${esc(af)}</div>` : ""}
             <div class="inline">
-              ${act("expand-event", e.userExpanded ? "重新 AI 扩写详史" : "AI 扩写为长篇详史", "stars", e.id, "link", 'title="由史官 AI 考据世界书扩写为 240–400 字纪传体详史"')}
+              ${act("expand-event", e.userExpanded ? "重新 AI 扩写详史" : "AI 扩写为长篇详史", "stars", e.id, "link", 'title="由史官 AI 考据世界书扩写为纪传体详史"')}
               ${act("cue","下幕剧情提一下","echo",e.id,"link",'title="让 AI 在下一轮剧情里自然提起这段历史"')}
               ${act("fork","从这件事分叉出平行世界","fork",e.id,"link",'title="以此事件为起点推演另一条平行世界"')}
             </div></article>`;
         }).join("")}</div>
-        ${events.length > ui.more ? act("more","展开更多历史 · 还有 " + (events.length-ui.more) + " 条","down") : ""}` : `<p class="empty">当前筛选下暂无事件。推进剧情或切换到「全部三万年因果」即可浏览从创世纪元至复兴488年的完整长卷！</p>`);
+        ${events.length > ui.more ? act("more","展开更多历史 · 还有 " + (events.length-ui.more) + " 条","down") : ""}` : `<p class="empty">当前筛选下暂无事件。推进剧情或切换到「全部」即可浏览完整编年史！</p>`);
     }
 
     function apiFields() {
@@ -11385,7 +11830,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.0.0</b> · 改制、亡国与复国现已分开记录。支持自定义国家制度、旧国史修复、主世界书动态条目和楼层回退。</div>
+            <div><b>v5.0.1</b> · 编年史升级一屏紧凑树并支持直读平行/未来世界独立编年史；平行宇宙补全百年独立史，未来/IF 补全多阶段中间经过、人设因果校验与一键续写；新增防强行拉郎配护栏，严禁 AI 将素不相识的现有角色写成亲戚。</div>
+            <div><b>v5.0.0</b> · 政权生命周期、人物国籍迁籍、过去/未来时空宿敌、精确到天分支、动态世界书、楼层独立镜像与克制正文星金微卡。</div>
             <div><b>v4.1.0</b> · 单次同步自动全托管，新增次元战争、位面时差与四阶段裂隙预警。可回溯历史或从未来逆传情报。</div>
             <div><b>v4.0.0</b> · 战略级史诗里程碑：① 编年史升级为「因果技能树（默认）| 详史长卷」双视图，18 条三万年原典真实因果分叉汇流至复兴488奇点，向下点亮你的亲历正史树并直挂 IF/未来分枝，点击任意节点弹开详史抽屉与上下游因果跳转；② 全量实装十国 42 座下辖城市/公国领/要塞/自治域与领主体系（含投资兴建、扩军设防、暗中渗透、册封易主换领主、AI 深挖世界书扩充城镇领主）；③ 总览新增「零点击落脚城市智能雷达」，自动感应你脚下所处城市与掌权领主，后台精准路由仅注入命中的 1 座城邦（其余 41 座占 0 Token）。</div>
             <div><b>v3.9.0</b> · 史诗级体验与信息量全面重塑：① 原典编年史从 5 条扩充至 18 条横跨三万年的纪传体详史（老存档自动无损补全），并新增单条事件「AI 扩写为长篇详史」与三向筛选；② 彻底消灭「以好感18看待对方」机械复读，修正态度方向并升级色彩语义好感徽章，尊重原典物灵/器灵设定保留完整人物视角；③ 诸国/人物页引入 App 级分段子标签，卡片高密度呈现 MVU 特质/能力/心境/位置与四维国力；④ 彻底修复手机端顶栏撞状态栏、卡片标题换行断字与底栏遮挡，并在双端顶栏常驻显示版本号。</div>
@@ -12248,6 +12694,30 @@ const AETHER_UI_MODULE = (() => {
       },true);
     }
 
+    function runContinueBranchHistory(branchId, yearsSpan = 5) {
+      const w = world(), b = byId(w.branches, branchId);
+      if (!b) return;
+      const span = E.clamp(Number(yearsSpan) || 5, 1, 30);
+      return run(`正在为「${b.name}」详写后续 ${span} 年编年史…`, async active => {
+        let patch = null;
+        if (apiReady()) {
+          try {
+            const wb = await loadWorldbookContext(b.name + " " + (b.forkHypothesis || ""));
+            const p = E.buildBranchContinuationPrompts(w, b, span, wb.text, recentStory());
+            const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
+            const parsed = E.repairAndParseJson(raw);
+            if (parsed && Array.isArray(parsed.events) && parsed.events.length) patch = parsed;
+          } catch (_) {}
+        }
+        if (!active()) return;
+        const usedLocal = !patch;
+        if (!patch) patch = E.continueBranchHistoryLocally(w, b, span);
+        const res = E.appendBranchContinuation(w, b, patch);
+        if (!res) return toast("续写后续历史失败，请重试。");
+        saveChange(`已为「${b.name}」续写 ${res.addedCount} 幕完整后续史（推进至 ${b.targetDateLabel}${usedLocal ? " · 本地推演" : " · AI 详史"}）`);
+      }, apiReady());
+    }
+
     function runIfIntervention(branchId, choiceText, tone = "hope") {
       const w = world(), branch = byId(w.branches, branchId);
       if (!branch || branch.prophecyState === "shattered") return;
@@ -12756,7 +13226,7 @@ const AETHER_UI_MODULE = (() => {
 
     // 后台写入串行执行。翻页、查阅档案和切换人物视角不打断托管。
     const browseActions = new Set(["close","dismiss","open","tab","settings","auto-sync","rift-sub","nations-sub","people-sub",
-      "history-filter","history-view","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
+      "history-filter","history-view","history-scope","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
       "var-bridge","sync-logs","filter-set-polity","filter-story-polity","filter-rel-char","filter-dip-polity","kin-mode",
       "toggle-kin","jump-genealogy","select-branch","compare","flip","more"]);
     function onAction(el) {
@@ -12890,11 +13360,25 @@ const AETHER_UI_MODULE = (() => {
           if (q("main")) q("main").scrollTop = 0;
           return;
         case "history-view":
-          ui.historyView = id === "list" ? "list" : "tree";
+          if (id === "compact") { ui.historyView = "tree"; ui.historyCompact = true; }
+          else if (id === "tree") { ui.historyView = "tree"; ui.historyCompact = false; }
+          else { ui.historyView = "list"; }
           render(true);
           if (q("main")) q("main").scrollTop = 0;
           sound("playPageTurn");
           return;
+        case "history-scope":
+          ui.tab = "history";
+          ui.historyScope = id || "main";
+          ui.sheet = null;
+          render(true);
+          if (q("main")) q("main").scrollTop = 0;
+          sound("playPageTurn");
+          return;
+        case "if-continue": {
+          const [bid, spanStr] = String(id || "").split("|");
+          return runContinueBranchHistory(bid, Number(spanStr) || 5);
+        }
         case "chronicle-node": return showSheet("chronicle-node", id);
         case "jump-branch":
           ui.tab = "rift"; ui.riftSub = "branches";
