@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.0" && verJson.tag === "v5.1.0" && E.compareSemver("5.1.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.1" && verJson.tag === "v5.1.1" && E.compareSemver("5.1.2", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.0" && bundled.includes('CURRENT_VERSION = "5.1.0"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.1" && bundled.includes('CURRENT_VERSION = "5.1.1"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1024,14 +1024,20 @@ const brAu = E.simulateAuWorldLocally(wPano, "au_steam");
 wPano.branches.push(brIf, brSub, brFut, brAu);
 E.spawnTemporalAdversary(wPano, "past", { eventId: "era_inv2" });
 const V = vm.runInNewContext(fs.readFileSync(path.join(dir, "src/visuals_light.js"), "utf8") + "\nAETHER_VISUALS_MODULE;");
-const panoSvg = V.renderChroniclePanoramaSvg(wPano, { fit: true });
+const panoSvg = V.renderChroniclePanoramaSvg(wPano, { fit: true, orientation: "horizontal" });
 assert(panoSvg.includes('class="pano-svg fit"') && panoSvg.includes('data-act="chronicle-node"') &&
   panoSvg.includes(`data-act="branch-chapter" data-id="${brIf.id}|3"`) &&
   panoSvg.includes(`data-act="branch-chapter" data-id="${brSub.id}|0"`) &&
   panoSvg.includes(`data-act="branch-chapter" data-id="${brFut.id}|4"`) &&
   panoSvg.includes(`data-act="branch-chapter" data-id="${brAu.id}|4"`) &&
   panoSvg.includes('data-act="if-continue"') && panoSvg.includes("过去逆行"),
-  "全景分支星图在同一 SVG 画面内完整展开主干、IF、子分枝、未来、AU 及每条分支的全部幕次与逆流弧");
+  "横屏全景分支星图在同一 SVG 画面内完整展开主干、IF、子分枝、未来、AU 及每条分支的全部幕次与逆流弧");
+const panoVert = V.renderChroniclePanoramaSvg(wPano, { fit: true, orientation: "vertical" });
+assert(panoVert.includes('class="pano-svg vertical fit"') && panoVert.includes(`data-act="branch-chapter" data-id="${brIf.id}|3"`) &&
+  panoVert.includes(`data-act="branch-chapter" data-id="${brFut.id}|4"`),
+  "手机竖屏纵向分支星图以大字竖排清晰展开主干与全部分支列");
+const panoVertSingle = V.renderChroniclePanoramaSvg(world41(), { fit: true, orientation: "vertical" });
+assert(panoVertSingle.includes('viewBox="0 0 360 '), "手机竖屏无分支时 viewBox 精确贴合 360px 屏幕宽度，绝不缩小成蚂蚁字");
 
 // 13B. 独立联动世界书模式：当【虚海纪年仪】动态现世书作为附加世界书绑定时，只写入独立书，原卡主世界书 100% 零改动！
 const primaryOrig = [{ uid: 1, name: "[原卡设定]精灵王庭", enabled: true, content: "绝不可被修改的原卡主书条目。" }];
@@ -1044,12 +1050,12 @@ const dedicatedHost = mockTavern({ autoCheckUpdate: false }, true, () => {}, ({ 
     Mvu: { getMvuData: stat, events: { VARIABLE_UPDATE_STARTED: "mvu_start", VARIABLE_UPDATE_ENDED: "mvu_end" }, isDuringExtraAnalysis: () => false },
     getVariables: stat,
     updateVariablesWith: (fn, opt) => { const next = fn(stat(opt)); floors.set(opt.message_id, next); return next; },
-    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["【虚海纪年仪】动态现世书"] }),
+    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.1"] }),
     getChatWorldbookName: () => "",
     getGlobalWorldbookNames: () => [],
-    getWorldbook: async name => name === "【虚海纪年仪】动态现世书" ? dedicatedEntries : primaryOrig,
+    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.1" ? dedicatedEntries : primaryOrig,
     updateWorldbookWith: async (name, fn) => {
-      assert(name === "【虚海纪年仪】动态现世书", "绑定独立世界书后严禁修改原卡主世界书，实测目标=" + name);
+      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.1", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
       dedicatedEntries = await fn(dedicatedEntries);
       return dedicatedEntries;
     },

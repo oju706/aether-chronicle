@@ -335,7 +335,191 @@ const AETHER_VISUALS_MODULE = (() => {
       trunkNodes.push({ id: "era_488", eventId: "era_488", kind: "nexus", date: world?.currentDateLabel || "复兴488年", title: "现世起点", tip: "现世起点" });
     }
 
-    // 2. 排布主干坐标（从左到右）
+    // 2. 排布拓扑分支（父分支在前，二级子分枝紧随其后）
+    const branchById = new Map(branches.map(b => [b.id, b]));
+    const orderedBranches = [];
+    const visited = new Set();
+    const pushBranchTree = (b, depth = 0) => {
+      if (!b || visited.has(b.id)) return;
+      visited.add(b.id);
+      orderedBranches.push({ b, depth });
+      for (const child of branches.filter(x => x.parentBranchId === b.id)) pushBranchTree(child, depth + 1);
+    };
+    for (const b of branches.filter(x => !x.parentBranchId || x.parentBranchId === "main" || !branchById.has(x.parentBranchId))) {
+      pushBranchTree(b, 0);
+    }
+    for (const b of branches) pushBranchTree(b, 0);
+
+    const strokeOf = {
+      canon: "#d6b77c", nexus: "#fbbf24", player: "#8fcdbb", rewritten: "#fbbf24", temporal: "#e26d6b",
+      if: "#b69be4", subif: "#d89cf6", future: "#6eb8f5", au: "#e8be6b"
+    };
+    const fillOf = {
+      canon: "rgba(214,183,124,.11)", nexus: "rgba(251,191,36,.19)", player: "rgba(143,205,187,.15)",
+      rewritten: "rgba(251,191,36,.17)", temporal: "rgba(226,109,107,.17)",
+      if: "rgba(182,155,228,.15)", subif: "rgba(216,156,246,.15)", future: "rgba(110,184,245,.15)", au: "rgba(232,190,107,.14)"
+    };
+    const shortDate = s => String(s || "").replace(/复兴纪元\s*/g, "复兴").replace(/\s*·\s*/g, " ");
+    const fit = opts.fit !== false;
+    const isVertical = opts.orientation === "vertical";
+
+    // ===== A. 手机竖屏自适应纵向分支星图（大字清晰、贴合竖屏比例、主干与全部分支列并排展开！）=====
+    if (isVertical) {
+      const colCount = 1 + orderedBranches.length;
+      const nodeW = colCount === 1 ? 316 : colCount === 2 ? 168 : 148;
+      const nodeH = colCount === 1 ? 66 : 58;
+      const colGap = colCount === 1 ? 0 : 22;
+      const rowGap = colCount === 1 ? 22 : 20;
+      const stepX = nodeW + colGap;
+      const stepY = nodeH + rowGap;
+      const padX = colCount === 1 ? 22 : 14;
+      const padY = 38;
+      const trunkPos = new Map(), aliasPos = new Map();
+      trunkNodes.forEach((n, idx) => {
+        const p = { x: padX, y: padY + idx * stepY, row: idx, col: 0, node: n };
+        trunkPos.set(n.id, p);
+        aliasPos.set(n.id, p);
+        for (const aid of (n.aliasIds || [])) aliasPos.set(aid, p);
+      });
+      const lastTrunk = trunkPos.get(trunkNodes[trunkNodes.length - 1].id);
+      const branchEndPos = new Map();
+      const colHeads = [];
+      const curves = [];
+      const branchChapterNodes = [];
+      const continuePills = [];
+      let maxRow = trunkNodes.length - 1;
+
+      orderedBranches.forEach(({ b, depth }, bIdx) => {
+        const colIdx = bIdx + 1;
+        const laneX = padX + colIdx * stepX;
+        let origin = null;
+        if (b.isAu) origin = null;
+        else if (b.parentBranchId && b.parentBranchId !== "main" && branchEndPos.has(b.parentBranchId)) origin = branchEndPos.get(b.parentBranchId);
+        else if (b.kind === "future") origin = lastTrunk;
+        else if (b.forkEventId && aliasPos.has(b.forkEventId)) origin = aliasPos.get(b.forkEventId);
+        else origin = lastTrunk;
+
+        const startRow = b.isAu ? 0 : Math.max(0, origin ? origin.row + 1 : 0);
+        const chapters = Array.isArray(b.events) && b.events.length
+          ? b.events
+          : [{ year: b.targetYear || world.currentYear, dateLabel: b.targetDateLabel || `复兴${b.targetYear || 488}年`, title: b.name, summary: b.summary }];
+        const theme = b.isAu ? "au" : b.kind === "future" ? "future" : depth > 0 ? "subif" : "if";
+        const firstY = padY + startRow * stepY;
+
+        if (origin) {
+          const sx = origin.x + nodeW;
+          const sy = origin.y + nodeH / 2;
+          const tx = laneX + nodeW / 2;
+          const ty = firstY;
+          const cx1 = sx + Math.max(18, (tx - sx) * 0.55);
+          const cy2 = ty - Math.max(20, (ty - sy) * 0.45);
+          curves.push({ d: `M${sx} ${sy} C${cx1} ${sy} ${tx} ${cy2} ${tx} ${ty}`, theme });
+        }
+        colHeads.push({ x: laneX, y: Math.max(18, firstY - 10), theme, name: b.name, count: chapters.length, isAu: b.isAu });
+        chapters.forEach((ev, idx) => {
+          const row = startRow + idx;
+          if (row > maxRow) maxRow = row;
+          const y = padY + row * stepY;
+          if (idx > 0) {
+            const py = padY + (row - 1) * stepY + nodeH;
+            curves.push({ d: `M${laneX + nodeW / 2} ${py} V${y}`, theme, solid: true });
+          }
+          branchChapterNodes.push({
+            x: laneX, y, branchId: b.id, chapterIdx: idx, theme,
+            date: ev.dateLabel || `复兴${ev.year}年`,
+            title: ev.title || `第 ${idx + 1} 幕`,
+            tip: `${b.name} · 第${idx + 1}幕 · ${ev.dateLabel || ""} · ${ev.title || ""}`
+          });
+        });
+        const endRow = startRow + chapters.length - 1;
+        const endY = padY + endRow * stepY;
+        branchEndPos.set(b.id, { x: laneX, y: endY, row: endRow, col: colIdx });
+        continuePills.push({ x: laneX + nodeW / 2 - 36, y: endY + nodeH + 10, branchId: b.id, theme });
+        if (endRow + 0.65 > maxRow) maxRow = endRow + 0.65;
+      });
+
+      const advArcs = [];
+      activeAdvs.slice(0, 3).forEach((adv, idx) => {
+        const targetP = lastTrunk;
+        const srcP = adv.origin === "past"
+          ? (aliasPos.get(adv.sourceEventId) || trunkPos.get(trunkNodes[0].id))
+          : (adv.sourceBranchId && branchEndPos.has(adv.sourceBranchId) ? branchEndPos.get(adv.sourceBranchId) : targetP);
+        if (srcP && targetP) {
+          const sx = srcP.x + nodeW, sy = srcP.y + nodeH / 2;
+          const tx = targetP.x + nodeW, ty = targetP.y + nodeH / 2;
+          const bendX = Math.max(sx, tx) + 22 + idx * 14;
+          advArcs.push({
+            d: `M${sx} ${sy} Q${bendX} ${(sy + ty) / 2} ${tx} ${ty}`,
+            lx: bendX - 4, ly: (sy + ty) / 2,
+            label: `${adv.origin === "past" ? "过去逆行" : "未来逆流"} · ${short(adv.name, 7)}`,
+            tip: `${adv.name}（${adv.arrivalDateLabel}）`
+          });
+        }
+      });
+
+      const W = Math.max(360, Math.round(padX * 2 + colCount * nodeW + Math.max(0, colCount - 1) * colGap + (advArcs.length ? 36 : 0)));
+      const H = Math.max(260, Math.round(padY + (maxRow + 1) * stepY + 24));
+      const titleChars = colCount === 1 ? 18 : colCount === 2 ? 11 : 10;
+      const dateChars = colCount === 1 ? 24 : 15;
+      const fTitle = colCount === 1 ? 15 : 13;
+      const fDate = colCount === 1 ? 12 : 10.5;
+
+      return `<svg class="pano-svg vertical ${fit ? "fit" : "zoom"}" ${fit ? `width="100%"` : `width="${W}" height="${H}"`} viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMin meet" role="group" aria-label="竖屏全景分支历史星图">
+        <defs>
+          <marker id="ac-arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M0 1 L10 5 L0 9 z" fill="#e26d6b"/>
+          </marker>
+        </defs>
+        <g pointer-events="none" opacity=".25">
+          ${series(Math.min(48, Math.round(H / 16)), i => `<circle cx="${(i * 137 + 19) % (W - 8)}" cy="${(i * i * 29 + 17 * i) % (H - 8)}" r="${i % 5 ? 0.8 : 1.4}" fill="#d6b77c"/>`)}
+        </g>
+        <text x="${padX}" y="22" font-size="13" font-weight="700" fill="#d6b77c">主世界正史（${trunkNodes.length} 节）</text>
+        ${colHeads.map(c => `<text x="${c.x}" y="${c.y}" font-size="11.5" font-weight="700" fill="${strokeOf[c.theme]}">${esc(short(c.name, 11))}(${c.count}幕)</text>`).join("")}
+        ${trunkNodes.slice(1).map((n, idx) => {
+          const a = trunkPos.get(trunkNodes[idx].id), b = trunkPos.get(n.id);
+          return `<line x1="${a.x + nodeW / 2}" y1="${a.y + nodeH}" x2="${b.x + nodeW / 2}" y2="${b.y}" stroke="${n.kind === "player" || n.kind === "rewritten" ? "#8fcdbb" : "#d6b77c"}" stroke-width="2.4" opacity=".85"/>`;
+        }).join("")}
+        ${curves.map(c => `<path d="${c.d}" fill="none" stroke="${strokeOf[c.theme] || "#b69be4"}" stroke-width="2" stroke-dasharray="${c.solid ? "" : "6 3"}" opacity=".88"/>`).join("")}
+        ${advArcs.map(a => `<g data-act="rift-sub" data-id="adversaries" role="button" tabindex="0" style="cursor:pointer">
+          <title>${esc(a.tip)}</title>
+          <path d="${a.d}" fill="none" stroke="#e26d6b" stroke-width="2" stroke-dasharray="5 3" marker-end="url(#ac-arr-red)"/>
+          <text x="${a.lx}" y="${a.ly}" text-anchor="end" font-size="11" font-weight="700" fill="#ff9f99">${esc(a.label)}</text>
+        </g>`).join("")}
+        ${trunkNodes.map(n => {
+          const p = trunkPos.get(n.id);
+          const col = strokeOf[n.kind] || "#d6b77c";
+          return `<g class="pano-node" data-act="chronicle-node" data-id="${esc(n.eventId)}" role="button" tabindex="0" transform="translate(${p.x} ${p.y})">
+            <title>${esc(n.tip)}</title>
+            <rect width="${nodeW}" height="${nodeH}" rx="7" fill="var(--stage)" stroke="${col}" stroke-width="${n.kind === "nexus" ? 2.2 : 1.5}"/>
+            <rect width="${nodeW}" height="${nodeH}" rx="7" fill="${fillOf[n.kind]}"/>
+            <rect width="5" height="${nodeH}" rx="2" fill="${col}"/>
+            <text x="14" y="${colCount === 1 ? 23 : 20}" font-size="${fDate}" fill="${col}">${esc(short(shortDate(n.date), dateChars))}</text>
+            <text x="14" y="${colCount === 1 ? 47 : 42}" font-size="${fTitle}" font-weight="700" fill="var(--ink)">${esc(short(n.title, titleChars))}</text>
+          </g>`;
+        }).join("")}
+        ${branchChapterNodes.map(cn => {
+          const col = strokeOf[cn.theme] || "#b69be4";
+          return `<g class="pano-node" data-act="branch-chapter" data-id="${esc(cn.branchId)}|${cn.chapterIdx}" role="button" tabindex="0" transform="translate(${cn.x} ${cn.y})">
+            <title>${esc(cn.tip)}</title>
+            <rect width="${nodeW}" height="${nodeH}" rx="7" fill="var(--stage)" stroke="${col}" stroke-width="1.4"/>
+            <rect width="${nodeW}" height="${nodeH}" rx="7" fill="${fillOf[cn.theme]}"/>
+            <rect width="5" height="${nodeH}" rx="2" fill="${col}"/>
+            <text x="13" y="20" font-size="${fDate}" fill="${col}">第${cn.chapterIdx + 1}幕 · ${esc(short(shortDate(cn.date), 11))}</text>
+            <text x="13" y="42" font-size="${fTitle}" font-weight="700" fill="var(--ink)">${esc(short(cn.title, titleChars))}</text>
+          </g>`;
+        }).join("")}
+        ${continuePills.map(cp => {
+          const col = strokeOf[cp.theme] || "#d6b77c";
+          return `<g class="pano-node" data-act="if-continue" data-id="${esc(cp.branchId)}|5" role="button" tabindex="0" transform="translate(${cp.x} ${cp.y})">
+            <title>续写此分支后续 5 年详史</title>
+            <rect width="72" height="28" rx="14" fill="var(--stage)" stroke="${col}" stroke-width="1.3" stroke-dasharray="3 2"/>
+            <text x="36" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="${col}">+ 续写</text>
+          </g>`;
+        }).join("")}
+      </svg>`;
+    }
+
+    // ===== B. 桌面/横屏宽幕横向全景分支星图 =====
     const nodeW = 148, nodeH = 54, colGap = 36, rowGap = 34;
     const stepX = nodeW + colGap;
     const stepY = nodeH + rowGap;
@@ -351,21 +535,6 @@ const AETHER_VISUALS_MODULE = (() => {
       for (const aid of (n.aliasIds || [])) aliasPos.set(aid, p);
     });
     const lastTrunk = trunkPos.get(trunkNodes[trunkNodes.length - 1].id);
-
-    // 3. 拓扑排序分支（父分支在前，二级子分枝紧随其后），为每条分支分配独立泳道并展开其全部幕次！
-    const branchById = new Map(branches.map(b => [b.id, b]));
-    const orderedBranches = [];
-    const visited = new Set();
-    const pushBranchTree = (b, depth = 0) => {
-      if (!b || visited.has(b.id)) return;
-      visited.add(b.id);
-      orderedBranches.push({ b, depth });
-      for (const child of branches.filter(x => x.parentBranchId === b.id)) pushBranchTree(child, depth + 1);
-    };
-    for (const b of branches.filter(x => !x.parentBranchId || x.parentBranchId === "main" || !branchById.has(x.parentBranchId))) {
-      pushBranchTree(b, 0);
-    }
-    for (const b of branches) pushBranchTree(b, 0);
 
     const branchEndPos = new Map();
     const laneRows = [];
@@ -395,7 +564,6 @@ const AETHER_VISUALS_MODULE = (() => {
       const theme = b.isAu ? "au" : b.kind === "future" ? "future" : depth > 0 ? "subif" : "if";
       const firstX = padX + startCol * stepX;
 
-      // 分叉贝塞尔弧线（从起点节点平滑分叉到本支线第 1 幕）
       if (origin) {
         const sx = origin.x + nodeW;
         const sy = origin.y + nodeH / 2;
@@ -428,13 +596,11 @@ const AETHER_VISUALS_MODULE = (() => {
       const endCol = startCol + chapters.length - 1;
       const endX = padX + endCol * stepX;
       branchEndPos.set(b.id, { x: endX, y: laneY, col: endCol });
-      // 在分支末端放一颗「+ 续写」交互徽章
       const pillX = endX + nodeW + 14;
       continuePills.push({ x: pillX, y: laneY + nodeH / 2 - 13, branchId: b.id, theme });
       if (endCol + 0.6 > maxCol) maxCol = endCol + 0.6;
     });
 
-    // 4. 过去/未来时空宿敌逆流弧线
     const advArcs = [];
     activeAdvs.slice(0, 3).forEach((adv, idx) => {
       const targetP = lastTrunk;
@@ -457,17 +623,6 @@ const AETHER_VISUALS_MODULE = (() => {
 
     const W = Math.max(760, Math.round(padX * 2 + (maxCol + 1) * stepX + 76));
     const H = Math.max(220, Math.round(trunkY + (orderedBranches.length + 1) * stepY + 26));
-    const fit = opts.fit !== false;
-    const strokeOf = {
-      canon: "#d6b77c", nexus: "#fbbf24", player: "#8fcdbb", rewritten: "#fbbf24", temporal: "#e26d6b",
-      if: "#b69be4", subif: "#d89cf6", future: "#6eb8f5", au: "#e8be6b"
-    };
-    const fillOf = {
-      canon: "rgba(214,183,124,.10)", nexus: "rgba(251,191,36,.18)", player: "rgba(143,205,187,.14)",
-      rewritten: "rgba(251,191,36,.16)", temporal: "rgba(226,109,107,.16)",
-      if: "rgba(182,155,228,.14)", subif: "rgba(216,156,246,.14)", future: "rgba(110,184,245,.14)", au: "rgba(232,190,107,.13)"
-    };
-    const shortDate = s => String(s || "").replace(/复兴纪元\s*/g, "复兴").replace(/\s*·\s*/g, " ");
 
     return `<svg class="pano-svg ${fit ? "fit" : "zoom"}" ${fit ? `width="100%"` : `width="${W}" height="${H}"`} viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="历史全景分支星图">
       <defs>

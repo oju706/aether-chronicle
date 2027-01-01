@@ -272,9 +272,21 @@
     } catch (_) {}
     return Array.from(new Set(out.filter(Boolean)));
   }
+  function parseBookVersion(name) {
+    const m = String(name || "").match(/v?(\d+)\.(\d+)(?:\.(\d+))?/i);
+    return m ? `${m[1]}.${m[2]}.${m[3] || 0}` : "0.0.0";
+  }
   function findDedicatedBook() {
     const bound = boundWorldbookNames();
-    return bound.find(n => n === DEDICATED_BOOK || /虚海纪年仪.*(?:动态现世书|联动)/.test(n)) || "";
+    const matches = bound.filter(n => n === DEDICATED_BOOK || /虚海纪年仪.*(?:动态现世书|联动|世界书)/i.test(n));
+    if (!matches.length) return "";
+    if (matches.length === 1) return matches[0];
+    // 若同时绑定了多个版本的独立世界书，自动按版本号降序择优锁定最新一本！
+    return matches.slice().sort((a, b) => {
+      const cmp = AETHER_ENGINE_MODULE.compareSemver(parseBookVersion(b), parseBookVersion(a));
+      if (cmp !== 0) return cmp;
+      return (b === DEDICATED_BOOK ? 1 : 0) - (a === DEDICATED_BOOK ? 1 : 0);
+    })[0];
   }
   function targetWorldbook(opts = {}) {
     const dedicated = findDedicatedBook();

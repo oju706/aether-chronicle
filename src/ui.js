@@ -163,15 +163,20 @@ const AETHER_UI_MODULE = (() => {
     .br-chronicle { display:flex; flex-direction:column; gap:10px; margin:8px 0 14px; padding-left:14px; border-left:2px solid rgba(214,183,124,.45) }
     .br-chapter { padding:10px 13px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:5px }
     .br-chapter .br-cause { padding:5px 8px; border-left:2px solid var(--jade); background:rgba(143,205,187,.08); font-size:12px; color:var(--soft); line-height:1.5 }
-    .pano-wrap { border:1px solid var(--line); background:radial-gradient(circle at 20% 20%,rgba(214,183,124,.08),transparent 60%),var(--stage); padding:10px; overflow:auto; margin:4px 0 12px; border-radius:6px }
-    .pano-wrap.fit { display:flex; align-items:center; justify-content:center; overflow:hidden }
-    .pano-wrap.fit .pano-svg { width:100%; height:auto; max-height:calc(var(--vh,720px) - 235px); display:block }
-    .pano-wrap.zoom { max-height:calc(var(--vh,720px) - 220px); -webkit-overflow-scrolling:touch }
+    .pano-wrap { border:1px solid var(--line); background:radial-gradient(circle at 20% 20%,rgba(214,183,124,.08),transparent 60%),var(--stage); padding:8px; overflow:auto; margin:4px 0 10px; border-radius:6px }
+    .pano-wrap.fit { display:flex; align-items:flex-start; justify-content:center; overflow:auto; max-height:calc(var(--vh,720px) - 180px) }
+    .pano-wrap.fit .pano-svg { width:100%; height:auto; display:block }
+    .pano-wrap.fit .pano-svg:not(.vertical) { max-height:calc(var(--vh,720px) - 205px) }
+    .pano-wrap.zoom { max-height:calc(var(--vh,720px) - 180px); -webkit-overflow-scrolling:touch }
     .pano-wrap.zoom .pano-svg { display:block }
     .pano-node { cursor:pointer; transition:filter .15s }
     .pano-node:hover { filter:brightness(1.18) }
-    .pano-legend { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:11.5px; color:var(--soft); padding:4px 2px 8px }
-    .pano-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px }
+    .pano-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:6px 8px; margin:0 0 6px; border:1px solid var(--line); background:var(--stage); border-radius:6px }
+    .pano-pill { appearance:none; display:inline-flex; align-items:center; gap:4px; padding:5px 9px; min-height:30px; border:1px solid var(--line); background:var(--base); color:var(--ink); font:600 12px/1.2 "PingFang SC","Microsoft YaHei",sans-serif; border-radius:5px; cursor:pointer; white-space:nowrap }
+    .pano-pill.primary { border-color:var(--gold); color:var(--gold); background:rgba(214,183,124,.12) }
+    .pano-pill:hover { border-color:var(--gold) }
+    .pano-legend { display:flex; flex-wrap:wrap; gap:4px 10px; font-size:11px; color:var(--soft); padding:0 2px 4px; line-height:1.35 }
+    .pano-legend i { display:inline-block; width:8px; height:8px; border-radius:2px; margin-right:4px; vertical-align:-1px }
     .dormant-box { max-width:560px; margin:48px auto; padding:26px 24px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:14px }
     .edition { font:13px/1.5 var(--serif); color:var(--gold); letter-spacing:.12em; padding-left:16px; border-left:1px solid var(--line) }
     .bar-tools { display:flex; align-items:center; gap:8px } .bar .btn { margin-right:4px }
@@ -713,11 +718,11 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.0";
+    const CURRENT_VERSION = "5.1.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
-      panoFit:true, panoAllCanon:false, settlementPolityFilter:"__all__",
+      panoFit:true, panoAllCanon:false, panoDir:"auto", settlementPolityFilter:"__all__",
       diag:"", diagClass:"", busy:"", syncing:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
       scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoFailStreak:0, cooldown:0, lastSyncNote:"",
       ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
@@ -2138,35 +2143,33 @@ const AETHER_UI_MODULE = (() => {
       const isPano = ui.historyView === "pano";
       const isTree = ui.historyView === "tree";
       const viewTabs = `<nav class="sub-tabs" aria-label="编年史视图切换">
-        <button class="sub-tab ${isPano ? "active" : ""}" data-act="history-view" data-id="pano">全景分支树 (${allEvents.length}节·${branches.length}枝)</button>
-        <button class="sub-tab ${isTree && ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="compact">紧凑纵树</button>
-        <button class="sub-tab ${isTree && !ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="tree">详卡纵树</button>
-        <button class="sub-tab ${ui.historyView === "list" ? "active" : ""}" data-act="history-view" data-id="list">详史长卷流</button>
+        <button class="sub-tab ${isPano ? "active" : ""}" data-act="history-view" data-id="pano">全景分支 (${allEvents.length}·${branches.length})</button>
+        <button class="sub-tab ${isTree ? "active" : ""}" data-act="history-view" data-id="compact">列表纵树</button>
+        <button class="sub-tab ${ui.historyView === "list" ? "active" : ""}" data-act="history-view" data-id="list">详史长卷</button>
       </nav>`;
 
       if (isPano) {
-        const panoBar = `<div class="hist-compact-bar">
-          <div class="hist-meta">
-            <b>全景分叉星图 · 主干 ${allEvents.length} 节 · ${branches.length} 条分支全展开</b>
-            ${act("pano-fit", ui.panoFit ? "当前：一屏看全树（点此放大细看）" : "当前：放大滑动（点此一屏看全树）", "eye", "", "btn primary")}
-            ${act("pano-canon", ui.panoAllCanon ? "浓缩古史里程碑" : "展开全部18条原典", "book", "", "btn")}
-          </div>
-          <span class="inline">
-            ${act("if","新建 IF 分支","fork","","link")}
-            ${act("future","推演未来","hour","","link")}
-            ${act("record","补记","add","","link")}
-          </span>
+        const autoVertical = ui.narrow || (win.innerHeight > win.innerWidth);
+        const orientation = ui.panoDir === "auto" ? (autoVertical ? "vertical" : "horizontal") : ui.panoDir;
+        const isVert = orientation === "vertical";
+        const panoBar = `<div class="pano-toolbar">
+          <button type="button" class="pano-pill primary" data-act="pano-dir">${isVert ? "竖屏大图" : "横屏全景"} · 切向</button>
+          <button type="button" class="pano-pill" data-act="pano-fit">${ui.panoFit ? "放大滑动" : "适配整屏"}</button>
+          <button type="button" class="pano-pill" data-act="pano-canon">${ui.panoAllCanon ? "浓缩古史" : "18条原典"}</button>
+          <button type="button" class="pano-pill" data-act="if">+ IF分支</button>
+          <button type="button" class="pano-pill" data-act="future">+ 未来线</button>
+          <button type="button" class="pano-pill" data-act="record">补记</button>
         </div>
         <div class="pano-legend">
-          <span><i style="background:#d6b77c"></i>原典史/奇点</span>
-          <span><i style="background:#8fcdbb"></i>亲历正史</span>
-          <span><i style="background:#b69be4"></i>平行 IF 支线</span>
-          <span><i style="background:#6eb8f5"></i>未来推演线</span>
-          <span><i style="background:#e8be6b"></i>异界 AU 独立百年史</span>
-          <span><i style="background:#e26d6b"></i>时空逆流来敌</span>
-          <span>（点任意节点读该幕详史，点末端「+ 续写」实时长出后续历史）</span>
+          <span><i style="background:#d6b77c"></i>原典</span>
+          <span><i style="background:#8fcdbb"></i>亲历</span>
+          <span><i style="background:#b69be4"></i>IF</span>
+          <span><i style="background:#6eb8f5"></i>未来</span>
+          <span><i style="background:#e8be6b"></i>AU</span>
+          <span><i style="background:#e26d6b"></i>宿敌</span>
+          <span>点节点读详史</span>
         </div>`;
-        const panoSvg = V.renderChroniclePanoramaSvg(w, { fit: ui.panoFit, showAllCanon: ui.panoAllCanon });
+        const panoSvg = V.renderChroniclePanoramaSvg(w, { fit: ui.panoFit, showAllCanon: ui.panoAllCanon, orientation });
         return viewTabs + scopeRow + panoBar + `<div class="pano-wrap ${ui.panoFit ? "fit" : "zoom"}">${panoSvg}</div>`;
       }
 
@@ -2349,7 +2352,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.1.0</b> · 新增一屏全景分支历史星图（主干 + 所有 IF/子分枝/未来/异界 AU 及每幕后续史同屏全览、一键一屏适配/放大细看、点节点直读详史与续写）；拆出独立联动世界书《【虚海纪年仪】动态现世书》并实装全局防串卡自动休眠守卫。</div>
+            <div><b>v5.1.1</b> · 全景分支星图升级双端自动屏幕适配：手机竖屏自动切换为清晰大字纵向分支树，桌面横屏自动展开宽幕横向全景图；精简手机端顶栏与子标签防裁切；独立世界书支持多版本号自动择优锁定最新版。</div>
+            <div><b>v5.1.0</b> · 新增全景分支历史星图、独立联动世界书《【虚海纪年仪】动态现世书》与全局防串卡自动休眠守卫。</div>
             <div><b>v5.0.1</b> · 编年史紧凑布局、平行宇宙百年独立史、未来多阶段中间经过与人设推理、分支续写及防强行攀亲硬护栏。</div>
             <div><b>v5.0.0</b> · 政权生命周期、人物国籍迁籍、过去/未来时空宿敌、精确到天分支、动态世界书、楼层独立镜像与克制正文星金微卡。</div>
             <div><b>v4.1.0</b> · 单次同步自动全托管，新增次元战争、位面时差与四阶段裂隙预警。可回溯历史或从未来逆传情报。</div>
@@ -2784,8 +2788,10 @@ const AETHER_UI_MODULE = (() => {
       root.style.setProperty("--vh", Math.round(vv?.height || win.innerHeight || 720) + "px");
       root.style.setProperty("--viewport-top", Math.round(vv?.offsetTop || 0) + "px");
       const narrow = win.innerWidth <= 900;
-      if (ui.narrow !== narrow) {
+      const portrait = win.innerHeight > win.innerWidth;
+      if (ui.narrow !== narrow || ui.portrait !== portrait) {
         ui.narrow = narrow;
+        ui.portrait = portrait;
         if (ui.open && !ui.sheet) render();
       }
     }
@@ -3794,7 +3800,7 @@ const AETHER_UI_MODULE = (() => {
 
     // 后台写入串行执行。翻页、查阅档案和切换人物视角不打断托管。
     const browseActions = new Set(["close","dismiss","open","tab","settings","auto-sync","rift-sub","nations-sub","people-sub",
-      "history-filter","history-view","history-scope","pano-fit","pano-canon","branch-chapter","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
+      "history-filter","history-view","history-scope","pano-fit","pano-canon","pano-dir","branch-chapter","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
       "var-bridge","sync-logs","filter-set-polity","filter-story-polity","filter-rel-char","filter-dip-polity","kin-mode",
       "toggle-kin","jump-genealogy","select-branch","compare","flip","more"]);
     function onAction(el) {
@@ -3939,6 +3945,12 @@ const AETHER_UI_MODULE = (() => {
         case "pano-fit":
           ui.panoFit = !ui.panoFit;
           return render();
+        case "pano-dir": {
+          const curAuto = (ui.narrow || win.innerHeight > win.innerWidth) ? "vertical" : "horizontal";
+          const cur = ui.panoDir === "auto" ? curAuto : ui.panoDir;
+          ui.panoDir = cur === "vertical" ? "horizontal" : "vertical";
+          return render();
+        }
         case "pano-canon":
           ui.panoAllCanon = !ui.panoAllCanon;
           return render();
