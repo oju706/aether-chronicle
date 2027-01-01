@@ -731,7 +731,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const wrappers = ["data", "result", "archive", "output", "response", "payload", "world", "chronicleData"];
     for (let depth = 0; depth < 3; depth++) {
       const hasCore = obj.hasMajorChange === false || typeof obj.title === "string" ||
-        ["events", "polityChanges", "nationLogs", "characterUpdates", "relations", "nationStories", "undercurrent", "undercurrents", "settlementUpdates", "questProgress", "warProgress", "riftProgress", "temporalProgress", "planeTravel", "chronicle", "history", "milestones", "characters", "polities"]
+        ["events", "polityChanges", "nationLogs", "characterUpdates", "relations", "nationStories", "undercurrent", "undercurrents", "settlementUpdates", "questProgress", "warProgress", "riftProgress", "temporalProgress", "planeTravel", "adversaryIntelUpdates", "chronicle", "history", "milestones", "characters", "polities"]
           .some(k => obj[k] != null);
       if (hasCore) break;
       const nextKey = wrappers.find(k => obj[k] && typeof obj[k] === "object" && !Array.isArray(obj[k]));
@@ -1998,6 +1998,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const richArchive = initial && ((sources.shujuku?.length || 0) + (sources.pasted?.length || 0) + (sources.memory?.length || 0) + (sources.recent?.length || 0) > 2500);
     const maxEventsHint = richArchive ? "按年代提炼 4 至 10 条决定玩家世界走向的核心亲历事件（切勿照抄世界书静态原典前史充数，确保 JSON 完整闭合不截断）" : "按年代提炼 1 至 6 条已发生的玩家亲历里程碑（若开局尚无重大剧情变动，也请至少输出当前开局定位与出场人物/关系，或返回 {\"hasMajorChange\":false}）";
     const activeQuests = (world.worldQuests || []).filter(q => q && q.status === "active");
+    const activeAdvs = (world.temporalAdversaries || []).filter(a => a && a.status === "active");
     const wantDrama = options.turnDrama !== false;
     const activeCity = resolveActiveSettlement(world,world.currentLocation,sources.recent)?.settlement.id;
     const systemPrompt = [
@@ -2024,7 +2025,7 @@ const AETHER_ENGINE_MODULE = (() => {
       '"relations":[{"from":"人物A或主角","to":"人物B","kind":"spouse|lover|blood|heir|mentor|oath|sovereign|comrade|ally|patron|neutral|schemer|rival|vendetta","label":"具体关系称谓","publicFace":"≤60字外人眼中的关系","aToB":"80-200字A对B的真实心理与盘算","bToA":"80-200字B对A的真实心理与盘算","secret":"≤200字共同秘密或过往恩怨","trust":65,"tension":30}],',
       '"nationStories":[{"polityId":"政权id","characterName":"人物名或主角","roleTag":"如缔造者/通缉犯/忠臣","title":"≤36字家国故事标题","story":"180-400字该个人与该国家的真实纠葛","impact":"≤140字现实影响"}],',
       '"undercurrent":{"charNames":["人物A","人物B"],"title":"≤36字背着主角的私下互动标题","detail":"160-360字NPC私下密谈/交易/争执/吃醋经过","cueHint":"≤110字下幕可自然露出的蛛丝马迹"},',
-      '"questProgress":[{"id":"活跃任务线id","action":"advance|complete","note":"本轮达成的剧情进展"}]}'
+      '"questProgress":[{"id":"活跃任务线id","action":"advance|complete","note":"本轮达成的剧情进展"}]' + (activeAdvs.length ? ', "adversaryIntelUpdates":[{"id":"强敌id或姓名","newKnown":["本回合正文中现世众人亲眼目睹或亲耳听到的新线索（严禁写入正文尚未演出的后台剧透）"],"revealOrigin":false,"revealWeakness":false}]' : '') + '}'
     ].join("\n");
     const userPrompt = [
       `现世 ${world.currentDateLabel} · ${world.currentEraName} · ${world.currentLocation} · Δ${world.divergencePct}%`,
@@ -2038,6 +2039,7 @@ const AETHER_ENGINE_MODULE = (() => {
       world.temporalParadox?.active && "活跃时空变迁 " + JSON.stringify(world.temporalParadox),
       world.timelineChanges?.length && "已生效的世界线覆写优先于旧世界书 " + world.timelineChanges.filter(t => t.mode === "overwrite").slice(-8).map(t => t.effect).join("；"),
       activeQuests.length ? "活跃世界剧情任务线 " + activeQuests.map(q => `${q.id}=《${q.title}》当前第${(q.stageIndex || 0) + 1}幕:${q.stages?.[q.stageIndex || 0]?.goal || q.premise}`).join(" | ") : "",
+      activeAdvs.length ? "活跃强敌现世认知账本（仅记录正文中现世众人已亲眼目睹或亲耳听到的新事实；只有正文确凿证实真来历或弱点时才将 revealOrigin / revealWeakness 设为 true） " + activeAdvs.map(a => `${a.id}/${a.name}｜当前已知:${(a.inWorldKnown || []).join("；") || "尚无"}｜后台真相参考(勿提前剧透):${a.originDateLabel}/${clipClean(a.weakness, 60)}`).join(" | ") : "",
       "因果树可引用节点 " + world.chronicle.filter((e,i) => e.isCanonicalSeed || i >= world.chronicle.length - 16).map(e => e.id + "=" + e.title).join("、"),
       sources.recent && (initial ? "【核心主源 · 近期完整 AI 正文（必须优先以此建档）】\n" + sources.recent : "【核心主源 · 本阶段完整 AI 正文】\n" + sources.recent),
       sources.shujuku && "【核心主源 · 外部记忆摘要 / 数据库表格 / 早期楼层变迁（必读！含已改写地区与政权存亡）】\n" + sources.shujuku,
@@ -2267,6 +2269,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const nationStories = list(parsed.nationStories).filter(s => s.polityId && (s.title || s.story));
     const undercurrents = context.turnDrama === false ? [] : parsed.undercurrent?.title ? [parsed.undercurrent] : list(parsed.undercurrents);
     const questProgress = list(parsed.questProgress).filter((q,i,arr) => q.id && arr.findIndex(x => x.id === q.id) === i && (q.action === "advance" || q.action === "complete"));
+    const advIntelUpdates = list(parsed.adversaryIntelUpdates);
     const known = new Set(world.chronicle.map(e => e.title));
     const events = (parsed.title ? [parsed] : list(parsed.events)).filter(ev => {
       const title = typeof ev.title === "string" && ev.title.trim();
@@ -2274,7 +2277,7 @@ const AETHER_ENGINE_MODULE = (() => {
       known.add(title);
       return true;
     }).slice(0, 20);
-    if (!events.length && !polityChanges.length && !nationLogs.length && !characterUpdates.length && !relations.length && !nationStories.length && !undercurrents.length && !questProgress.length && !Array.isArray(parsed.events) && !parsed.settlementUpdates && !parsed.warProgress && !parsed.riftProgress && !parsed.temporalProgress && !parsed.planeTravel && parsed.hasMajorChange !== false) {
+    if (!events.length && !polityChanges.length && !nationLogs.length && !characterUpdates.length && !relations.length && !nationStories.length && !undercurrents.length && !questProgress.length && !advIntelUpdates.length && !Array.isArray(parsed.events) && !parsed.settlementUpdates && !parsed.warProgress && !parsed.riftProgress && !parsed.temporalProgress && !parsed.planeTravel && parsed.hasMajorChange !== false) {
       throw new Error("史料缺少 events、人物、关系或政权变动，请重试。");
     }
     if (useArchiveDate) {
@@ -2343,13 +2346,17 @@ const AETHER_ENGINE_MODULE = (() => {
         questAdvanced++;
       }
     }
-    const applied = !!(count || polityChanges.length || nlCount || characterUpdates.length || relations.length || nsCount || ucCount || questAdvanced || cities || crossings.length);
+    let advIntelCount = 0;
+    if (advIntelUpdates.length) {
+      advIntelCount = applyAdversaryIntelUpdates(world, advIntelUpdates);
+    }
+    const applied = !!(count || polityChanges.length || nlCount || characterUpdates.length || relations.length || nsCount || ucCount || questAdvanced || advIntelCount || cities || crossings.length);
     if (applied && parsed.divergenceTotal != null) {
       world.divergencePct = Math.max(world.divergencePct, clamp(parsed.divergenceTotal, 0, 99.9));
     }
     if (applied) world.archiveInitialized = true;
     return { applied, count, summary: applied
-      ? `已自动更新 · ${[count && `${count}条编年`, (polityChanges.length || nlCount) && `${polityChanges.length + nlCount}条国史政局`, cities && `${cities}座城邦`, characterUpdates.length && `${characterUpdates.length}位人物`, relations.length && `${relations.length}条关系`, nsCount && `${nsCount}篇家国故事`, ucCount && `${ucCount}条幕后暗流`, questAdvanced && `${questAdvanced}项主线推进`, ...crossings].filter(Boolean).join("，")}`
+      ? `已自动更新 · ${[count && `${count}条编年`, (polityChanges.length || nlCount) && `${polityChanges.length + nlCount}条国史政局`, cities && `${cities}座城邦`, characterUpdates.length && `${characterUpdates.length}位人物`, relations.length && `${relations.length}条关系`, nsCount && `${nsCount}篇家国故事`, ucCount && `${ucCount}条幕后暗流`, questAdvanced && `${questAdvanced}项主线推进`, advIntelCount && `${advIntelCount}项现世认知更新`, ...crossings].filter(Boolean).join("，")}`
       : "本次没有新的历史记录。" };
   }
 
@@ -2429,18 +2436,29 @@ const AETHER_ENGINE_MODULE = (() => {
   function formatAdversaryCharacterLayer(a) {
     const cleanName = scrubInWorldMeta(a.name) || a.name;
     const cleanTitle = scrubInWorldMeta(a.title) || "身份不明的危险强敌";
+    const isPast = a.origin !== "future";
     const setting = String(a.characterSetting || "").trim()
       || `${a.race || "未知种族"} · ${a.tier || "实力莫测"} · ${cleanTitle}${a.faction ? `（自称属「${scrubInWorldMeta(a.faction) || a.faction}」）` : ""}。现身于${a.targetCityName || "现世"}一带，言行诡异、实力凌厉且底细成谜。`;
+    const subjectiveMemory = String(a.subjectiveMemory || "").trim()
+      || (isPast
+        ? `在本人记忆里仍停留在旧纪元的战火与铁血秩序中，习惯沿用失传古语与旧朝称谓，对现世新政权与跨族条约感到陌生且极度鄙夷。`
+        : `在本人主观记忆中仿佛与现世某些人物及势力早已结下深重旧怨，对当地防务与局势展现出令人不安的熟稔感，魔导武装也呈现现世未见的诡异迭代形态。`);
     const goal = String(a.actionGoal || "").trim()
       || scrubInWorldMeta(a.obsession)
       || scrubInWorldMeta(a.threat)
       || `在${a.targetCityName || "现世"}一带伺机夺取关键资源与权柄，挑动当地局势。`;
+    const observableAnomaly = String(a.observableAnomaly || "").trim()
+      || "连续动用高阶魔导力量时，周身徽记或核心器物会泛起细碎失真嗡鸣与微弱能量溢散（现世众人仅见此表象，无人知晓其成因）。";
     const threatClean = scrubInWorldMeta(a.threat);
+    const inWorldKnown = Array.isArray(a.inWorldKnown) ? a.inWorldKnown.map(s => String(s || "").trim()).filter(Boolean) : [];
     return {
       name: cleanName,
-      setting: clipClean(scrubInWorldMeta(setting) || setting, 140),
-      goal: clipClean(scrubInWorldMeta(goal) || goal, 140),
-      threat: threatClean && threatClean !== goal ? clipClean(threatClean, 120) : ""
+      setting: clipClean(scrubInWorldMeta(setting) || setting, 240),
+      subjectiveMemory: clipClean(scrubInWorldMeta(subjectiveMemory) || subjectiveMemory, 220),
+      goal: clipClean(scrubInWorldMeta(goal) || goal, 180),
+      observableAnomaly: clipClean(scrubInWorldMeta(observableAnomaly) || observableAnomaly, 150),
+      threat: threatClean && threatClean !== goal ? clipClean(threatClean, 120) : "",
+      inWorldKnown
     };
   }
 
@@ -2479,30 +2497,38 @@ const AETHER_ENGINE_MODULE = (() => {
       ...(world.worldQuests || []).filter(q => q.status === "active").slice(0, 2).map(q => `《${q.title}》${q.stages?.[q.stageIndex || 0]?.goal || q.premise}`)
     ].filter(Boolean).join("\n");
 
-    // 动态时空与战局区块（严格角色层隔离）：
-    // 对活跃强敌，默认只写入「角色设定 + 行动目的」（0 字节泄露原史/未来分支/逆流原因/隐藏弱点）；仅当玩家在面板主动解锁某项时才同步至正文！
+    // 动态时空与战局区块（三维隔离：主观私有记忆防变现代人 × 因果盲区治全知眼剧透 × 副 API 自动滚动现世已知白名单）：
+    const causalBlindspotGuard = activeAdvs.length
+      ? "【现世认知与因果盲区】以下活跃强敌脱离本时代常规因果网，任何占星、预言、洞察或全知之眼在凝视其来历与本质时，都会撞上断裂与噪点的「因果盲区」（仅能感到深沉的违和与警惕，无法直接读出其真实年份、底层原理或弱点答案）。反派的“主观私有记忆”仅用于驱动反派自身的言行演出，旁人不可读心；现世众人只知晓「现世众人当前已知」所列事实，对未证实的狂言默认抱持怀疑与戒备。"
+      : "";
     const temporal = [
+      causalBlindspotGuard,
       war?.active && `【前线战局 · ${war.name}】战区位于${war.city}，${war.commander}率${war.faction}大举进犯。防线 ${war.defense} / 裂隙 ${war.breach} / 和谈 ${war.accord}。${clipClean(scrubInWorldMeta(war.story) || war.story, 160)} ${war.log?.at(-1) || ""}`,
       ...activeAdvs.slice(0, 3).map(a => {
         const cl = formatAdversaryCharacterLayer(a);
+        const knownLine = cl.inWorldKnown.length
+          ? cl.inWorldKnown.join("；")
+          : "仅目睹此人现身与敌意行动，对其真实来历、过往与弱点一无所知；若其口出离奇自称，在无实证前众人只会视为狂言、幻术或未知魔导异象。";
         const parts = [
           `【活跃强敌】${cl.name}（${[a.race, a.tier].filter(Boolean).join(" / ")}，现身于 ${a.targetCityName}）。`,
           `角色设定：${cl.setting}`,
+          `反派主观私有记忆与时代错位（仅驱动该角色自身言行，旁人不可读心）：${cl.subjectiveMemory}`,
           `行动目的：${cl.goal}`,
-          cl.threat && `现世动向：${cl.threat}`
+          `外在可观测异常（仅现象，现世众人不知其原理）：${cl.observableAnomaly}`,
+          `现世众人当前已知：${knownLine}`
         ];
         if (a.revealed?.origin) {
-          parts.push(`已于正文中揭示的来历（${a.originDateLabel}）：${clipClean(a.normalHistory, 160)}；变故缘由（${a.divergenceDateLabel}）：${clipClean(a.divergenceCause, 160)}`);
+          parts.push(`已于正文中证实的来历（${a.originDateLabel}）：${clipClean(a.normalHistory, 160)}；变故缘由（${a.divergenceDateLabel}）：${clipClean(a.divergenceCause, 160)}`);
         }
         if (a.revealed?.weakness) {
-          parts.push(`已于正文中察觉的破绽：${clipClean(a.weakness, 120)}`);
+          parts.push(`已于正文中证实的破绽：${clipClean(a.weakness, 120)}`);
         }
-        return parts.filter(Boolean).join(" ");
+        return parts.filter(Boolean).join("\n");
       }),
       paradox?.active && `【现世异象】${clipClean(scrubInWorldMeta(paradox.effect) || paradox.effect, 140)}`,
       !war?.active && (world.rift?.stage || 0) >= 2 && `【裂隙高阶异象 · 阶段${world.rift.stage}】${world.rift.signal || RIFT_STAGES[world.rift.stage]}（张力 ${world.rift.tension}%）。`,
       activeSeepages.length > 0 && "【现世异样征兆】部分区域偶有难以解释的魔导回响、陌生纹章或失真幻影闪现，具体源头尚无定论。"
-    ].filter(Boolean).join("\n");
+    ].filter(Boolean).join("\n\n");
 
     const polities = Object.create(null), characters = Object.create(null);
     for (const p of active) {
@@ -2539,12 +2565,18 @@ const AETHER_ENGINE_MODULE = (() => {
       let text;
       if (advMatch) {
         const cl = formatAdversaryCharacterLayer(advMatch);
+        const knownLine = cl.inWorldKnown.length
+          ? cl.inWorldKnown.join("；")
+          : "仅知其突然现身且来意不善，真实来历与破绽处于因果盲区，现世无人能直接看穿。";
         text = [
-          `${c.name} · ${[c.race, c.tier].filter(Boolean).join("，")}`,
+          `${cl.name} · ${[c.race, c.tier].filter(Boolean).join("，")}`,
           `角色设定：${cl.setting}`,
+          `反派主观私有记忆（仅驱动其自身言行，旁人不可读心）：${cl.subjectiveMemory}`,
           `行动目的：${cl.goal}`,
-          advMatch.revealed?.origin && `已揭示来历（${advMatch.originDateLabel}）：${clipClean(advMatch.normalHistory, 160)}`,
-          advMatch.revealed?.weakness && `已察觉破绽：${clipClean(advMatch.weakness, 120)}`
+          `外在可观测异常（仅现象，不知原理）：${cl.observableAnomaly}`,
+          `现世众人当前已知：${knownLine}`,
+          advMatch.revealed?.origin && `已证实来历（${advMatch.originDateLabel}）：${clipClean(advMatch.normalHistory, 160)}`,
+          advMatch.revealed?.weakness && `已证实破绽：${clipClean(advMatch.weakness, 120)}`
         ].filter(Boolean).join("\n");
       } else {
         const natLine = [
@@ -6938,7 +6970,7 @@ const AETHER_ENGINE_MODULE = (() => {
     return entry;
   }
 
-  // ===== 来自过去 / 未来的时空宿敌（严守正向因果：过去角色绝不提前知晓未来或自己会被封印；角色层仅输出设定与行动目的）=====
+  // ===== 来自过去 / 未来的时空宿敌（三维隔离：主观私有记忆防变现代人 × 正向因果 × 仅现象不写攻略弱点）=====
   const PAST_ADVERSARY_TEMPLATES = {
     era_inv1: {
       name: "苍穹裁定官·卡萨里昂",
@@ -6947,8 +6979,10 @@ const AETHER_ENGINE_MODULE = (() => {
       race: "高阶星灵裔",
       tier: "五阶·苍穹执律者",
       originMonth: 6, originDay: 19, divMonth: 8, divDay: 3,
-      characterSetting: "高阶星灵裔五阶强者，身披布满古旧星纹的残破白金战甲，神情傲慢冷峻，习惯以居高临下的军法口吻发号施令，擅长星辉阵列与高阶魔导炮击。",
-      actionGoal: "在现世沿海与要塞一带强行征召或清剿异己、搜寻散落的古代星核碎片，企图以铁血军法重建自己的圣律秩序。",
+      characterSetting: "高阶星灵裔五阶强者，身披布满古旧星纹的残破白金战甲，神情傲慢冷峻，习惯以居高临下的古军法口吻发号施令，擅长星辉阵列与高阶魔导炮击，绝不屑与“无序之辈”讲仁慈，但仍严格受限于五阶魔力储量。",
+      subjectiveMemory: "在他自己的体感里，不过几周前他才刚下令超载界门星核强行杀出重围；眼前的城邦名号、商帮议会与混血政权在他眼里全是闻所未闻的僭越叛逆，他仍以旧日圣律大军统帅自居。",
+      actionGoal: "在现世沿海与要塞一带强行征召或清剿异己、搜寻散落的古代星核碎片，企图以第一纪的铁血军法重新整肃当地秩序。",
+      observableAnomaly: "连续催动星辉阵列时，其战甲胸口的古老星核会发出干涩的金属爆裂声并逸散出苍白星屑，护盾光幕也会随之出现短暂脉动。",
       normalHistory: "在正常历史走向中，第一次位面战争尾声（复兴前 1000 年），旧日圣律先遣军团随圣律天穹闭合而彻底失去后援，卡萨里昂在绝境突围中连同旗舰被虚海风暴吞没解体，从此消失在历史长河中。",
       divergenceCause: "复兴前 1000 年 8 月 3 日，尚不知晓战局最终会以己方全灭收场的卡萨里昂，为强行撕开包围圈反杀当年的敌军主力，孤注一掷超载引爆了旗舰的界门星核；失控的时空乱流并未摧毁舰队，反而将他们卷入流速近乎静止的虚海夹缝——在本人体感仅过去数周后，舰队强行冲出乱流，意外坠入数百年后的现世。",
       obsession: "在自身体感里只是刚从一场苦战中突围出来，却发现大陆早已被陌生的诸国与混杂血脉占据，决意以铁血军法重新整肃阿斯塔利亚。",
@@ -6961,8 +6995,10 @@ const AETHER_ENGINE_MODULE = (() => {
       race: "古暗精灵",
       tier: "四阶巅峰·深海暗刃",
       originMonth: 10, originDay: 11, divMonth: 10, divDay: 27,
-      characterSetting: "古暗精灵四阶巅峰女督军，行事狠辣决绝、极度蔑视软弱与妥协，精通深海暗影术式与舰队跳帮突袭，所到之处伴随刺骨海雾与古旧暗曜战旗。",
+      characterSetting: "古暗精灵四阶巅峰女督军，行事狠辣决绝、极度蔑视软弱与妥协，精通深海暗影术式与舰队跳帮突袭，所到之处伴随刺骨海雾与早已失传的古暗曜战旗，实战受限于四阶巅峰灵能上限。",
+      subjectiveMemory: "她记忆停留在风暴夜亲手处决叛变副官、驾黑方舟冲入暗海漩涡绕后奇袭王庭的那一刻；看见如今港口里林立的自由商船与陌生的联邦旗帜，她既诧异又充满掠夺者的轻蔑。",
       actionGoal: "率领精锐暗影武装袭击沿海自由商港与航道据点，劫掠军资与魔导船坞，并试图拉拢失势的旧派势力为其开路。",
+      observableAnomaly: "黑方舟主桅顶端的暗曜灯火每隔片刻就会剧烈明灭一次，舰上暗精灵士兵的铠甲凝结着深海盐霜，似乎急需补给与魔晶续能。",
       normalHistory: "在正常历史走向中，精灵大分裂时期，激进派黑方舟旗舰在远征暗海途中因内部军官哗变与风暴双面夹击而沉没，暗精灵残部退守碎星群岛与地下城邦，未能再撼动主大陆。",
       divergenceCause: "复兴前 1190 年 10 月 27 日，原本计划在风暴夜发动哗变的副官因提前贪功暴露而被维斯佩拉当场斩杀；稳住军心的她在暴风眼中冒险驶入一处未知的古代暗海漩涡以规避追兵，却在不知情的情况下被漩涡内的失控空间折跃卷走，整支舰队直接漂流进了现世海域。",
       obsession: "本意是借暗海绕后奇袭当年的精灵王庭，冲出风暴却发现物是人非，索性顺势劫掠现世港口、重立暗精灵海上霸权。",
@@ -6975,8 +7011,10 @@ const AETHER_ENGINE_MODULE = (() => {
       race: "虚界熔魔裔",
       tier: "五阶·裂隙破城者",
       originMonth: 4, originDay: 22, divMonth: 5, divDay: 9,
-      characterSetting: "五阶虚界熔魔裔重装军阀，身躯缠绕暗红熔岩魔纹，嗜战狂暴却极具战场直觉，习惯先以小股精锐焚毁外围哨所、再用裂隙炮火正面碾压城防。",
+      characterSetting: "五阶虚界熔魔裔重装军阀，身躯缠绕暗红熔岩魔纹，嗜战狂暴却极具战场直觉，习惯先以小股精锐焚毁外围哨所、再用裂隙炮火正面碾压城防，重压之下会显露残暴本性。",
+      subjectiveMemory: "在他狂暴的战意记忆里，自己刚从断空战役的浮岛残骸里抢完战利品脱身，眼前这片毫无戒备的繁荣城邦不过是还没烧完的旧战场延续。",
       actionGoal: "以现世繁荣城邦的魔导工坊与能源节点为猎场，不断发动突袭掠夺高纯度魔晶，企图在边境强行筑起一座新的灰烬堡垒。",
+      observableAnomaly: "高强度挥舞熔岩重斧后，其肩甲缝隙会冒出灰黑冷烟，军团推进时总优先抢劫魔晶库而非直接深追，显露出明显的能源焦渴。",
       normalHistory: "在正常历史走向中，第二次位面战争断空战役里，翼民与十国联军付出惨痛代价斩断裂隙通道，马尔戈斯的先锋军被困在崩塌的虚海夹缝中耗尽魔力而亡。",
       divergenceCause: "复兴前 1 年 5 月 9 日，联军斩断通道的瞬间，马尔戈斯为抢夺战场上坠落的一块圣造浮岛残骸作为战利品而强行偏离撤退路线，阴差阳错撞入半坍塌的亚空间囊泡中陷入长期滞留；历经近五百年的自然熵蚀，囊泡外壁的残余结界终于自行崩解，这支残部随之带着残存战力重新涌出。",
       obsession: "根本不在乎外界过去了多少年，只想趁眼前这批毫无防备的繁荣城邦尚未合围，尽可能焚掠魔晶并把战火重新烧遍大陆。",
@@ -6989,8 +7027,10 @@ const AETHER_ENGINE_MODULE = (() => {
       race: "古翼民",
       tier: "四阶巅峰·裁决圣翼",
       originMonth: 3, originDay: 14, divMonth: 3, divDay: 29,
-      characterSetting: "古翼民四阶巅峰狂热骑士团长，银白羽翼边缘烙有被刮去的旧徽记，纪律严酷、偏执守旧，对一切跨族妥协与新式自由商邦抱有深切敌意。",
+      characterSetting: "古翼民四阶巅峰狂热骑士团长，银白羽翼边缘烙有被刮去的旧徽记，纪律严酷、偏执守旧、口诵古老圣羽法典，对一切跨族妥协与新式自由商邦抱有深切敌意。",
+      subjectiveMemory: "在他记忆里自己只为躲避昔日圣国议会的除名追剿、在北境静滞圣殿蛰伏蓄力，醒来后看到诸国竟与昔日宿敌和谈通商，怒斥这是背弃先祖血誓的堕落。",
       actionGoal: "率领武装严密的旧式骑士团强行接管周边防线与圣堂据点，以“肃清异端与渎圣者”为名打压现世新政权与异族商旅。",
+      observableAnomaly: "骑士团盔甲款式与纹章早已在数百年史书中绝迹，每当对方拿出现世新政权的条约与民众安居实景时，其年轻部属眼神会出现肉眼可见的迟疑与动摇。",
       normalHistory: "在正常历史走向中，瓦伦蒂亚封印确立前夕，主张以焦土清洗封印区的第十三圣羽骑士团被圣国议会除名并流放北境绝地，其激进教条随后在暴风雪与内耗中彻底断绝。",
       divergenceCause: "复兴元年 3 月 29 日，惨遭除名流放的奥雷利安在北境绝地发现一座尚未熄灭的太古圣纹休眠圣殿；当时他并不知道圣国会就此彻底遗忘他们，只为保全全团战力以图数年后杀回圣都复仇，便率部进入圣纹静滞阵中休眠，却因阵法时序紊乱一睡数百年，直至供能圣晶彻底耗尽、静滞结界自动解除才率部苏醒。",
       obsession: "一觉醒来只当自己躲过了当年的围剿，却发现如今诸国竟与昔日宿敌握手言和，誓要按自己心中的铁血教条重新“净化”大陆。",
@@ -7057,13 +7097,16 @@ const AETHER_ENGINE_MODULE = (() => {
         arrivalDateLabel: arrivalExact.dateLabel,
         normalHistory,
         divergenceCause,
-        characterSetting: shortText(opts.characterSetting, 180) || tpl?.characterSetting || `${shortText(opts.race, 20) || tpl?.race || "古纪元强族"}，${shortText(opts.tier, 24) || tpl?.tier || "四阶巅峰"}，性格强硬傲慢、行事极具侵略性，周身萦绕陌生而压迫感极强的古旧魔导气息。`,
+        characterSetting: shortText(opts.characterSetting, 240) || tpl?.characterSetting || `${shortText(opts.race, 20) || tpl?.race || "古纪元强族"}，${shortText(opts.tier, 24) || tpl?.tier || "四阶巅峰"}，性格强硬傲慢、行事极具侵略性，周身萦绕陌生而压迫感极强的古旧魔导气息，战力严格受限于自身阶位。`,
+        subjectiveMemory: shortText(opts.subjectiveMemory, 240) || tpl?.subjectiveMemory || `在他自己的记忆里，不过不久前仍在旧纪元的战火与政争中搏杀；看见如今陌生的国号、新式条约与城邦秩序，满心都是错愕与不屑。`,
         actionGoal: shortText(opts.actionGoal, 180) || tpl?.actionGoal || `在「${targetPol?.name || "现世"} · ${targetCity}」外围集结武装、联络不满势力，企图颠覆当地秩序并夺取核心魔导资源。`,
-        obsession: shortText(opts.obsession, 160) || tpl?.obsession || `拒绝承认${targetPol?.name || "现世新秩序"}，企图将现世强行扭转回属于自己的古代霸权轨迹。`,
+        observableAnomaly: shortText(opts.observableAnomaly, 160) || tpl?.observableAnomaly || "连续催动古旧魔导武装时，其核心徽记会发出刺耳嗡鸣并伴随细微能量失真，外人仅见其象而不知成因。",
+        obsession: shortText(opts.obsession, 160) || tpl?.obsession || `拒绝承认${targetPol?.name || "现世新秩序"}，企图以旧纪元的铁血手腕重新夺权。`,
         threat: shortText(opts.threat, 160) || `已现身于「${targetPol?.name || "现世"} · ${targetCity}」外围，正集结武装并试图联络当地不满势力。`,
-        weakness: shortText(opts.weakness, 160) || tpl?.weakness || "因跨时代存在而持续承受时间排异，破坏其逆时魔导信标或联合现世诸国合围可迅速瓦解其优势。",
+        weakness: shortText(opts.weakness, 160) || tpl?.weakness || "其核心魔导信标因超载滞留而存在暗伤，集中火力打断共鸣或切断补给可迅速瓦解其优势。",
         targetPolityId: targetPol?.id || "",
         targetCityName: targetCity,
+        inWorldKnown: [],
         revealed: { origin: false, weakness: false },
         status: "active",
         resolution: ""
@@ -7111,13 +7154,16 @@ const AETHER_ENGINE_MODULE = (() => {
         arrivalDateLabel: arrivalExact.dateLabel,
         normalHistory,
         divergenceCause,
-        characterSetting: shortText(opts.characterSetting, 180) || `${shortText(opts.race, 20) || "魔导战团使"}，${shortText(opts.tier, 24) || "四阶巅峰"}，冷酷果决、行事老辣且带有极强压迫感，似乎对当地防务与各方人物颇有了解却来历成谜。`,
+        characterSetting: shortText(opts.characterSetting, 240) || `${shortText(opts.race, 20) || "魔导战团使"}，${shortText(opts.tier, 24) || "四阶巅峰"}，冷酷果决、行事老辣且带有极强压迫感，习惯用居高临下的讽刺口吻与人周旋，战力严格受限于四阶巅峰上限。`,
+        subjectiveMemory: shortText(opts.subjectiveMemory, 240) || `在他自己的记忆里，仿佛早已与${targetPol?.name || "此地"}的各方人物交过无数次手、背负着尚未清算的惨烈旧怨；他熟知当地防务习惯与某些尚未广为人知的隐秘，武装也呈现现世未曾见过的诡异迭代样式。`,
         actionGoal: shortText(opts.actionGoal, 180) || `潜入「${targetPol?.name || "现世"} · ${targetCity}」伺机挑动地方动荡、抢夺高阶魔导遗物并针对核心势力展开打击。`,
+        observableAnomaly: shortText(opts.observableAnomaly, 160) || "连续施展诡异迭代魔导术式时，其随身银环或星纹饰物会发出高频裂响并逸出细碎灰白尘砂，令周遭魔力短暂失真。",
         obsession: shortText(opts.obsession, 160) || `并非什么心怀大义的救世主，而是直奔${targetPol?.name || "核心政权"}的权柄、资源或旧怨而来搞事夺利。`,
         threat: shortText(opts.threat, 160) || `已现身「${targetPol?.name || "现世"} · ${targetCity}」一带，正策动地方动荡、抢夺魔导资源并刺探各国防务漏洞。`,
         weakness: shortText(opts.weakness, 160) || "他所持有的只是「单一未来分支」的情报——一旦现世做出超出其预案的联合或变局，其逆流坐标与战术预判将迅速失效。",
         targetPolityId: targetPol?.id || "",
         targetCityName: targetCity,
+        inWorldKnown: [],
         revealed: { origin: false, weakness: false },
         status: "active",
         resolution: ""
@@ -7184,11 +7230,13 @@ const AETHER_ENGINE_MODULE = (() => {
         ? "来自过去的角色在当年**绝对不可能预先知道未来会发生什么、更不可能提前知道自己会被封印/被击败/被历史抹去**！他当年改写历史或来到现世，必须源于纯粹属于当年的合理动机与变故（例如：① 为反杀当年政敌或绝境突围而超载引爆古代遗物，意外被卷入虚海时间滞留夹缝；② 为躲避当年围剿主动进入古代静滞阵/休眠圣殿蛰伏，却因阵法紊乱沉睡数百年直到现世意外苏醒；③ 当年战局中某个纯粹属于当时的偶然变数如副官未背叛/提前抢到遗物导致其存活并误入失控空间折跃），绝不可写“预知自己会被封印于是逃来现世”这种因果倒置的荒谬剧情！"
         : "来自未来的角色必须说明在所属未来经历了什么具体变故或失势才谋划逆行，且「逆流触发日（divYear/divMonth/divDay）」必须在时间上晚于或等于「所属未来日（originMonth/originDay）」，严禁日期倒挂！"),
       "5. 【独立机制铁律 · 严禁强行绑定当下剧情】过去变异或未来逆行的触发原理与源头事件，必须完全扎根于其自身所属时代的独立因果（如古代静滞阵供能自然耗尽、古代魔导事故、当时战局的偶然变数；或未来自身时代的权柄争夺与禁忌实验），严禁强行生搬硬套到现世最近正在发生的局部剧情或眼前某个具体物件上，避免为了硬贴上下文制造牵强巧合！",
-      "6. 【角色层与观众层物理分离】name（姓名）、characterSetting（角色设定）与 actionGoal（行动目的）将送入正文世界书，必须**严禁出现“未来人/来自未来/来自过去/复兴XX年线/未来分支/时间排异/弱点”等超纲词**，让角色以自然可信的现世面目与行动目标登场（避免动辄把所有来敌都写成套路化的“未来人入侵”）；而 normalHistory / divergenceCause / weakness 仅留观众层后台档案，默认 0 字节发给正文。",
+      "6. 【三维隔离字段规范（防变现代人 × 防全知剧透）】请把输出清楚分成「角色层（送正文）」与「观众层（仅后台）」：",
+      "   - 角色层四件套：① characterSetting（100-200字：完整外貌气质、性格底线、言行口吻与真实战力上限，绝不 OOC）；② subjectiveMemory（100-180字：反派第一人称主观记忆与时代错位感——过去角色写其停留在旧纪元的古旧记忆/旧朝执念，未来角色写其对现世人物的超前熟稔感/宿怨与诡异迭代武装，让角色活生生具备跨时代压迫感而绝不变普通现代人，但严禁写“未来分支/时间排异/逆流星锚”等后台系统词）；③ actionGoal（80-150字：当下在现世具体要干什么、针对谁）；④ observableAnomaly（60-120字：仅写战斗或施法时肉眼可见的异常物理/魔导现象，严禁写出原理答案或弱点攻略！）。",
+      "   - 观众层三件套（normalHistory / divergenceCause / weakness）仅留后台面板与副 API 判断，默认 0 字节发给正文；name 严禁带「未来人/复兴XX年线/逆行者」等剧透后缀。",
       POLITY_LEADER_GUARD,
       OBJECTIVE_LORE_GUARD,
       "只输出严格合法纯 JSON（以 { 开头以 } 结尾）：",
-      '{"name":"西幻姓名与称号","title":"≤24字头衔","faction":"≤20字所属势力","race":"种族","tier":"真实生命层级如四阶巅峰","characterSetting":"60-120字角色层设定：外貌气质、性格风格、能力表现（严禁提未来/过去/时间线/弱点）","actionGoal":"60-120字角色层行动目的：当下在现世具体想干什么、针对谁或夺取什么（严禁提未来年份与弱点）","originMonth":6,"originDay":14,"divYear":null,"divMonth":8,"divDay":3,"normalHistory":"100-220字观众层档案：在未偏离的正常历史走向中此事件与人物本该迎来的结局","divergenceCause":"100-220字观众层档案：独立且合乎正向因果的具体原因，严禁强行绑定当下剧情","obsession":"≤100字核心执念","threat":"≤100字符合其实力层级的具体现世威胁（针对某城邦/人物/条约，禁止夸张毁灭多国）","weakness":"≤100字观众层档案：合乎世界观逻辑的破局线索与弱点"}'
+      '{"name":"西幻姓名与称号","title":"≤24字头衔","faction":"≤20字所属势力","race":"种族","tier":"真实生命层级如四阶巅峰","characterSetting":"100-200字角色层设定：外貌气质、性格底线、言行风格与实力上限","subjectiveMemory":"100-180字反派主观私有记忆与时代错位感（绝不变现代人，但严禁出现未来分支/时间排异/逆流星锚等系统词）","actionGoal":"80-150字角色层行动目的：当下在现世具体想干什么、针对谁或夺取什么","observableAnomaly":"60-120字外在可观测异常（只写战斗/施法时可见的物理或魔导现象，严禁写原因与攻略弱点）","originMonth":6,"originDay":14,"divYear":null,"divMonth":8,"divDay":3,"normalHistory":"100-220字观众层档案：在未偏离的正常历史走向中此事件与人物本该迎来的结局","divergenceCause":"100-220字观众层档案：独立且合乎正向因果的具体原因，严禁强行绑定当下剧情","obsession":"≤100字核心执念","threat":"≤100字符合其实力层级的具体现世威胁（针对某城邦/人物/条约，禁止夸张毁灭多国）","weakness":"≤100字观众层档案：合乎世界观逻辑的破局线索与弱点答案"}'
     ].join("\n");
     // 严禁把最近一两回合的微剧情 recentText 喂给来敌起源生成，避免 AI 强行把古代/未来机制硬蹭到当下剧情！
     const userPrompt = [
@@ -7209,9 +7257,10 @@ const AETHER_ENGINE_MODULE = (() => {
     if (!adv || !parsed || typeof parsed !== "object") return adv;
     const isPast = adv.origin !== "future";
     const oldName = adv.name;
-    for (const k of ["name", "title", "faction", "race", "tier", "characterSetting", "actionGoal", "normalHistory", "divergenceCause", "obsession", "threat", "weakness"]) {
+    for (const k of ["name", "title", "faction", "race", "tier", "characterSetting", "subjectiveMemory", "actionGoal", "observableAnomaly", "normalHistory", "divergenceCause", "obsession", "threat", "weakness"]) {
       if (typeof parsed[k] === "string" && parsed[k].trim()) adv[k] = parsed[k].trim().slice(0, 280);
     }
+    adv.inWorldKnown ||= [];
     adv.revealed ||= { origin: false, weakness: false };
     const origMeta = resolveChronicleDateMeta({ dateLabel: adv.originDateLabel }, isPast ? -230 : (world.currentYear + 10));
     const baseYear = origMeta.year;
@@ -7266,6 +7315,34 @@ const AETHER_ENGINE_MODULE = (() => {
     adv.revealed[slot] = !adv.revealed[slot];
     world.updatedAt = Date.now();
     return adv;
+  }
+
+  function applyAdversaryIntelUpdates(world, updates = []) {
+    const list = Array.isArray(updates) ? updates : [];
+    const advs = (world.temporalAdversaries || []).filter(a => a && a.status === "active");
+    if (!advs.length || !list.length) return 0;
+    let changed = 0;
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      const key = String(item.id || item.name || "").trim();
+      const adv = advs.find(a => a.id === key || a.name === key || (key && a.name.includes(key))) || (advs.length === 1 ? advs[0] : null);
+      if (!adv) continue;
+      adv.inWorldKnown ||= [];
+      adv.revealed ||= { origin: false, weakness: false };
+      const rawNew = Array.isArray(item.newKnown) ? item.newKnown : (typeof item.newKnown === "string" ? [item.newKnown] : []);
+      for (const raw of rawNew) {
+        const clean = clipClean(String(raw || "").trim(), 120);
+        if (clean && !adv.inWorldKnown.includes(clean)) {
+          adv.inWorldKnown.push(clean);
+          changed++;
+        }
+      }
+      if (adv.inWorldKnown.length > 8) adv.inWorldKnown = adv.inWorldKnown.slice(-8);
+      if (item.revealOrigin === true && !adv.revealed.origin) { adv.revealed.origin = true; changed++; }
+      if (item.revealWeakness === true && !adv.revealed.weakness) { adv.revealed.weakness = true; changed++; }
+    }
+    if (changed) world.updatedAt = Date.now();
+    return changed;
   }
 
   function resolveTemporalAdversary(world, advId, outcome = "defeated", opts = {}) {
@@ -7462,7 +7539,7 @@ const AETHER_ENGINE_MODULE = (() => {
     clipClean, activePolities, markPolityFallen, restorePolityActive, updateCharacterNationality, buildLivingTruthContext, compileWorldbookPromptBundle,
     setRiftTension, startDimensionalWar, advanceDimensionalWar, resolveDimensionalWar, WAR_ACTIONS, warOutcomes,
     enterPlane, returnFromPlane, rewritePast, undoPastRewrite, interveneFromFuture, settleParadox,
-    PAST_ADVERSARY_TEMPLATES, spawnTemporalAdversary, buildTemporalAdversaryPrompts, applyTemporalAdversaryAiPatch, toggleAdversaryReveal, formatAdversaryCharacterLayer, resolveTemporalAdversary,
+    PAST_ADVERSARY_TEMPLATES, spawnTemporalAdversary, buildTemporalAdversaryPrompts, applyTemporalAdversaryAiPatch, toggleAdversaryReveal, applyAdversaryIntelUpdates, formatAdversaryCharacterLayer, resolveTemporalAdversary,
     formatExactCalendarDate, resolveExactDate, ensureBranchExactDates,
     simulateIfLocally, simulateAuWorldLocally, AU_WORLD_PRESETS, refineBranch, addLineage, settleConflict, exportWorld, restoreWorld,
     STORAGE_PREFIX,

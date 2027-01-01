@@ -718,7 +718,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.4";
+    const CURRENT_VERSION = "5.1.5";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -906,14 +906,14 @@ const AETHER_UI_MODULE = (() => {
             </div>
           </div>
           ${exp ? `<div class="sb-body">
-            <p class="sb-desc"><b>角色层 · 角色设定：</b>${esc(cl.setting)}<br><b>角色层 · 行动目的：</b>${esc(cl.goal)}</p>
+            <p class="sb-desc"><b>角色设定：</b>${esc(cl.setting)}<br><b>行动目的：</b>${esc(cl.goal)}<br><b>可见异常：</b>${esc(cl.observableAnomaly)}</p>
             <div class="sb-actions">
               <button type="button" class="sb-btn danger" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="fight">填入迎战拦截</button>
               <button type="button" class="sb-btn primary" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="parley">填入当面对质</button>
               <button type="button" class="sb-btn" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="persuade">填入戒备周旋</button>
               <button type="button" class="sb-btn" data-sb="open-adv">查看观众层档案</button>
             </div>
-            <div class="sb-foot"><span>观众层来历与弱点默认 0 字节发给正文 · 不改动思维链</span></div>
+            <div class="sb-foot"><span>已启用三维隔离（因果盲区 × 现世已知白名单自动滚动）· 不改动思维链</span></div>
           </div>` : ""}
         </div>`;
         return;
@@ -1922,9 +1922,12 @@ const AETHER_UI_MODULE = (() => {
             <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
           </div>
           <div class="adv-box" style="border-color:rgba(143,205,187,.45)">
-            <b style="color:var(--jade)">角色层 · 发送给正文世界书（仅角色设定与行动目的，防全知）</b>
+            <b style="color:var(--jade)">角色层 · 已同步至正文世界书（含因果盲区防全知，绝不变现代人）</b>
             <div><b>角色设定：</b>${esc(cl.setting)}</div>
+            <div style="margin-top:4px"><b>反派主观私有记忆（仅本人言行，旁人不可读心）：</b>${esc(cl.subjectiveMemory)}</div>
             <div style="margin-top:4px"><b>行动目的：</b>${esc(cl.goal)}</div>
+            <div style="margin-top:4px"><b>外在可观测异常（仅现象，不知原理）：</b>${esc(cl.observableAnomaly)}</div>
+            <div style="margin-top:4px"><b>现世众人当前已知（副 API 自动滚动更新）：</b>${esc(cl.inWorldKnown.length ? cl.inWorldKnown.join("；") : "尚无实证线索（仅目睹其现身与敌意行动）")}</div>
           </div>
           <details open style="margin:2px 0">
             <summary style="min-height:36px;font-size:12.5px;padding-block:4px">观众层后台档案（仅玩家可见 · 默认 0 字节发给正文）${icon("down")}</summary>
