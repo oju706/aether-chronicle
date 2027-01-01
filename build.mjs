@@ -5,6 +5,17 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
+const VERSION = "3.8.5";
+const TAG = `v${VERSION}`;
+const REPO = "oju706/aether-chronicle";
+
+// 每次发版自动清理旧版本号文件名，防止用户误选旧文件！
+for (const f of fs.readdirSync(dir)) {
+  if (/^(?:酒馆助手脚本-虚海纪年仪-(?:v[\d.]+|离线完整包-v[\d.]+|云端热更新外壳-v[\d.]+|自动热更新外壳)\.json|aether-chronicle-v[\d.]+\.js)$/.test(f)) {
+    try { fs.unlinkSync(path.join(dir, f)); } catch (_) {}
+  }
+}
+
 const dataJs = fs.readFileSync(path.join(dir, "src/data_v434.js"), "utf8");
 const engineJs = fs.readFileSync(path.join(dir, "src/engine.js"), "utf8");
 const audioJs = fs.readFileSync(path.join(dir, "src/audio_fx.js"), "utf8");
@@ -13,8 +24,8 @@ const uiJs = fs.readFileSync(path.join(dir, "src/ui.js"), "utf8");
 const bootJs = fs.readFileSync(path.join(dir, "src/bootstrap.js"), "utf8");
 
 const banner = [
-  "// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v3.7",
-  "// SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 角色视角关系簿 + 每国自动续写国史 + 开局前家史 + 极简直填API",
+  `// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE ${TAG}`,
+  "// SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿",
   "// 总览主线、诸国家国、人物暗流、平行IF分叉树、世界书×剧情全自动编年",
   ""
 ].join("\n");
@@ -35,13 +46,17 @@ const bundledJs = [
 // 语法预检
 new Function(bundledJs);
 
+const offlineFileName = `酒馆助手脚本-虚海纪年仪-离线完整包-${TAG}.json`;
+const loaderFileName = `酒馆助手脚本-虚海纪年仪-云端热更新外壳-${TAG}.json`;
+const versionedJsName = `aether-chronicle-${TAG}.js`;
+
 const scriptJson = {
   type: "script",
   enabled: true,
-  name: "【命定之诗】虚海纪年仪 v3.7 · 角色视角关系簿与每国自动国史",
+  name: `【命定之诗】虚海纪年仪 ${TAG} · 离线完整包`,
   id: "f8c3a9d2-4e71-4b28-9c56-3a1e7d8b4340",
   content: bundledJs,
-  info: "适配《命定之诗与黄昏之歌》v4.3.4。全新五区解耦导航（总览/诸国/人物/平行IF/编年）；含鲜明诸国公开姿态与私下盘算、国家与个人故事集、NPC双向不对称立体关系与背着主角的幕后暗流、枝上生枝无限分叉树与完全不同异界AU、世界书×剧情全自动编年及 0–12000 Token 场景狙击手级动态路由。",
+  info: `适配《命定之诗与黄昏之歌》v4.3.4（${TAG}）。内置全部 10 大势力原典与真实统治者、抗 ACU 挤占五桶全量世界书引擎、诸族百年血谱与跨家族血脉树联动、角色/国家双视角关系外交簿、平行 IF 分叉树与 0–12000 Token 动态路由。`,
   button: {
     enabled: true,
     buttons: [
@@ -58,8 +73,8 @@ const scriptJson = {
   }
 };
 
-const jsonPath = path.join(dir, "酒馆助手脚本-虚海纪年仪-v3.7.json");
-const jsPath = path.join(dir, "aether-chronicle-v3.7.js");
+const jsonPath = path.join(dir, offlineFileName);
+const jsPath = path.join(dir, versionedJsName);
 const previewPath = path.join(dir, "preview.html");
 
 fs.mkdirSync(path.join(dir, "dist"), { recursive: true });
@@ -67,15 +82,13 @@ fs.writeFileSync(jsonPath, JSON.stringify(scriptJson, null, 2), "utf8");
 fs.writeFileSync(jsPath, bundledJs, "utf8");
 fs.writeFileSync(path.join(dir, "dist", "aether-chronicle.js"), bundledJs, "utf8");
 fs.writeFileSync(path.join(dir, "aether-chronicle-latest.js"), bundledJs, "utf8");
-const REPO = "oju706/aether-chronicle";
-const TAG = "v3.8.4";
 fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
-  version: "3.8.4",
+  version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: "v3.8.4：根治热更新跨 iframe AbortController TypeError 导致全部节点误判失败的致命 Bug，新增与《命定任务助手》同源的动态 ES Module import() 热更通道；彻底移除启动/刷新时的虚空自动调用 AI（仅在真实玩家对话回复结束后自动同步）。",
+  notes: `${TAG}：每次发版自动将离线包与云端热更新外壳文件名和酒馆脚本名同步更新为最新版本号，并自动清理旧版本号产物，彻底杜绝误导旧包；包含跨 iframe 热更新修复与零启动虚空调用。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
-  downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json`
+  downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
 
 // 生成永久免重新下载的「云端多节点自动热更新外壳」（约 3.8KB，并行测速 + 抗 CORS/CSP 原生 <script> 双引擎 + 离线缓存兜底！）
@@ -176,7 +189,8 @@ const loaderCode = `// 【命定之诗】虚海纪年仪 · 云端自动热更�
     ];
     const res = await Promise.allSettled(probes.map(fn => fn()));
     const refs = res.filter(r => r.status === "fulfilled" && r.value).map(r => r.value).sort((a, b) => cmp(b, a));
-    return refs[0] || "main";
+    const best = refs[0] || "${TAG}";
+    return cmp(best, "${TAG}") >= 0 ? best : "${TAG}";
   }
   (async () => {
     // 清理旧版可能残留的死锁版本链接，避免卡在旧版不升级
@@ -237,22 +251,22 @@ new Function(loaderCode);
 const loaderJson = {
   type: "script",
   enabled: true,
-  name: "【命定之诗】虚海纪年仪 · 云端自动热更新版（一次导入永久免下）",
+  name: `【命定之诗】虚海纪年仪 ${TAG} · 云端自动热更新外壳`,
   id: "f8c3a9d2-4e71-4b28-9c56-3a1e7d8b4341",
   content: loaderCode,
-  info: "轻量云端热更新外壳（约 3KB）。只需导入一次，每次启动自动通过 gcore/cdn/fastly jsDelivr 与 GitHub Raw 四节点容灾拉取 oju706/aether-chronicle 最新正式版，并自带本地离线缓存，断网也可秒开！",
+  info: `轻量云端热更新外壳（引导基线 ${TAG}，约 4KB）。只需导入一次并停用旧版脚本，每次启动自动通过 jsDelivr 实时标签 + 原生 import() 双引擎拉取 oju706/aether-chronicle 最新正式版，并自带离线缓存兜底！`,
   button: { enabled: true, buttons: [{ name: "虚海纪年仪", visible: true }] },
   data: {},
   export_with: { data: true, button: true }
 };
-fs.writeFileSync(path.join(dir, "酒馆助手脚本-虚海纪年仪-自动热更新外壳.json"), JSON.stringify(loaderJson, null, 2), "utf8");
+fs.writeFileSync(path.join(dir, loaderFileName), JSON.stringify(loaderJson, null, 2), "utf8");
 
 const previewHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>虚海纪年仪 v3.7 · 五区示范沙盒</title>
+<title>虚海纪年仪 ${TAG} · 五区示范沙盒</title>
 <style>
 body { margin:0; min-height:100vh; min-height:100dvh; display:grid; place-content:center; gap:16px; text-align:center; color:#efe6d5; background:radial-gradient(ellipse at top,#162238,#070d19); font-family:"Songti SC",SimSun,serif }
 small { font:12px monospace; color:#d6b77c; letter-spacing:.18em }
@@ -261,14 +275,14 @@ button { color:#e4c995; font:16px serif; cursor:pointer; padding:14px 28px; bord
 </style>
 </head>
 <body>
-  <small>AETHER CHRONICLE // 3.7</small>
+  <small>AETHER CHRONICLE // ${TAG}</small>
   <h1>虚海纪年仪</h1>
   <button type="button" id="open">展开纪年仪</button>
   <script>
     window.__aetherPreview = true;
     window.TavernHelper = { getChatId: () => "preview_local_v3", getVariables: () => ({}) };
   </script>
-  <script src="./aether-chronicle-v3.7.js"></script>
+  <script src="./${versionedJsName}"></script>
   <script>
     document.getElementById("open").onclick = () => window.__aetherChronicleOpen();
     window.__aetherChronicleOpen();
@@ -277,7 +291,9 @@ button { color:#e4c995; font:16px serif; cursor:pointer; padding:14px 28px; bord
 </html>`;
 
 fs.writeFileSync(previewPath, previewHtml, "utf8");
-console.log("BUILD v3.7 OK:", {
+console.log(`BUILD ${TAG} OK:`, {
+  offlineFile: offlineFileName,
+  loaderFile: loaderFileName,
   jsonBytes: Buffer.byteLength(JSON.stringify(scriptJson, null, 2), "utf8"),
   jsChars: bundledJs.length
 });

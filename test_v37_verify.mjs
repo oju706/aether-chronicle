@@ -6,12 +6,14 @@ import vm from "node:vm";
 const dir = import.meta.dirname;
 const assert = (cond, msg) => { if (!cond) throw new Error("FAIL: " + msg); };
 
-// 1. v3.7 三件套契约与代码卫生
-const pkg = JSON.parse(fs.readFileSync(path.join(dir, "酒馆助手脚本-虚海纪年仪-v3.7.json"), "utf8"));
-const bundled = fs.readFileSync(path.join(dir, "aether-chronicle-v3.7.js"), "utf8");
+// 1. 最新版本三件套契约与代码卫生（自动读取 version.json，不再写死 v3.7 文件名！）
+const verJsonMeta = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
+const curTag = verJsonMeta.tag;
+const pkg = JSON.parse(fs.readFileSync(path.join(dir, `酒馆助手脚本-虚海纪年仪-离线完整包-${curTag}.json`), "utf8"));
+const bundled = fs.readFileSync(path.join(dir, `aether-chronicle-${curTag}.js`), "utf8");
 const preview = fs.readFileSync(path.join(dir, "preview.html"), "utf8");
-assert(pkg.type === "script" && pkg.content === bundled, "JSON 与 JS 一致");
-assert(preview.includes("aether-chronicle-v3.7.js"), "preview.html 引用 v3.7");
+assert(pkg.type === "script" && pkg.content === bundled && pkg.name.includes(curTag), "离线包 JSON 文件名、脚本名与 JS 一致");
+assert(preview.includes(`aether-chronicle-${curTag}.js`), `preview.html 引用 ${curTag}`);
 new Function(bundled);
 assert(!/window\.(prompt|confirm|alert)\(/.test(bundled), "0 原生弹窗");
 assert(!/requestAnimationFrame\(/.test(bundled), "0 常驻 RAF");
@@ -117,12 +119,12 @@ assert(rec.usedTokens <= 3500 && rec.routingStats.savedPct > 50, "3500 Token 动
 console.log(`[PASS] 4. 每回合提示词含 nationLogs + 动态路由 3500 档实耗 ${rec.usedTokens} Token（省流 ${rec.routingStats.savedPct}%）`);
 
 // 5. 自动热更新产物 + API 调用更新记录验证
-const loaderPkg = JSON.parse(fs.readFileSync(path.join(dir, "酒馆助手脚本-虚海纪年仪-自动热更新外壳.json"), "utf8"));
+const loaderPkg = JSON.parse(fs.readFileSync(path.join(dir, `酒馆助手脚本-虚海纪年仪-云端热更新外壳-${curTag}.json`), "utf8"));
 const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "utf8");
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
-assert(loaderPkg.type === "script" && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "3.8.4" && verJson.tag === "v3.8.4" && E.compareSemver("3.9.0", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
+assert(verJson.version === "3.8.5" && verJson.tag === "v3.8.5" && E.compareSemver("3.9.0", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });

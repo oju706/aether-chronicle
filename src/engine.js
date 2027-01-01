@@ -4546,7 +4546,7 @@ const AETHER_ENGINE_MODULE = (() => {
     ];
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.4", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.5", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     const isCustomNonOfficial = Boolean(rawUrl && !rawUrl.includes(OFFICIAL_REPO));
     const candidates = [];
@@ -4590,7 +4590,7 @@ const AETHER_ENGINE_MODULE = (() => {
           notes: `检测到最新正式版 ${tag}（由 jsDelivr 实时同步）`,
           scriptUrl: `https://gcore.jsdelivr.net/gh/${OFFICIAL_REPO}@${tag}/dist/aether-chronicle.js`,
           cdnUrls: buildOfficialCdnUrls(tag),
-          downloadUrl: `https://raw.githubusercontent.com/${OFFICIAL_REPO}/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json`,
+          downloadUrl: `https://raw.githubusercontent.com/${OFFICIAL_REPO}/main/${encodeURIComponent(`酒馆助手脚本-虚海纪年仪-离线完整包-${tag}.json`)}`,
           releasedAt: ""
         };
       }

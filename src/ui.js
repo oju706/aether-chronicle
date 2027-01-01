@@ -473,7 +473,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.8.4";
+    const CURRENT_VERSION = "3.8.5";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",

@@ -1,5 +1,10 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》更新记录（Changelog）
 
+## v3.8.5
+- **发版文件名与酒馆脚本名同步升级版本号 + 自动清理旧版文件**：
+  - 每次打包自动删除旧版本号文件（如旧 `v3.7` 文件），改名生成清晰的 `酒馆助手脚本-虚海纪年仪-云端热更新外壳-v3.8.5.json` 与 `酒馆助手脚本-虚海纪年仪-离线完整包-v3.8.5.json`，并在酒馆助手脚本列表中直接显示版本号，绝不再误选旧包；
+  - 热更新外壳增加版本保底基线（不低于 `v3.8.5`）。
+
 ## v3.8.4
 - **根治酒馆助手 iframe 下热更新与网络请求失败的隐蔽根因（跨 Window 域 `AbortController` `TypeError`）**：
   - 此前在酒馆助手 iframe 中用 iframe 的 `new AbortController()` 传给父窗口 `window.parent.fetch()`，浏览器会直接抛出跨 realm `TypeError: Failed to convert value to 'AbortSignal'`，导致所有云端更新节点被误判为「网络或 CORS 拦截」；现已全面改为同域 `fetchWin.AbortController`（同步惠及拉取模型与全部 API 请求！）。

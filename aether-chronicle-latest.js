@@ -1,5 +1,5 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v3.7
-// SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 角色视角关系簿 + 每国自动续写国史 + 开局前家史 + 极简直填API
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v3.8.5
+// SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 总览主线、诸国家国、人物暗流、平行IF分叉树、世界书×剧情全自动编年
 
 
@@ -5926,7 +5926,7 @@ const AETHER_ENGINE_MODULE = (() => {
     ];
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.4", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.5", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     const isCustomNonOfficial = Boolean(rawUrl && !rawUrl.includes(OFFICIAL_REPO));
     const candidates = [];
@@ -5970,7 +5970,7 @@ const AETHER_ENGINE_MODULE = (() => {
           notes: `检测到最新正式版 ${tag}（由 jsDelivr 实时同步）`,
           scriptUrl: `https://gcore.jsdelivr.net/gh/${OFFICIAL_REPO}@${tag}/dist/aether-chronicle.js`,
           cdnUrls: buildOfficialCdnUrls(tag),
-          downloadUrl: `https://raw.githubusercontent.com/${OFFICIAL_REPO}/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json`,
+          downloadUrl: `https://raw.githubusercontent.com/${OFFICIAL_REPO}/main/${encodeURIComponent(`酒馆助手脚本-虚海纪年仪-离线完整包-${tag}.json`)}`,
           releasedAt: ""
         };
       }
@@ -7070,7 +7070,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.8.4";
+    const CURRENT_VERSION = "3.8.5";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
