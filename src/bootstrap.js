@@ -137,12 +137,23 @@
     try { return busyDepth > 0 || settling || !!getThApi("Mvu")?.isDuringExtraAnalysis?.(); }
     catch (_) { return busyDepth > 0 || settling; }
   }
-  function aiFloors(limit = 3) {
+  function aiFloors(limit = 40) {
     const chat = readChat(), found = [];
     for (let i = chat.length - 1; i >= 0 && found.length < limit; i--) {
       const m = chat[i];
       if (!visible(m) || m.is_user || (m.role && m.role !== "assistant") || !bodyOf(m)) continue;
       found.push(m.message_id ?? i);
+    }
+    return found;
+  }
+  function aiFloorMeta(limit = 40) {
+    const chat = readChat(), found = [];
+    for (let i = chat.length - 1; i >= 0 && found.length < limit; i--) {
+      const m = chat[i];
+      if (!visible(m) || m.is_user || (m.role && m.role !== "assistant") || !bodyOf(m)) continue;
+      const id = m.message_id ?? i;
+      const key = `${id}:${m.swipe_id ?? 0}:${AETHER_ENGINE_MODULE.fastHash(bodyOf(m))}`;
+      found.push({ id, index: i, key });
     }
     return found;
   }
@@ -152,20 +163,29 @@
   }
   async function floorData(id) {
     const opt = messageOption(id);
+    let vars;
+    try { vars = await getThApi("getVariables")?.(opt); } catch (_) {}
+    if (vars?.aether_chronicle) return vars;
     const mvu = getThApi("Mvu");
     let data;
     try { data = await mvu?.getMvuData?.(opt); } catch (_) {}
     if (data?.aether_chronicle) return data;
-    return (await getThApi("getVariables")?.(opt)) || data || {};
+    try {
+      const row = getThApi("getChatMessages")?.(id)?.find(m => m.message_id === id);
+      const rawData = row?.swipes_data?.[row?.swipe_id] ?? row?.data;
+      if (rawData?.aether_chronicle) return rawData;
+    } catch (_) {}
+    return vars || data || {};
   }
   async function readFloorArchive() {
     const token = floorToken();
-    for (const id of aiFloors()) {
+    const floors = aiFloors(40);
+    for (const id of floors) {
       let archive;
       try { archive = (await floorData(id)).aether_chronicle; } catch (_) { continue; }
       if (disposed || token !== floorToken()) return null;
       if (archive?.world && (!archive.world.chatId || archive.world.chatId === getChatIdSafe())) {
-        return AETHER_ENGINE_MODULE.deepClone(archive);
+        return { ...AETHER_ENGINE_MODULE.deepClone(archive), _floorId: id };
       }
     }
     return null;
@@ -441,7 +461,7 @@
 
   const tavernBridge = {
     DEDICATED_BOOK, findDedicatedBook, targetWorldbook, detectCardEligibility, allowCurrentCard,
-    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, isMvuBusy, floorToken,
+    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, isMvuBusy, floorToken, aiFloorMeta,
     bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() &&
       activeBook.name === (activeBook.isDedicated ? findDedicatedBook() : primaryBook()) && supportsTemplates(),
     activeBookName: () => activeBook?.name || "",
@@ -951,9 +971,32 @@
     activeBook = lastPrune = null; lastBookSignature = "";
     cancelOwnCalls(); clearMemory(); app.handleChatChanged();
   });
-  for (const ev of [tEv.MESSAGE_DELETED || "message_deleted", tEv.MESSAGE_SWIPED || "message_swiped", tEv.MESSAGE_EDITED || "message_edited"]) {
-    bindEvent(ev, () => { activeBook = lastPrune = null; cancelOwnCalls(); clearMemory(); app.handleHistoryChanged(); });
-  }
+  let historyTimer = null;
+  const triggerHistoryChanged = () => {
+    if (disposed) return;
+    activeBook = lastPrune = null; cancelOwnCalls(); clearMemory();
+    clearTimeout(historyTimer);
+    historyTimer = setTimeout(() => {
+      if (!disposed) app.handleHistoryChanged();
+    }, 110);
+  };
+  const historyEvs = new Set([
+    tEv.MESSAGE_DELETED || "message_deleted", "message_deleted", "MESSAGE_DELETED",
+    tEv.MESSAGE_SWIPED || "message_swiped", "message_swiped", "MESSAGE_SWIPED",
+    tEv.MESSAGE_EDITED || "message_edited", "message_edited"
+  ]);
+  for (const ev of historyEvs) bindEvent(ev, triggerHistoryChanged);
+  // 额外直挂 SillyTavern 原生 eventSource 兜底，防止某些酒馆版本仅在 eventSource 派发删除楼层事件
+  try {
+    const stSrc = getStContext()?.eventSource;
+    const stTypes = getStContext()?.eventTypes || {};
+    if (stSrc && typeof stSrc.on === "function" && typeof getThApi("eventOn") === "function") {
+      for (const ev of new Set([stTypes.MESSAGE_DELETED, stTypes.MESSAGE_SWIPED, "message_deleted", "message_swiped"].filter(Boolean))) {
+        stSrc.on(ev, triggerHistoryChanged);
+        unsubs.push(() => { try { stSrc.off?.(ev, triggerHistoryChanged); } catch (_) {} });
+      }
+    }
+  } catch (_) {}
   const variableEvents = new Set();
   function monitorVariables(events) {
     const on = (ev, handler) => {
@@ -984,6 +1027,7 @@
     if (disposed) return;
     disposed = true;
     clearTimeout(settleTimer);
+    clearTimeout(historyTimer);
     activeBook = null;
     if (hostWin.__aetherChronicleArchive === readActivePrompt) delete hostWin.__aetherChronicleArchive;
     while (unsubs.length) {

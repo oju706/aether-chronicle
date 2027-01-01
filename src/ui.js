@@ -702,6 +702,56 @@ const AETHER_UI_MODULE = (() => {
       return s;
     };
     let storageWarning = "";
+    const FLOOR_RING_PREFIX = E.STORAGE_PREFIX + "floors_v1_";
+    function readFloorRing(id = bridge.getChatId()) {
+      try {
+        const raw = win.localStorage.getItem(FLOOR_RING_PREFIX + id);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr.filter(x => x && x.world && typeof x.id === "number") : [];
+      } catch (_) { return []; }
+    }
+    function writeFloorRing(id, arr) {
+      let list = Array.isArray(arr) ? arr.slice(-10) : [];
+      while (list.length) {
+        try {
+          win.localStorage.setItem(FLOOR_RING_PREFIX + id, JSON.stringify(list));
+          return true;
+        } catch (_) {
+          // 空间紧张时逐个淘汰最旧的楼层快照，保住最近楼层可回滚
+          list = list.slice(1);
+        }
+      }
+      try { win.localStorage.removeItem(FLOOR_RING_PREFIX + id); } catch (_) {}
+      return false;
+    }
+    function saveFloorSnapshot(w) {
+      if (!w || w !== live || sandbox() || bridge.preview || loading || cleaning || disposed || storageWarning) return;
+      const top = bridge.aiFloorMeta?.(1)?.[0];
+      const tok = bridge.floorToken?.() || "";
+      if (tok) w._floorToken = tok;
+      if (!top) return;
+      w._floorId = top.id;
+      w._floorKey = top.key;
+      const ring = readFloorRing(w.chatId).filter(x => x.key !== top.key && x.id <= top.id);
+      ring.push({ key: top.key, id: top.id, index: top.index, savedAt: Date.now(), world: E.deepClone(w) });
+      writeFloorRing(w.chatId, ring);
+    }
+    function findFloorRingSnapshot(id, floors = []) {
+      if (!floors.length) return null;
+      const ring = readFloorRing(id);
+      if (!ring.length) return null;
+      const maxId = floors[0].id;
+      // 优先精确匹配 (楼层号 + Swipe + 正文哈希)，其次匹配不超过当前顶楼的最近楼层快照
+      for (const fl of floors) {
+        const exact = ring.find(x => x.key === fl.key);
+        if (exact) return exact;
+      }
+      for (const fl of floors) {
+        const byId = ring.slice().reverse().find(x => x.id === fl.id && x.id <= maxId);
+        if (byId) return byId;
+      }
+      return null;
+    }
     function readWorld(id = bridge.getChatId()) {
       try {
         const raw = win.localStorage.getItem(E.STORAGE_PREFIX + id);
@@ -719,7 +769,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.7";
+    const CURRENT_VERSION = "5.1.8";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -755,19 +805,49 @@ const AETHER_UI_MODULE = (() => {
       if (isDormantCard()) { render(true); return; }
       const job = (async () => {
         let restored;
+        let restoredFromFloor = false;
         const valid = () => !disposed && !cleaning && version === session && bridge.getChatId() === id;
         while (valid() && mirroring() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
         if (!valid()) return;
+        const floors = bridge.aiFloorMeta?.(40) || [];
+        const topFloor = floors[0] || null;
+        const curToken = bridge.floorToken?.() || "";
         if (mirroring()) {
           try {
             const a = await bridge.readFloorArchive?.();
-            if (a?.world) restored = E.restoreWorld(a.world, id, true);
-          } catch (_) { /* 尝试本机旧档，仍需经过同一份验证。 */ }
+            if (a?.world) { restored = E.restoreWorld(a.world, id, true); restoredFromFloor = true; }
+          } catch (_) { /* 尝试本机楼层快照环或旧档，仍需经过同一份验证。 */ }
         }
         if (!valid()) return;
-        live = restored || readWorld(id);
+        if (!restored && floors.length) {
+          const ringHit = findFloorRingSnapshot(id, floors);
+          if (ringHit?.world) { restored = E.restoreWorld(ringHit.world, id, true); restoredFromFloor = true; }
+        }
+        if (!valid()) return;
+        if (!restored) {
+          const flat = readWorld(id);
+          const flatFloorId = Number(flat?._floorId);
+          // 若已删楼退回到早于本机已知最早快照之前的楼层，绝不把被删除的未来楼层档案重新盖回旧楼！
+          if (topFloor && Number.isFinite(flatFloorId) && flatFloorId > topFloor.id) {
+            restored = D.createFreshWorldState(id);
+            restoredFromFloor = true;
+          } else {
+            restored = flat;
+          }
+        }
+        live = restored;
         E.sanitizeWorldData(live);
-        if (restored) { storageWarning = ""; persist(live); }
+        if (curToken) live._floorToken = curToken;
+        if (topFloor) {
+          live._floorId = topFloor.id;
+          live._floorKey = topFloor.key;
+          const pruned = readFloorRing(id).filter(x => x.id <= topFloor.id);
+          writeFloorRing(id, pruned);
+        }
+        if (restoredFromFloor) {
+          storageWarning = "";
+          try { win.localStorage.setItem(E.STORAGE_PREFIX + live.chatId, JSON.stringify(live)); } catch (_) {}
+        }
       })();
       loading = job;
       await job;
@@ -776,7 +856,7 @@ const AETHER_UI_MODULE = (() => {
       if (disposed || cleaning || version !== session) return;
       await safeSyncMvu();
       if (disposed || cleaning || version !== session) return;
-      refreshPrompt();
+      refreshPrompt(true);
       render(true);
     }
     doc.getElementById(ROOT_ID)?.remove();
@@ -1077,7 +1157,10 @@ const AETHER_UI_MODULE = (() => {
     function persist(w = world()) {
       w.updatedAt = Date.now();
       if (w !== live || storageWarning || cleaning || disposed) return;
-      try { win.localStorage.setItem(E.STORAGE_PREFIX + w.chatId, JSON.stringify(w)); }
+      try {
+        saveFloorSnapshot(w);
+        win.localStorage.setItem(E.STORAGE_PREFIX + w.chatId, JSON.stringify(w));
+      }
       catch (_) { toast("本地空间不足，进度暂存于内存，请导出备份。"); }
     }
     function compile(w) {
@@ -2933,8 +3016,19 @@ const AETHER_UI_MODULE = (() => {
       if (ui.sheet) renderSheet();
       renderStoryBar();
     }
+    function syncFloorDriftIfNeeded() {
+      if (disposed || sandbox() || bridge.preview || loading || cleaning) return false;
+      const curTok = bridge.floorToken?.() || "";
+      if (!curTok || !live._floorToken || curTok === live._floorToken) return false;
+      // 检测到楼层增删或 Swipe 切换而事件漏触发时，立刻按当前楼层回滚对齐
+      clearTimeout(syncDelay); clearTimeout(autoTimer); pendingReplies.clear();
+      task++; session++; busy(""); ui.cueInFlight = ""; ui.recentStat = {};
+      loadWorld();
+      return true;
+    }
     function openPanel() {
       if (disposed || ui.open) return;
+      syncFloorDriftIfNeeded();
       opener = doc.activeElement;
       ui.open = true;
       viewport();
@@ -4640,6 +4734,7 @@ const AETHER_UI_MODULE = (() => {
       },
       handleGenerationStart() {
         if (disposed || sandbox() || isDormantCard()) return;
+        syncFloorDriftIfNeeded();
         generation = { session, before: bridge.latestReplyKey?.() || "" };
         refreshPrompt(true);
         ui.cueInFlight = appliedPacket || bridge.bookActive() ? receipt.cueId : "";

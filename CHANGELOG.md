@@ -1,5 +1,12 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》更新记录（Changelog）
 
+## v5.1.8
+
+- **彻底修复「删除楼层 / 切 Swipe 后不回滚到上一楼状态」**：
+  - **扩大楼层回溯范围 + 优先直读楼层变量**：`readFloorArchive()` 扫描范围从仅最后 3 层扩大至最近 **40 层** AI 楼，且优先读取 `updateVariablesWith` 写入的 `getVariables` 权威楼层变量（并兼容 `Mvu.getMvuData` 与 `getChatMessages`）；
+  - **新增本机「按楼层号 + Swipe 哈希」双保险快照环**：每次保存同步在本地保存最近 10 层楼层快照，即使在纯内存模式（`inject`）或某楼层变量被其他脚本跳过时，删楼后也能 100% 精准回滚到上一楼的准确状态；若删楼退回到早于最早快照之前，绝不再把被删未来楼层的旧缓存重新盖回旧楼；
+  - **事件防抖 + 双通道监听 + 打开面板/开麦前漂移兜底**：给 `MESSAGE_DELETED / MESSAGE_SWIPED / MESSAGE_EDITED` 加上 110ms 防抖防止连删多楼时竞态中止回滚，同时直挂 SillyTavern 原生 `eventSource`；并且打开面板或开始下一轮生成前自动比对 `floorToken`，就算酒馆某版本漏发删楼事件也能瞬间自动回滚并刷新世界书。
+
 ## v5.1.7
 
 - **原生世界书自然触发引擎（彻底去插件味、告别强行拍脸刷怪）**：

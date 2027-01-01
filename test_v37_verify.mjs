@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.7" && verJson.tag === "v5.1.7" && E.compareSemver("5.1.8", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.8" && verJson.tag === "v5.1.8" && E.compareSemver("5.1.9", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.7" && bundled.includes('CURRENT_VERSION = "5.1.7"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.8" && bundled.includes('CURRENT_VERSION = "5.1.8"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1061,12 +1061,12 @@ const dedicatedHost = mockTavern({ autoCheckUpdate: false }, true, () => {}, ({ 
     Mvu: { getMvuData: stat, events: { VARIABLE_UPDATE_STARTED: "mvu_start", VARIABLE_UPDATE_ENDED: "mvu_end" }, isDuringExtraAnalysis: () => false },
     getVariables: stat,
     updateVariablesWith: (fn, opt) => { const next = fn(stat(opt)); floors.set(opt.message_id, next); return next; },
-    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.7"] }),
+    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.8"] }),
     getChatWorldbookName: () => "",
     getGlobalWorldbookNames: () => [],
-    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.7" ? dedicatedEntries : primaryOrig,
+    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.8" ? dedicatedEntries : primaryOrig,
     updateWorldbookWith: async (name, fn) => {
-      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.7", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
+      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.8", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
       dedicatedEntries = await fn(dedicatedEntries);
       return dedicatedEntries;
     },
@@ -1284,4 +1284,49 @@ assert(advLorePrompt16.userPrompt.includes("角色卡本体") && advLorePrompt16
   "生成强敌时完整送入角色卡本体 + 全部国家政权详卷 + 全量世界书角色与历史词条，绝不漏读设定");
 
 console.log("[PASS] 16. 原生绿灯自然触发（风声潜伏→正面现身）、去插件味世界书、大变局自动酝酿风声、总览同步与跨时代信息差");
-console.log("\nALL 16 v5.1.7 VERIFICATION SUITES PASSED!");
+
+// ===== 17. 删除楼层精准回滚到上一楼状态（楼层变量镜像 + 本机楼层快照环双保险 + 漏发事件漂移兜底）=====
+let rbChat = null;
+const rbHost = mockTavern({ autoCheckUpdate: false, promptMode: "inject" }, false, () => {}, ({ st, chat }) => {
+  rbChat = chat;
+  chat.length = 0;
+  chat.push({ is_user: true, mes: "开局进城" });
+  chat.push({ is_user: false, mes: "复兴488年8月1日，白焰港一片宁静。", swipe_id: 0 });
+});
+await rbHost.flush();
+// 在第 1 楼保存基础状态（无强敌）
+rbHost.click("open");
+rbHost.click("record");
+rbHost.submit("record", { title: "一楼初始记录", year: 488, official: "白焰港风平浪静。" });
+await rbHost.flush();
+assert(rbHost.saved().chronicle.some(e => e.title === "一楼初始记录") && !rbHost.saved().temporalAdversaries.length,
+  "第 1 楼状态已写入楼层快照环");
+// 推进到第 3 楼并新增一名强敌与新事件
+rbChat.push({ is_user: true, mes: "继续前行" });
+rbChat.push({ is_user: false, mes: "复兴488年8月5日，东海异变突生。", swipe_id: 0 });
+rbHost.submit("spawn-adv", { origin: "past", eventId: "era_inv2", polityId: "solentis", useAi: false });
+await rbHost.flush();
+assert(rbHost.saved().temporalAdversaries.length === 1, "第 3 楼成功新增时空强敌");
+// 模拟在纯内存模式（无楼层变量！）下删除第 2、3 楼并连发两次 message_deleted（不依赖楼层变量也必须回滚！）
+rbChat.length = 2;
+rbHost.emit("message_deleted");
+rbHost.emit("message_deleted");
+await new Promise(r => setTimeout(r, 180));
+await rbHost.flush();
+assert(rbHost.saved().temporalAdversaries.length === 0 && rbHost.saved().chronicle.some(e => e.title === "一楼初始记录"),
+  "连删楼层后（即使无楼层变量镜像的纯内存模式）也精准回滚至第 1 楼状态，已删楼层强敌彻底清除");
+// 模拟酒馆静默删楼且漏发 message_deleted 事件：重新点开面板时自动检测 floorToken 漂移并回滚！
+rbChat.push({ is_user: true, mes: "又发一楼" });
+rbChat.push({ is_user: false, mes: "新楼层内容。", swipe_id: 0 });
+rbHost.submit("spawn-adv", { origin: "future", futureYear: 510, polityId: "solentis", useAi: false });
+await rbHost.flush();
+assert(rbHost.saved().temporalAdversaries.length === 1, "新楼层再次生成强敌");
+rbHost.click("close");
+rbChat.length = 2; // 静默删楼，不触发任何事件！
+rbHost.click("open");
+await rbHost.flush();
+assert(rbHost.saved().temporalAdversaries.length === 0, "即便酒馆漏发 message_deleted 事件，打开面板时也能瞬间检测到楼层漂移并自动回滚到上一楼");
+rbHost.win.__aetherChronicleDispose();
+
+console.log("[PASS] 17. 删除楼层精准回滚到上一楼状态（40层楼层镜像 + 本机楼层快照环双保险 + 防抖与漂移兜底）");
+console.log("\nALL 17 v5.1.8 VERIFICATION SUITES PASSED!");
