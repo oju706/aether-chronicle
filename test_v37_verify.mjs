@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.2.0" && verJson.tag === "v5.2.0" && E.compareSemver("5.2.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.2.1" && verJson.tag === "v5.2.1" && E.compareSemver("5.2.2", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.2.0" && bundled.includes('CURRENT_VERSION = "5.2.0"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.2.1" && bundled.includes('CURRENT_VERSION = "5.2.1"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1253,8 +1253,8 @@ const wOrg = world41();
 wOrg.archiveInitialized = true;
 wOrg.divergencePct = 42;
 wOrg.autoProgress = { turns: 8, lastReply: "" };
-const orgPrompt = E.buildArchivePrompts(wOrg, { recent: "大陆局势剧变。" }, { autoWorldEvents: true });
-assert(orgPrompt.systemPrompt.includes("organicRumor"), "高偏离度且无活跃来敌时副 API 提示词自然开放克制的 organicRumor 酝酿槽");
+const orgPrompt = E.buildArchivePrompts(wOrg, { recent: "大陆局势剧变。" }, { autoWorldEvents: true, rng: () => 0.1 });
+assert(orgPrompt.systemPrompt.includes("organicRumor"), "高偏离度且命中随机数门控时副 API 提示词自然开放克制的 organicRumor 酝酿槽");
 E.applyMidgameRebuild(wOrg, {
   hasMajorChange: true,
   organicRumor: { origin: "past", name: "霜戟旧卫·瓦伦", polityId: "solentis", race: "古人类", tier: "四阶", rumorHook: "港口酒馆近来传言，北礁灯塔外每逢大雾便有身披古旧霜甲的孤影驻足。", characterSetting: "沉静冷峻的旧纪元重甲骑士。", subjectiveMemory: "记忆仍停留在数百年前的北境守望之夜。", actionGoal: "寻找旧盟誓碑的残片。", observableAnomaly: "长戟霜纹在近海咸风中偶有微弱回响。" }
@@ -1654,5 +1654,34 @@ assert(!mvuHost20.state.floors.get(1)?.stat_data?.事件?.虚海纪年任务 &&
   "时空任务结案后自动清理 stat_data.事件.虚海纪年任务 与双条目世界书，恢复 0 占用");
 mvuHost20.win.__aetherChronicleDispose();
 
-console.log("[PASS] 20. 原卡 MVU 时空变量任务（2条并发）+ 敌友中立与隔空4形态 + 未来互动星轨图 + MVU/正文出场即时同步全通过");
-console.log("\nALL 20 v5.2.0 VERIFICATION SUITES PASSED!");
+// 20H. 随机数概率门控 × 随剧情自然引出跨时代友军/中立/敌对（不每轮乱刷 + 0 额外 API + 自动建立彼岸牵制线）
+const wRoll = world41();
+wRoll.archiveInitialized = true;
+wRoll.divergencePct = 40;
+wRoll.autoProgress = { turns: 8, lastReply: "" };
+const missRoll = E.rollOrganicTemporalEvent(wRoll, { autoWorldEvents: true, rng: () => 0.9 });
+assert(!missRoll.triggered && missRoll.reason === "roll_miss", "未命中克制概率骰子时静默跳过，绝不每轮乱刷");
+const pMiss = E.buildArchivePrompts(wRoll, { recent: "普通日常。" }, { autoWorldEvents: true, rng: () => 0.9 });
+assert(!pMiss.systemPrompt.includes("organicRumor"), "未摇中概率时提示词不开放 organicRumor 槽，省 Token 且零骚扰");
+// 已有 1 条敌对危机推进至第 2 幕后，随机数抽中友军呼应并顺着常规同步 0 额外 API 自然引出跨时代友军！
+const hostAdv20 = E.spawnTemporalAdversary(wRoll, "future", { stance: "hostile", presenceMode: "echo", futureYear: 515, polityId: "lusentia", name: "蚀星统领·科尔" });
+E.interactTemporalFigure(wRoll, hostAdv20.id, "advance_stage");
+const allyRoll = E.rollOrganicTemporalEvent(wRoll, { autoWorldEvents: true, rng: () => 0.1 });
+assert(allyRoll.triggered && allyRoll.pool === "ally_counter" && allyRoll.stance === "ally" && allyRoll.presenceMode === "echo",
+  "敌对危机推进中且命中随机数时，按权重抽中「跨时代友军 · 隔空回响」");
+const pAllyAuto = E.buildArchivePrompts(wRoll, { recent: "我们在港口追查蚀星统领的暗线。" }, { autoWorldEvents: true, organicRoll: allyRoll });
+assert(pAllyAuto.systemPrompt.includes("organicRumor") && pAllyAuto.systemPrompt.includes("友军") && pAllyAuto.systemPrompt.includes("隔空回响"),
+  "常规同步提示词直接携带随机数抽定的友军隔空呼应槽（0 额外 API 请求）");
+E.applyMidgameRebuild(wRoll, {
+  hasMajorChange: true,
+  organicRumor: { origin: "future", stance: "ally", presenceMode: "echo", name: "星环密使·希拉", polityId: "lusentia", race: "精灵", tier: "三阶巅峰", rumorHook: "城防钟楼下出现一枚散发星砂微光的银片残图。", characterSetting: "沉着克制的跨时联络者。", subjectiveMemory: "在未来苦撑防线。", actionGoal: "传递残图牵制蚀星统领。", observableAnomaly: "银片靠近敌意波动时会轻颤。" }
+}, "每回合自动更新", false, { recent: "追查暗线。", ai: true, autoWorldEvents: true });
+const activeAfterAuto = wRoll.temporalAdversaries.filter(a => a.status === "active");
+const autoAlly = activeAfterAuto.find(a => a.name === "星环密使·希拉");
+assert(activeAfterAuto.length === 2 && autoAlly && autoAlly.stance === "ally" && autoAlly.presenceMode === "echo" && autoAlly.counterTargetId === hostAdv20.id,
+  "常规同步顺带自然引出跨时代友军并自动与场上敌对者建立彼岸牵制连线");
+assert(!E.rollOrganicTemporalEvent(wRoll, { autoWorldEvents: true, rng: () => 0.01 }).triggered,
+  "达到 2 条并发上限后随机数门控自动闭闸，绝不突破上限");
+
+console.log("[PASS] 20. 原卡 MVU 时空变量任务（2条并发）+ 敌友中立与隔空4形态 + 随机数随剧情自然引出 + 未来互动星轨图 + MVU/正文出场即时同步全通过");
+console.log("\nALL 20 v5.2.1 VERIFICATION SUITES PASSED!");

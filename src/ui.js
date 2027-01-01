@@ -815,7 +815,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.2.0";
+    const CURRENT_VERSION = "5.2.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -2212,17 +2212,21 @@ const AETHER_UI_MODULE = (() => {
         </article>`;
       };
 
-      const spawnBar = `<div class="toolbar" style="margin-bottom:10px">
-        ${act("spawn-adv", "引出敌对来客", "swords", "future|hostile", "btn danger", capFull ? "disabled" : "")}
-        ${act("spawn-adv", "结识跨时代友军", "shield", "future|ally", "btn primary", capFull ? "disabled" : "")}
-        ${act("spawn-adv", "引入摇摆中立者", "hour", "past|neutral", "btn", capFull ? "disabled" : "")}
-      </div>`;
+      const autoOn = settings.autoWorldEvents !== false;
+      const directorDrawer = `<details style="margin-top:10px"><summary>导演工具 · 手动自定义引入时空任务（平时随剧情自动引出，无需手填）${icon("down")}</summary>
+        <p class="hint" style="margin:8px 0">默认开启「随剧情自动酝酿」后，大变局或敌对危机发酵时会顺着每回合同步自然引出友军/中立/敌对事件（克制冷却，绝不每轮乱刷，0 额外 API 请求）。只有想亲自指定某位角色或年份时，才需使用下方手动入口：</p>
+        <div class="toolbar">
+          ${act("spawn-adv", "手动引出敌对来客", "swords", "future|hostile", "btn danger", capFull ? "disabled" : "")}
+          ${act("spawn-adv", "手动结识跨时代友军", "shield", "future|ally", "btn primary", capFull ? "disabled" : "")}
+          ${act("spawn-adv", "手动引入摇摆中立者", "hour", "past|neutral", "btn", capFull ? "disabled" : "")}
+        </div>
+      </details>`;
 
       return heading(`未来互动星轨图 · 原卡 MVU 时空任务 (${activeList.length} / ${E.MAX_ACTIVE_TEMPORAL_QUESTS || 2})`, "rift") +
-        `<p class="hint">与《任务助手》同款原卡 MVU 变量任务（隔离在 <code>stat_data.事件.虚海纪年任务</code>，最多 2 条并发，无任务 0 占用）。跨时代人物分敌对 / 友军 / 中立，支持「观测 / 隔空 / 代理 / 降临」4 形态——人不必非要来现世，在现世改制或借助友军即可反噬彼岸！</p>` +
-        spawnBar +
+        `<p class="hint">与《任务助手》同款原卡 MVU 变量任务（隔离在 <code>stat_data.事件.虚海纪年任务</code>，最多 2 条并发，无任务 0 占用）。${autoOn ? "当前已开启「随剧情自然引出」：日常平稳保持静默，重大变局或敌对危机发酵时将顺着正文自然浮现隔空信物、跨时代友军或新动向（0 额外 API 调用）。" : "当前已关闭自动酝酿，可在设置重新开启或展开下方导演工具手动安排。"}</p>` +
         `<div class="pano-wrap fit" style="margin-bottom:14px">${orbitSvg}</div>` +
-        (orderedActive.length ? orderedActive.map(renderCard).join("") : `<p class="empty">当前虚海平静（0 / 2 活跃任务）。可从上方新建一条跨时代友军协力线、敌对危机或摇摆观察者，立即点亮互动星轨图！</p>`) +
+        (orderedActive.length ? orderedActive.map(renderCard).join("") : `<p class="empty">当前虚海平静（0 / 2 活跃任务）。正常游玩推进剧情即可在大变局或危机中自然触发跨时代风声与友军呼应，无需手动填表。</p>`) +
+        directorDrawer +
         (doneList.length ? `<details style="margin-top:10px"><summary>已结案的时空任务档案 (${doneList.length})${icon("down")}</summary>${doneList.map(a => `<div class="inset"><b>${esc(a.name)}</b>（${esc(E.TEMPORAL_STANCES[a.stance]?.label || "敌对")} · ${a.origin === "past" ? "过去" : "未来"} · ${esc(a.arrivalDateLabel)} · ${a.status === "allied" ? "跨时结盟" : a.status === "dissolved" ? "隔空瓦解" : a.status === "reconciled" ? "已归附现世" : a.status === "defeated" ? "已被击败" : "已平息"}）\n${esc(a.resolution || a.normalHistory)}</div>`).join("")}</details>` : "");
     }
 
@@ -2643,6 +2647,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v5.2.1</b> · 跨时代友军/中立/敌对全面升级为「随剧情自然引出（克制冷却，0 额外 API 调用）」：敌对危机发酵时顺着常规同步自然浮现跨时代友军或摇摆观察者的隔空信物/残图并自动建立彼岸牵制线，日常平稳保持静默绝不每轮乱刷；手动定制退居折叠「导演工具」且默认 0 API 秒出（按需勾选才调用 AI 润色）。</div>
             <div><b>v5.2.0</b> · ① 原卡 MVU 时空变量任务体系（与任务助手同款 [mvu_plot]+[mvu_update] JSON Patch，写入隔离键 stat_data.事件.虚海纪年任务，最多 2 条并发，无任务 0 占用）；② 跨时代人物升级为敌对/友军/中立动态阵营 + 观测/隔空/代理/降临 4 形态（人不必来现世即可隔空援助、现世断根基反噬与隔空瓦解）；③ 新增双端自适应「未来互动星轨图」SVG；④ 彻底修复 MVU 在场角色与正文 {角色名}(状态) 出场不同步。</div>
             <div><b>v5.1.11</b> · ① 新增「API 调用与本楼记载」顶部轻量实时提示胶囊（开始调用 API、本楼已记载摘要、无新变局与失败降级均即时透明提示，悬浮球同步脉动，设置中可一键开关）；② 全链路秒开与性能优化：云端热更新外壳升级为本地缓存 0ms 秒开 + 后台并行竞速追更、世界书 60 秒内存复用缓存、轻量化楼层快照环与视图节流，彻底解决打开加载慢与保存卡顿。</div>
             <div><b>v5.1.10</b> · 新增多插件生态礼让与宏观优势协同（0 写入 stat_data）：自动跳过群像助手/任务助手等外部 EJS 脚本词条，战斗/主线/100档羁绊与终局自动静默礼让；与群像助手/任务助手精准分工，并将已改写国政/领主格局反哺至活跃人物所在地，同时将群像与任务引发的大变局自动升格入编年正史。</div>
@@ -3057,7 +3062,7 @@ const AETHER_UI_MODULE = (() => {
             field("advName", "人物姓名（选填，留空自动生成）", "", initStance === "ally" ? "例如：星轨守望者·伊芙琳" : initStance === "neutral" ? "例如：时砂鉴物师·马库斯" : "例如：苍银猎手·西尔维斯特") +
             field("customNormal", "正常历史 / 所属未来走向（选填，留空自动生成）", "", "说明未偏离的正常历史或未来走向", "textarea") +
             field("customCause", "联络 / 变异 / 逆流缘由（选填，留空自动生成）", "", "说明为何与现世产生跨时代交汇", "textarea") +
-            (apiReady() ? `<label class="archive-check"><input type="checkbox" name="useAi" checked>使用当前 AI 模型深度润色档案（关闭则 0 API 秒出）</label>` : ""),
+            (apiReady() ? `<label class="archive-check"><input type="checkbox" name="useAi">额外调用一次 AI 深度润色档案（默认不勾选，0 额外 API 秒出）</label>` : ""),
             "开启这条 MVU 时空变量任务")];
         }
         case "reconcile-adv": {

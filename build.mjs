@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "5.2.0";
+const VERSION = "5.2.1";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 原卡 MVU 时空变量任务体系（[mvu_plot]+[mvu_update] JSON Patch，写入隔离键 stat_data.事件.虚海纪年任务，最多2条并发，无任务0占用）+ 友军/中立/敌对动态阵营与隔空4形态 + 未来互动星轨图 SVG + MVU 在场与正文出场实时同步。`,
+  notes: `${TAG} · 跨时代友军/中立/敌对改为「概率随机数门控 + 随剧情自然引出」（0 额外 API 调用、绝不每轮乱刷），敌对危机发酵时自动按权重概率抽中跨时代友军或中立观察者隔空呼应；手动定制退居折叠导演工具且默认 0 API 秒出。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
