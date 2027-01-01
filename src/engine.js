@@ -137,28 +137,46 @@ const AETHER_ENGINE_MODULE = (() => {
             cur.locations = Array.from(new Set([...(cur.locations || []), ...(canon.locations || [])]));
           }
         }
+        // 无损补齐 10 国下辖城市 / 公国领 / 要塞与领主体系（已有则保留玩家改动，缺失则按原典补齐）
+        const canonSets = AETHER_DATA_MODULE?.INITIAL_SETTLEMENTS_BY_POLITY?.[canon.id] || canon.settlements || [];
+        if (!Array.isArray(cur.settlements) || !cur.settlements.length) {
+          cur.settlements = deepClone(canonSets);
+        } else if (canonSets.length) {
+          const existingSetIds = new Set(cur.settlements.map(s => s?.id));
+          const existingSetNames = new Set(cur.settlements.map(s => String(s?.name || "").trim()));
+          for (const cs of canonSets) {
+            if (!existingSetIds.has(cs.id) && !existingSetNames.has(cs.name)) {
+              cur.settlements.push(deepClone(cs));
+            }
+          }
+        }
       }
     }
-    // 无损升级/补全数千年原典编年史：保留玩家全部亲历正史，仅按 id 补齐或充实原典前史条目！
+    // 无损升级/补全数千年原典编年史：保留玩家全部亲历正史，仅按 id 补齐或充实原典前史条目与因果技能树连线！
     if (Array.isArray(world.chronicle) && Array.isArray(AETHER_DATA_MODULE?.OFFICIAL_PREHISTORY)) {
       const byEvId = new Map(world.chronicle.map(e => [e.id, e]));
       for (const seed of AETHER_DATA_MODULE.OFFICIAL_PREHISTORY) {
         const cur = byEvId.get(seed.id);
         if (!cur) {
           world.chronicle.push(deepClone(seed));
-        } else if (cur.isCanonicalSeed && !cur.userExpanded) {
-          const curBody = String(cur.summary || cur.views?.official || "");
-          const seedBody = String(seed.summary || seed.views?.official || "");
-          if (seedBody.length > curBody.length + 20) {
-            cur.dateLabel = seed.dateLabel;
-            cur.eraName = seed.eraName;
-            cur.title = seed.title;
-            cur.level = seed.level;
-            cur.polityIds = deepClone(seed.polityIds || []);
-            cur.loreAnchor = seed.loreAnchor || "";
-            cur.summary = seed.summary || "";
-            cur.aftermath = seed.aftermath || "";
-            cur.views = deepClone(seed.views);
+        } else if (cur.isCanonicalSeed) {
+          cur.eraTier = seed.eraTier;
+          cur.branchTrack = seed.branchTrack || "trunk";
+          cur.parentIds = deepClone(seed.parentIds || []);
+          if (!cur.userExpanded) {
+            const curBody = String(cur.summary || cur.views?.official || "");
+            const seedBody = String(seed.summary || seed.views?.official || "");
+            if (seedBody.length > curBody.length + 20) {
+              cur.dateLabel = seed.dateLabel;
+              cur.eraName = seed.eraName;
+              cur.title = seed.title;
+              cur.level = seed.level;
+              cur.polityIds = deepClone(seed.polityIds || []);
+              cur.loreAnchor = seed.loreAnchor || "";
+              cur.summary = seed.summary || "";
+              cur.aftermath = seed.aftermath || "";
+              cur.views = deepClone(seed.views);
+            }
           }
         }
       }
@@ -779,6 +797,19 @@ const AETHER_ENGINE_MODULE = (() => {
       if (localFigs.length) {
         sceneLines.push(`属地代表人物：${localFigs.map(c => `${c.name}（${c.currentHistoricalTitle || c.initialSetting}）`).join("；")}`);
       }
+      // 精准狙击当前落脚的下级城邦与领主（其余 40+ 座城邦静默占 0 Token！）
+      const activeSetHit = resolveActiveSettlement(world, runtimeCtx.currentLocation || world.currentLocation || "", recentCorpus);
+      if (activeSetHit && activeSetHit.settlement) {
+        const st = activeSetHit.settlement;
+        sceneLines.push(`当前落脚城邦/领地：${st.name}（${st.kind} · 隶属${activeSetHit.polity.name}）｜现任领主/掌权：${st.lord}（${st.lordTitle || st.house || "地方执政"}）｜繁荣${st.prosperity}/驻军${st.garrison}/治安${st.order}｜特色：${st.specialty}${st.rumor ? "｜当地暗流：" + st.rumor : ""}`);
+      }
+      if (standard && Array.isArray(localPolity.settlements) && localPolity.settlements.length > 1) {
+        const peers = localPolity.settlements
+          .filter(s => s && s.id !== activeSetHit?.settlement?.id)
+          .slice(0, deep ? 5 : 3)
+          .map(s => `${s.name}(${s.lord})`).join("、");
+        if (peers) sceneLines.push(`该国其他下辖重镇与领主：${peers}`);
+      }
       const facets = (localPolity.ambientFacets || []).filter(Boolean).slice(0, deep ? 3 : 2);
       if (facets.length) sceneLines.push(`街头日常风貌：${facets.join(" ")}`);
       const dipTxt = diplomacyLineFor(localPolity.id);
@@ -788,7 +819,7 @@ const AETHER_ENGINE_MODULE = (() => {
       if (compact) {
         tryAddBlock("L1·当前场景与风貌", sceneLines.slice(0, 2).join(" "), "P0", true, Math.floor(budget * 0.34));
       } else {
-        packXmlSection("L1·当前场景聚光灯", "current_scene", sceneLines, "P0", 7, standard ? 0.26 : 0.35);
+        packXmlSection("L1·当前场景聚光灯", "current_scene", sceneLines, "P0", 9, standard ? 0.28 : 0.36);
       }
     }
 
@@ -2207,12 +2238,29 @@ const AETHER_ENGINE_MODULE = (() => {
     const mainSummary = String(parsed.summary || parsed.officialView || parsed.title || "").trim();
     const aftermathNote = String(parsed.aftermath || "").trim();
     const loreAnchor = String(parsed.loreAnchor || "").trim();
+    // 自动计算因果技能树前置节点：优先使用 AI 指定的 parentEventId，否则自动挂接到最近一条同政权事件或复兴488命运交汇点！
+    let parentIds = [];
+    if (Array.isArray(parsed.parentIds) && parsed.parentIds.length) {
+      parentIds = parsed.parentIds.filter(pid => (world.chronicle || []).some(e => e.id === pid));
+    } else if (parsed.parentEventId && (world.chronicle || []).some(e => e.id === parsed.parentEventId)) {
+      parentIds = [parsed.parentEventId];
+    }
+    if (!parentIds.length) {
+      const prevPlayer = (world.chronicle || []).slice().reverse().find(e =>
+        !e.isCanonicalSeed && (touchedPolities.length ? (e.polityIds || []).some(pid => touchedPolities.includes(pid)) : true)
+      );
+      if (prevPlayer) parentIds = [prevPlayer.id];
+      else if ((world.chronicle || []).some(e => e.id === "era_488")) parentIds = ["era_488"];
+      else if ((world.chronicle || []).length) parentIds = [world.chronicle.at(-1).id];
+    }
     const ev = {
       id: evId,
       year: world.currentYear || 488,
       dateLabel: world.currentDateLabel || "复兴纪元 488 年",
       eraName: world.currentEraName,
       planeId: parsed.planeId || world.currentPlaneId || "astaria",
+      parentIds,
+      branchTrack: parsed.level === "位面级" ? "arcane" : (touchedPolities.length ? "realm" : "trunk"),
       title: String(parsed.title || "无名时代变局").trim(),
       level: ["地域级", "大陆级", "位面级"].includes(parsed.level) ? parsed.level : "大陆级",
       polityIds: touchedPolities,
@@ -4803,6 +4851,262 @@ const AETHER_ENGINE_MODULE = (() => {
     return Boolean(String(settings?.apiBaseUrl || "").trim() && String(settings?.apiModel || "").trim());
   }
 
+  // ===== v4.0.0：下级城邦/领地与领主全玩法引擎 + 零点击智能落脚雷达 + 历史因果技能树引擎 =====
+  function resolveActiveSettlement(world, locationText = "", recentText = "") {
+    const loc = String(locationText || world?.currentLocation || "").trim();
+    const rec = String(recentText || "").slice(-1200);
+    const pols = world?.polities || [];
+    const tokensOf = (s) => {
+      const raw = String(s?.name || "").trim();
+      if (!raw) return [];
+      const clean = raw.replace(/[（(][^）)]*[）)]/g, "").trim();
+      const inner = (raw.match(/[（(]([^）)]+)[）)]/) || [])[1] || "";
+      return Array.from(new Set([raw, clean, ...clean.split(/[\/、·\s]+/), ...inner.split(/[\/、·\s]+/)].map(x => x.trim()).filter(x => x.length >= 2)));
+    };
+    // 1. 优先精确命中当前地点字符串中的某座下辖城邦/要塞/领地
+    for (const pol of pols) {
+      for (const st of (pol.settlements || [])) {
+        const kws = tokensOf(st);
+        if (loc && kws.some(k => loc.includes(k))) {
+          return { polity: pol, settlement: st, exact: true, matchVia: "当前地点" };
+        }
+      }
+    }
+    // 2. 其次扫描最新上下文中提及的下辖城邦或领主名
+    if (rec) {
+      for (const pol of pols) {
+        for (const st of (pol.settlements || [])) {
+          const kws = tokensOf(st);
+          const lordKey = String(st.lord || "").split(/[·\s\/&]/)[0].trim();
+          if (kws.some(k => rec.includes(k)) || (lordKey.length >= 2 && rec.includes(lordKey))) {
+            return { polity: pol, settlement: st, exact: true, matchVia: "最新正文" };
+          }
+        }
+      }
+    }
+    // 3. 退而求其次：命中所属国家，返回该国首都/首座重镇作概览
+    const hitPol = pols.find(p => loc && [p.name, p.originalName, ...(p.locations || [])].some(k => k && k.length >= 2 && loc.includes(k)));
+    if (hitPol && hitPol.settlements?.length) {
+      return { polity: hitPol, settlement: hitPol.settlements[0], exact: false, matchVia: "所属国家首都" };
+    }
+    return null;
+  }
+
+  function applySettlementAction(world, polityId, settlementId, actionKind, payload = {}) {
+    const pol = (world.polities || []).find(p => p.id === polityId);
+    if (!pol || !Array.isArray(pol.settlements)) return null;
+    const st = pol.settlements.find(s => s.id === settlementId);
+    if (!st) return null;
+    if (actionKind === "invest") {
+      st.prosperity = clamp((st.prosperity || 70) + 8, 10, 100);
+      st.order = clamp((st.order || 70) + 4, 10, 100);
+      st.status = "兴建繁荣";
+      st.rumor = `${st.name}近期获得大笔资本与基建投入，商坊工地昼夜灯火通明。`;
+      pol.stability = clamp((pol.stability || 70) + 2, 10, 100);
+      appendPolityHistory(world, pol.id, `${st.name}大兴商贸基建，地方繁荣跃升至 ${st.prosperity}`);
+      world.updatedAt = Date.now();
+      return { summary: `已投资兴建「${st.name}」（繁荣 ${st.prosperity} · 治安 ${st.order}）`, settlement: st };
+    }
+    if (actionKind === "fortify") {
+      st.garrison = clamp((st.garrison || 70) + 10, 10, 100);
+      st.order = clamp((st.order || 70) + 3, 10, 100);
+      st.status = "重兵戒备";
+      st.rumor = `${st.lord}下令加固${st.name}城防并扩编守军，往来商旅盘查骤严。`;
+      pol.power = clamp((pol.power || 70) + 2, 10, 100);
+      appendPolityHistory(world, pol.id, `${st.name}整军备战扩充城防，驻军防卫升至 ${st.garrison}`);
+      world.updatedAt = Date.now();
+      return { summary: `已扩军设防「${st.name}」（驻军 ${st.garrison} · 本国国力+2）`, settlement: st };
+    }
+    if (actionKind === "intrigue") {
+      st.order = clamp((st.order || 70) - 10, 5, 100);
+      st.status = "暗流蠢动";
+      st.rumor = `有人暗中在${st.name}收买眼线并散播不利于「${st.lord}」的秘闻，地方派系隐现裂痕。`;
+      world.directorCues ||= [];
+      world.directorCues.unshift({
+        id: uid("cue"),
+        text: `地方暗流·【${pol.name} · ${st.name}】：暗线已在城内悄然撬动领主「${st.lord}」的根基（当前治安 ${st.order}），酒馆与密室中风声鹤唳。`,
+        once: true
+      });
+      world.updatedAt = Date.now();
+      return { summary: `已在「${st.name}」埋下暗中渗透暗线（治安降至 ${st.order}，已写入下幕回响）`, settlement: st };
+    }
+    if (actionKind === "cue") {
+      world.directorCues ||= [];
+      world.directorCues.unshift({
+        id: uid("cue"),
+        text: `地方风貌回响·【${pol.name} · ${st.name}（${st.kind}）】：现任领主为「${st.lord}」（${st.lordTitle || st.house}），特色：${st.specialty}；当地正传闻：${st.rumor || st.status}。`,
+        once: true
+      });
+      world.updatedAt = Date.now();
+      return { summary: `已将「${st.name}」与领主「${st.lord}」风貌放入下幕导演纸条！`, settlement: st };
+    }
+    if (actionKind === "new_lord") {
+      const newLord = String(payload.lord || "").trim();
+      if (!newLord) return null;
+      const oldLord = st.lord;
+      st.lord = newLord;
+      if (payload.lordTitle) st.lordTitle = String(payload.lordTitle).trim().slice(0, 32);
+      if (payload.house) st.house = String(payload.house).trim().slice(0, 32);
+      if (payload.status) st.status = String(payload.status).trim().slice(0, 20);
+      if (payload.rumor) st.rumor = String(payload.rumor).trim().slice(0, 110);
+      else st.rumor = `${st.name}权柄易主，「${newLord}」正式接管地方军政与税收。`;
+      pol.changed = true;
+      appendPolityHistory(world, pol.id, `${st.name}领主易主：由「${oldLord}」更迭为「${newLord}」（${st.lordTitle || "新任领主"}）`);
+      applyChroniclerExtract(world, {
+        title: `${st.name}领主易主：${newLord}入主掌权`,
+        level: "地域级",
+        summary: `在${pol.name}下辖重镇「${st.name}」（${st.kind}），地方权柄发生重大更迭：原掌权者「${oldLord}」退出舞台，由「${newLord}」（${st.lordTitle || st.house || "新任领主"}）正式接管该城军政与商税大权。`,
+        aftermath: `${st.name}的贵族、商坊与驻军开始重新站队，周边领主亦密切观望此次人事洗牌。`,
+        divergenceDelta: 4
+      }, "地方易主");
+      const lastEv = world.chronicle.at(-1);
+      if (lastEv && !lastEv.polityIds.includes(pol.id)) lastEv.polityIds.push(pol.id);
+      return { summary: `「${st.name}」领主已变更为「${newLord}」并写入编年史因果树！`, settlement: st };
+    }
+    return null;
+  }
+
+  function upsertCustomSettlement(world, polityId, info = {}) {
+    const pol = (world.polities || []).find(p => p.id === polityId);
+    const name = String(info.name || "").trim();
+    if (!pol || !name) return null;
+    pol.settlements = Array.isArray(pol.settlements) ? pol.settlements : [];
+    const existing = info.id ? pol.settlements.find(s => s.id === info.id) : pol.settlements.find(s => s.name === name);
+    const rec = {
+      id: existing?.id || uid("set"),
+      name: name.slice(0, 24),
+      kind: String(info.kind || existing?.kind || "下辖城邦/领地").trim().slice(0, 16),
+      lord: String(info.lord || existing?.lord || "地方领主").trim().slice(0, 32),
+      lordTitle: String(info.lordTitle || existing?.lordTitle || "世袭领主 / 城主").trim().slice(0, 32),
+      house: String(info.house || existing?.house || "地方氏族").trim().slice(0, 32),
+      prosperity: clamp(info.prosperity ?? existing?.prosperity ?? 75, 10, 100),
+      garrison: clamp(info.garrison ?? existing?.garrison ?? 72, 10, 100),
+      order: clamp(info.order ?? existing?.order ?? 76, 10, 100),
+      specialty: String(info.specialty || existing?.specialty || "地方商贸与边防重镇").trim().slice(0, 90),
+      status: String(info.status || existing?.status || "秩序井然").trim().slice(0, 20),
+      rumor: String(info.rumor || existing?.rumor || `「${name}」正在${info.lord || "现任领主"}治理下悄然蓄力。`).trim().slice(0, 120)
+    };
+    if (existing) Object.assign(existing, rec);
+    else pol.settlements.push(rec);
+    pol.locations = Array.from(new Set([...(pol.locations || []), rec.name]));
+    world.updatedAt = Date.now();
+    return rec;
+  }
+
+  function buildPolitySettlementsPrompts(world, polity, worldbookText = "") {
+    const systemPrompt = [
+      "你是《命定之诗与黄昏之歌》的地理方志与封君史官。请严格依据提供的世界书原典与当前剧情，为指定国家补充 3 至 5 座尚未收录的下辖城市、行省、要塞、领地或自治聚落，并写清每处的现任领主/执政者、掌权家族、特色产业与当地暗流。",
+      POLITY_LEADER_GUARD,
+      "严禁重复已有城市名，严禁编造违背原典的最高统治者。只输出纯 JSON（以 { 开头以 } 结尾）：",
+      '{"settlements":[{"name":"城邦/要塞/领地名","kind":"如行省首府/边防要塞/贸易港/伯爵领","lord":"现任领主或执政官名","lordTitle":"头衔","house":"掌权家族或组织","prosperity":78,"garrison":75,"order":76,"specialty":"≤60字核心职能与物产特色","status":"≤10字现状","rumor":"≤80字当地正在发酵的真实暗流或传闻"}]}'
+    ].join("\n");
+    const userPrompt = [
+      `目标国家：${polity.name}（政体：${polity.regime} · 现状：${polity.status}）`,
+      `最高领导层：${(polity.leaders || []).map(l => `${l.name}(${l.title})`).join("；") || "见世界书"}`,
+      `已收录下辖城邦（勿重复）：${(polity.settlements || []).map(s => `${s.name}[领主:${s.lord}]`).join("、") || "无"}`,
+      polity.worldbookLore ? `本国原典设定：\n${polity.worldbookLore}` : "",
+      worldbookText ? `--- 世界书地理与地方细条参考 ---\n${worldbookText.slice(0, 14000)}` : "",
+      "直接以 { 开头以 } 结尾输出纯 JSON。"
+    ].filter(Boolean).join("\n\n");
+    return { systemPrompt, userPrompt };
+  }
+
+  function mergePolitySettlements(world, polityId, list = []) {
+    let added = 0;
+    for (const item of (Array.isArray(list) ? list : []).slice(0, 8)) {
+      if (!item || !item.name) continue;
+      const r = upsertCustomSettlement(world, polityId, item);
+      if (r) added++;
+    }
+    return added;
+  }
+
+  // 构建历史因果技能树（Tier 分阶 + 父子因果连线 + 状态点亮 + IF/未来分叉枝）
+  function buildChronicleSkillTree(world, filter = "all") {
+    const allEvs = (world.chronicle || []).slice().sort((a, b) => (Number(a.year) || 0) - (Number(b.year) || 0));
+    const branches = (world.branches || []).filter(b => b && (b.kind === "if" || b.kind === "future"));
+    const byIdMap = new Map(allEvs.map(e => [e.id, e]));
+    const evList = filter === "player" ? allEvs.filter(e => !e.isCanonicalSeed)
+      : filter === "canon" ? allEvs.filter(e => e.isCanonicalSeed)
+      : allEvs;
+
+    // 计算每个节点的拓扑层级（原典用既定 eraTier 0..9；玩家正史从 10 起按年份/因果递进）
+    const tierBuckets = new Map();
+    const tierMeta = {
+      0: { title: "第一纪 · 创世源点", sub: "三万年前" },
+      1: { title: "第二纪 · 太古与神明远行", sub: "一万八千—一万年前" },
+      2: { title: "第三纪 · 古纪元与暗夜萌芽", sub: "六千—三千年前" },
+      3: { title: "第四纪 · 第一次位面战争", sub: "复兴前 1350–1000 年" },
+      4: { title: "第五纪 · 战后双脉分岔", sub: "精灵分裂 × 法环立盟" },
+      5: { title: "第六纪 · 第二次位面战争", sub: "复兴前 230–1 年" },
+      6: { title: "第七纪 · 复兴启历三脉并起", sub: "封印立城 × 帝国立基 × 虚海铸星" },
+      7: { title: "第八纪 · 商海、霜垣与雾晶", sub: "复兴 145–310 年" },
+      8: { title: "第九纪 · 多极霸权定型", sub: "复兴 360–465 年" },
+      9: { title: "命运交汇奇点 · 复兴 488 年", sub: "原典终束 → 你的故事由此分叉" }
+    };
+
+    const playerEvs = evList.filter(e => !e.isCanonicalSeed);
+    const playerTierStart = 10;
+    const nodeMap = new Map();
+    const edges = [];
+
+    for (const ev of evList) {
+      let tier = 0;
+      if (ev.isCanonicalSeed) {
+        tier = Number.isFinite(Number(ev.eraTier)) ? Number(ev.eraTier) : 9;
+      } else {
+        const idx = playerEvs.indexOf(ev);
+        tier = playerTierStart + Math.floor(idx / 2);
+      }
+      const forks = branches.filter(b => b.forkEventId === ev.id);
+      const status = !ev.isCanonicalSeed
+        ? (ev.divergenceImpact >= 15 ? "rewritten" : "unlocked")
+        : (ev.id === "era_488" ? "nexus" : "canon");
+      const parents = (Array.isArray(ev.parentIds) ? ev.parentIds : []).filter(pid => byIdMap.has(pid));
+      const node = {
+        id: ev.id,
+        event: ev,
+        tier,
+        track: ev.branchTrack || (ev.isCanonicalSeed ? "trunk" : "player"),
+        status, // canon | nexus | unlocked | rewritten
+        parentIds: parents,
+        forks,
+        polityNames: (ev.polityIds || []).map(pid => (world.polities || []).find(p => p.id === pid)?.name).filter(Boolean)
+      };
+      nodeMap.set(ev.id, node);
+      if (!tierBuckets.has(tier)) tierBuckets.set(tier, []);
+      tierBuckets.get(tier).push(node);
+    }
+
+    // 补充没有显式 parentIds 的玩家事件因果连线（自动连到前一个同国或上一阶节点，或 era_488）
+    for (const node of nodeMap.values()) {
+      if (!node.parentIds.length && !node.event.isCanonicalSeed) {
+        const prev = playerEvs[playerEvs.indexOf(node.event) - 1];
+        if (prev && nodeMap.has(prev.id)) node.parentIds = [prev.id];
+        else if (nodeMap.has("era_488")) node.parentIds = ["era_488"];
+      }
+      for (const pid of node.parentIds) {
+        if (nodeMap.has(pid)) {
+          edges.push({ fromId: pid, toId: node.id, isPlayer: !node.event.isCanonicalSeed, track: node.track });
+        }
+      }
+    }
+
+    const tiers = Array.from(tierBuckets.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([tier, nodes]) => {
+        const meta = tierMeta[tier] || {
+          title: `亲历正史 · 第 ${tier - playerTierStart + 1} 幕`,
+          sub: nodes.map(n => `复兴${n.event.year}年`).filter((v, i, arr) => arr.indexOf(v) === i).join(" – ")
+        };
+        return { tier, title: meta.title, sub: meta.sub, isPlayerTier: tier >= playerTierStart, nodes };
+      });
+
+    // 挂接尚未绑定具体事件的独立未来线 / 异界 AU
+    const looseBranches = branches.filter(b => !b.forkEventId || !nodeMap.has(b.forkEventId));
+    return { tiers, edges, nodeMap, totalNodes: nodeMap.size, unlockedCount: playerEvs.length, branchCount: branches.length, looseBranches };
+  }
+
   // ===== 反向对外联动脉搏变量（供酒馆宏 / 其他插件只读联动，绝不碰 stat_data！）=====
   function buildWorldPulseVariable(world, receipt) {
     const changed = (world.polities || []).filter(p => p.changed).map(p => `${p.name}(${p.regime})`);
@@ -5008,6 +5312,12 @@ const AETHER_ENGINE_MODULE = (() => {
     checkPluginUpdate,
     pushSyncLog,
     hasCustomApiConfigured,
-    buildWorldPulseVariable
+    buildWorldPulseVariable,
+    resolveActiveSettlement,
+    applySettlementAction,
+    upsertCustomSettlement,
+    buildPolitySettlementsPrompts,
+    mergePolitySettlements,
+    buildChronicleSkillTree
   };
 })();

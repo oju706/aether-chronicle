@@ -8,6 +8,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -30000,
       dateLabel: "创世纪元（约三万年前）",
       eraName: "创世纪元",
+      eraTier: 0,
+      branchTrack: "trunk",
+      parentIds: [],
       planeId: "astaria",
       title: "诸神开辟阿斯塔利亚与古龙化域",
       level: "位面级",
@@ -30,6 +33,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -18000,
       dateLabel: "太古纪元（约一万八千年前）",
       eraName: "太古纪元",
+      eraTier: 1,
+      branchTrack: "realm",
+      parentIds: ["era_genesis"],
       planeId: "astaria",
       title: "巨龙之井贯通与百族蒙昧初开",
       level: "位面级",
@@ -52,6 +58,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -10000,
       dateLabel: "神明纪元（约一万年前）",
       eraName: "神明纪元",
+      eraTier: 1,
+      branchTrack: "trunk",
+      parentIds: ["era_genesis"],
       planeId: "void_sea",
       title: "众神远行虚海与精灵黄金王庭勃兴",
       level: "位面级",
@@ -74,6 +83,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -6200,
       dateLabel: "神明纪元末期（约六千余年前）",
       eraName: "神明纪元末",
+      eraTier: 2,
+      branchTrack: "shadow",
+      parentIds: ["era_gods"],
       planeId: "astaria",
       title: "绯月诅咒降世与血族十三氏族起源",
       level: "大陆级",
@@ -96,6 +108,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -3200,
       dateLabel: "古纪元（复兴前三千余年）",
       eraName: "古纪元",
+      eraTier: 2,
+      branchTrack: "trunk",
+      parentIds: ["era_gods", "era_dragon_well"],
       planeId: "astaria",
       title: "矮人地底大熔炉与海陆古商路初成",
       level: "大陆级",
@@ -118,6 +133,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -1350,
       dateLabel: "复兴前 1350–1000 年",
       eraName: "第一次位面战争",
+      eraTier: 3,
+      branchTrack: "trunk",
+      parentIds: ["era_golden_age"],
       planeId: "corrosion",
       title: "第一次位面交汇入侵与三百五十载血火",
       level: "位面级",
@@ -140,6 +158,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -960,
       dateLabel: "复兴前 960 年",
       eraName: "裂冠之纪",
+      eraTier: 4,
+      branchTrack: "shadow",
+      parentIds: ["era_inv1"],
       planeId: "astaria",
       title: "暗精灵叛离王庭与黑方舟远遁暗澜群岛",
       level: "大陆级",
@@ -162,6 +183,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -880,
       dateLabel: "复兴前 880 年（一战战后）",
       eraName: "求索初光",
+      eraTier: 4,
+      branchTrack: "arcane",
+      parentIds: ["era_inv1"],
       planeId: "void_sea",
       title: "伯伦斯法环立盟与理性三院初创",
       level: "大陆级",
@@ -184,6 +208,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -230,
       dateLabel: "复兴前 230–1 年",
       eraName: "第二次位面战争",
+      eraTier: 5,
+      branchTrack: "trunk",
+      parentIds: ["era_inv1", "era_elf_schism"],
       planeId: "undead_plane",
       title: "第二次位面交汇与南部古国悲歌",
       level: "位面级",
@@ -206,6 +233,9 @@ const AETHER_DATA_MODULE = (() => {
       year: -5,
       dateLabel: "复兴前 5 年–复兴元年",
       eraName: "封印立城",
+      eraTier: 6,
+      branchTrack: "arcane",
+      parentIds: ["era_inv2"],
       planeId: "astaria",
       title: "瓦伦蒂亚封印地城建立与圣羽十三家族加冕",
       level: "大陆级",
@@ -228,6 +258,9 @@ const AETHER_DATA_MODULE = (() => {
       year: 1,
       dateLabel: "复兴纪元 1 年",
       eraName: "复兴纪元元年",
+      eraTier: 6,
+      branchTrack: "trunk",
+      parentIds: ["era_inv2"],
       planeId: "astaria",
       title: "复兴纪元开启与奥古斯提姆帝国立基",
       level: "位面级",
@@ -250,6 +283,9 @@ const AETHER_DATA_MODULE = (() => {
       year: 37,
       dateLabel: "复兴纪元 37 年",
       eraName: "虚海铸星",
+      eraTier: 6,
+      branchTrack: "arcane",
+      parentIds: ["era_berens_founding"],
       planeId: "void_sea",
       title: "「公理圣球」于无尽虚海铸造落成",
       level: "位面级",
@@ -272,6 +308,9 @@ const AETHER_DATA_MODULE = (() => {
       year: 145,
       dateLabel: "复兴纪元二世纪中叶（约 145 年）",
       eraName: "商海镀金",
+      eraTier: 7,
+      branchTrack: "realm",
+      parentIds: ["era_resurrection_1"],
       planeId: "astaria",
       title: "索伦蒂斯双核君主国定鼎与金狮商会兴起",
       level: "大陆级",
@@ -294,6 +333,9 @@ const AETHER_DATA_MODULE = (() => {
       year: 210,
       dateLabel: "复兴纪元三世纪初（约 210 年）",
       eraName: "霜垣同盟",
+      eraTier: 7,
+      branchTrack: "realm",
+      parentIds: ["era_resurrection_1", "era_solentis_rise"],
       planeId: "astaria",
       title: "诺斯加德五大公国结盟共筑永夜长垣",
       level: "大陆级",
@@ -316,6 +358,9 @@ const AETHER_DATA_MODULE = (() => {
       year: 273,
       dateLabel: "复兴纪元 261–310 年",
       eraName: "三色雾晶时代",
+      eraTier: 7,
+      branchTrack: "arcane",
+      parentIds: ["era_axiom_37"],
       planeId: "astaria",
       title: "公理圣球定驻东海、雾晶学院创立与雾晶港自治",
       level: "大陆级",
@@ -338,6 +383,9 @@ const AETHER_DATA_MODULE = (() => {
       year: 380,
       dateLabel: "复兴纪元四世纪（约 360–420 年）",
       eraName: "沙海与巡天",
+      eraTier: 8,
+      branchTrack: "shadow",
+      parentIds: ["era_resurrection_1", "era_vampire_origin"],
       planeId: "astaria",
       title: "萨赫拉魔导火器崛起与兽族巡天王庭西峙帝国",
       level: "大陆级",
@@ -360,6 +408,9 @@ const AETHER_DATA_MODULE = (() => {
       year: 465,
       dateLabel: "复兴纪元五世纪中后期（约 465 年）",
       eraName: "双狮盛世与隐忧",
+      eraTier: 8,
+      branchTrack: "trunk",
+      parentIds: ["era_resurrection_1", "era_elf_schism", "era_solentis_rise"],
       planeId: "astaria",
       title: "维奥莱塔女皇亲政与精灵弦星区「未名之问」",
       level: "大陆级",
@@ -382,6 +433,9 @@ const AETHER_DATA_MODULE = (() => {
       year: 488,
       dateLabel: "复兴纪元 488 年",
       eraName: "脆弱和平",
+      eraTier: 9,
+      branchTrack: "trunk",
+      parentIds: ["era_violetta_reign", "era_mistcrystal", "era_sahra_karash", "era_valentia_seal", "era_norsgard_wall"],
       planeId: "astaria",
       title: "旧英雄谢幕，十国脆平和局与第三次交汇前兆",
       level: "位面级",
@@ -1634,6 +1688,75 @@ const AETHER_DATA_MODULE = (() => {
     return base;
   }
 
+  // 官方 v4.3 十国全量下辖城市 / 行省 / 公国领 / 要塞 / 自治域与领主体系（42 座核心地标）
+  const INITIAL_SETTLEMENTS_BY_POLITY = {
+    augustum: [
+      { id: "set_aug_capital", name: "艾瑟嘉德", kind: "帝国首都", lord: "维奥莱塔·马克西姆·奥古斯塔", lordTitle: "帝国女皇（直辖）", house: "奥古斯塔皇室", prosperity: 96, garrison: 95, order: 90, specialty: "皇权中枢 · 炼金公会翠玉之塔 · 圣灵教会总部 · 6月大考月", status: "繁华森严", rumor: "六月大考将近，六大世袭贵族正暗中争夺新一批行省督察席位。" },
+      { id: "set_aug_ironforge", name: "铁炉堡", kind: "西境要塞", lord: "西境战区大元帅", lordTitle: "帝国西境战区司令", house: "霍亨伯格军勋世家", prosperity: 74, garrison: 96, order: 86, specialty: "西境铁壁 · 军工锻造 · 抗衡兽族联盟前沿", status: "戒备森严", rumor: "风痕草原斥候近来活动频密，铁炉堡连夜调拨了一批魔导重炮。" },
+      { id: "set_aug_goldvalley", name: "金谷城", kind: "东部粮都", lord: "金谷省督", lordTitle: "帝国东部粮储总督", house: "波流家族", prosperity: 90, garrison: 70, order: 84, specialty: "帝国粮仓 · 运河商贸 · 贵族庄园群", status: "丰饶富庶", rumor: "波流家族与金狮商会的秋粮期约暗藏高额差价。" },
+      { id: "set_aug_clocktower", name: "时钟塔城", kind: "魔法中心", lord: "魔法协会大导师议会", lordTitle: "时钟塔城联席执政", house: "魔法协会 / 温德姆家族", prosperity: 88, garrison: 74, order: 88, specialty: "魔法协会总部 · 奥术教育 · 魔导工坊", status: "学风鼎盛", rumor: "时钟塔城近来频繁与伯伦斯法环交流虚海观测数据，引来枢密院侧目。" },
+      { id: "set_aug_chenzhong", name: "辰钟省（含边境领）", kind: "南境行省", lord: "辰钟省督与南境伯爵团", lordTitle: "行省总督（中央任命）", house: "施密特 / 戈登 / 雷文家族", prosperity: 78, garrison: 82, order: 76, specialty: "对瓦伦蒂亚补给通道 · 南境商税枢纽", status: "商旅络绎", rumor: "流向无尽地城的军备与药剂车队几乎日夜不绝。" }
+    ],
+    karash: [
+      { id: "set_kar_court", name: "巡天王庭", kind: "移动首都", lord: "兽族联盟霸主", lordTitle: "诸族推举最高领袖", house: "巡天巨兽背负王庭", prosperity: 82, garrison: 96, order: 80, specialty: "巡天巨兽移动首都 · 联盟议会 · 战时最高号令", status: "巡游草原", rumor: "巡天巨兽本季向风痕草原东缘缓行，令帝国铁炉堡神经紧绷。" },
+      { id: "set_kar_hyacinth", name: "风信子城", kind: "商贸加盟城", lord: "狐族大族长", lordTitle: "货币发行与风语商盟主事", house: "狐族 / 礼狐商盟", prosperity: 88, garrison: 68, order: 82, specialty: "联盟官方货币铸行 · 风语商队总站 · 跨国银行", status: "商贾云集", rumor: "狐族商队正悄悄收购帝国与精灵两边的魔晶原矿。" },
+      { id: "set_kar_longyuan", name: "龙渊京", kind: "水域重镇", lord: "蝾螈族水灵大萨满", lordTitle: "天镜湖水域城主", house: "蝾螈族 / 鼠族工匠盟", prosperity: 76, garrison: 78, order: 78, specialty: "天镜湖水师 · 灵气术法 · 魔物育种与移动平台工坊", status: "水泽灵秀", rumor: "天镜湖深处近日偶现异样元素波动，萨满们正在占卜。" },
+      { id: "set_kar_windscar", name: "风痕草原诸部牧野", kind: "核心战族领", lord: "狼族、熊族与半人马大族长", lordTitle: "三大战族共主", house: "狼族 / 熊族 / 半人马 / 猫族", prosperity: 70, garrison: 92, order: 74, specialty: "半人马铁骑 · 熊族破阵重兵 · 优育战兽牧群", status: "枕戈待旦", rumor: "边境奴隶贩子再度出没，猫族斥候已展开暗中猎杀。" }
+    ],
+    vannia: [
+      { id: "set_van_capital", name: "梵蒂亚圣都", kind: "神权首都", lord: "梵尼亚教皇与侍神圣女", lordTitle: "最高神权执政", house: "圣座会议 / 辉煌教会", prosperity: 90, garrison: 94, order: 96, specialty: "辉煌女神圣殿 · 圣仪院 · 白羽裁庭 · 圣学院", status: "圣光肃穆", rumor: "白羽裁庭近日收紧了外来魔导器的强制登记审查。" },
+      { id: "set_van_skydom", name: "神迹浮岛空域", kind: "空中要塞群", lord: "圣翼骑士团团长", lordTitle: "全大陆最强空军统帅", house: "圣翼骑士团", prosperity: 76, garrison: 98, order: 92, specialty: "立体云海交通 · 圣翼骑士团驻地 · 高空巡防", status: "云端严备", rumor: "圣翼巡逻队在东海云层边际曾与伯伦斯浮空探针短暂对峙。" },
+      { id: "set_van_houses", name: "光尘高地（十二圣羽采邑）", kind: "圣羽贵族领", lord: "圣羽十二大家族族长会", lordTitle: "世袭荣誉家族（隶属教廷）", house: "圣羽十二大家族", prosperity: 80, garrison: 80, order: 88, specialty: "圣纹工坊 · 圣礼器锻造 · 比翼斗竞技场", status: "荣耀森严", rumor: "两家百年宿怨的圣羽贵族近日再度约定了比翼斗。" }
+    ],
+    lusentia: [
+      { id: "set_lus_capital", name: "卢泰西亚", kind: "王庭首都", lord: "凤凰王艾尔瑞安 & 永恒女王塞蕾诺亚", lordTitle: "二元宫廷共主", house: "高精灵双宫与五院", prosperity: 86, garrison: 82, order: 78, specialty: "凤羽政务院 · 恒星仪典院 · 星辉学塔 · 弦星区", status: "华美迟暮", rumor: "弦星区年轻精灵私下传阅的「复兴之问」已令凤羽政务院倍感棘手。" },
+      { id: "set_lus_elvenheim", name: "艾尔文海姆（世界树圣域）", kind: "木精灵自治体", lord: "奥兰迪尔", lordTitle: "木精灵首席长老", house: "世界树圣域长老议会", prosperity: 80, garrison: 84, order: 90, specialty: "世界树魔力源头 · 自然魔网守护 · 东部山林自治", status: "苍翠静谧", rumor: "世界树外围古根近日微微震颤，似乎感应到虚海潮汐提前逼近。" },
+      { id: "set_lus_whiteflame", name: "白焰港 / 星冕港", kind: "精灵海权港", lord: "银帆同盟与龙誓骑团提督", lordTitle: "联合海防巡逻队高层", house: "银帆同盟 / 龙誓骑团", prosperity: 84, garrison: 80, order: 76, specialty: "精灵远洋商路 · 联合海防巡逻队基地 · 殖民补给", status: "海风紧张", rumor: "暗澜黑方舟近期在西南航道频频劫掠王庭商船。" },
+      { id: "set_lus_darkisles", name: "暗澜群岛与黑方舟", kind: "叛离割据域", lord: "萨雷菈", lordTitle: "暗精灵至高家族主母", house: "至高家族 / 次席同盟 / 碎星市", prosperity: 74, garrison: 86, order: 64, specialty: "黑方舟移动舰城 · 碎星市黑市 · 暗影秘术", status: "诡谲备战", rumor: "碎星市黑市近日高价收购有关古精灵战略兵器与蚀界遗物的线索。" },
+      { id: "set_lus_northdwarf", name: "龙脊北境矮人聚落", kind: "杂居自治领", lord: "山地矮人长老炉主", lordTitle: "迁徙矮人氏族首领", house: "二战南迁矮人余脉", prosperity: 70, garrison: 74, order: 82, specialty: "符文锻造 · 山脉矿道 · 木精灵北境协防", status: "炉火不息", rumor: "老矮人匠师仍保留着古纪元失落熔炉的残缺图纸。" }
+    ],
+    solentis: [
+      { id: "set_sol_capital", name: "潮汐王座", kind: "双核首都", lord: "安娜斯塔西娅·佛罗伦丝·索伦蒂斯", lordTitle: "双界共主 / 女王", house: "索伦蒂斯王室 / 深蓝议会", prosperity: 98, garrison: 84, order: 78, specialty: "海晶不夜城 · 深蓝议会 · 深蓝拍卖会 · 洗钱与金融枢纽", status: "纸醉金迷", rumor: "深蓝议会空出一席高价席位，霍克与韦尔两家正暗中竞价角力。" },
+      { id: "set_sol_pearl", name: "珍珠湾", kind: "娱乐与灰产之都", lord: "菲尔德伯爵与韦尔本家代表", lordTitle: "地下灰产与魔导权贵共辖", house: "菲尔德家族 / 韦尔家族", prosperity: 94, garrison: 68, order: 58, specialty: "博彩赌场 · 红灯区 · 地下情报网 · 典当古物街", status: "暗流翻涌", rumor: "珍珠湾典当行街流出疑似古精灵遗物，引来各方密探与黑市买家。" },
+      { id: "set_sol_stormkeep", name: "风暴堡", kind: "海军总部", lord: "瓦雷利乌斯公爵", lordTitle: "王国海军大统帅（纯血人鱼）", house: "瓦雷利乌斯家族", prosperity: 78, garrison: 95, order: 88, specialty: "国家级远洋舰队 · 深海巨兽防线 · 剿灭海贼王联盟", status: "军港森严", rumor: "瓦雷利乌斯舰队正在整备重型海战编队，准备清剿南洋海盗王。" },
+      { id: "set_sol_silversail", name: "银帆城", kind: "自由贸易港", lord: "霍克侯爵与金狮商会理事", lordTitle: "自由港贸易执政", house: "霍克家族 / 金狮商会", prosperity: 95, garrison: 76, order: 74, specialty: "全大陆最大远洋吞吐港 · 金狮商会总部脉 · 跨国商船", status: "百舸争流", rumor: "银帆港近期悄然提高了对萨赫拉商船的泊位与魔导器验关费。" },
+      { id: "set_sol_cerelia", name: "赛瑞利亚", kind: "原生人鱼自治区", lord: "赛瑞利亚共鸣歌者议会", lordTitle: "人鱼文化宗主", house: "原生种人鱼 / 费舍尔家族", prosperity: 82, garrison: 80, order: 92, specialty: "海洋生态圣域 · 珍珠矿脉硬通货 · 万族歌声共鸣", status: "澄澈超然", rumor: "原生人鱼长老对潮汐王座日益失控的享乐主义与污染颇有微词。" }
+    ],
+    norsgard: [
+      { id: "set_nor_whitecity", name: "白曜城（云息盆地）", kind: "联邦首都", lord: "埃德蒙·瓦尔克", lordTitle: "联邦议会轮值议长", house: "联邦议会直辖区", prosperity: 84, garrison: 80, order: 86, specialty: "联邦议会 · 凛冬大学 · 联邦出版署 · 苍白海法度", status: "政令通达", rumor: "五大公国代表正围绕新一年度永夜长垣军费分摊展开激烈辩论。" },
+      { id: "set_nor_visgrad", name: "维斯格拉德公国", kind: "铁血军事公国", lord: "瓦勒良·维斯格拉德", lordTitle: "维斯格拉德大公（第五层级）", house: "维斯格拉德家族", prosperity: 74, garrison: 94, order: 84, specialty: "破碎黑皇冠铁链纹章 · 永夜长垣核心防区 · 重装北境军", status: "霜甲林立", rumor: "瓦勒良大公坚称今冬白霜之潮规模远超往年，要求全联盟提前动员。" },
+      { id: "set_nor_nordheim", name: "诺德海姆公国（琥珀加德）", kind: "粮商公国", lord: "奥斯蒙·琥珀", lordTitle: "诺德海姆大公（第五层级）", house: "琥珀家族", prosperity: 86, garrison: 76, order: 84, specialty: "麦穗金琥珀纹章 · 北境粮仓 · 琥珀矿产与林歌城", status: "殷实稳健", rumor: "琥珀家族正与南方索伦蒂斯商船洽谈冬粮与毛皮大单。" },
+      { id: "set_nor_ulfen", name: "乌尔芬公国", kind: "铁杉战狼公国", lord: "瓦尔加德·乌尔芬", lordTitle: "乌尔芬大公（第五层级）", house: "乌尔芬家族", prosperity: 72, garrison: 90, order: 80, specialty: "银色巨狼与铁杉纹章 · 冰原游骑兵 · 挽歌堡要塞", status: "悍勇守边", rumor: "乌尔芬游骑兵在永冻冰原前哨发现了未知异界残骸。" },
+      { id: "set_nor_aegir", name: "埃吉尔海德公国（霜镜港）", kind: "海商公国", lord: "维克多·斯特林", lordTitle: "霜风商会执政官（第五层级）", house: "霜风商会联盟", prosperity: 90, garrison: 78, order: 82, specialty: "船锚双头鹰纹章 · 苍白海远洋航运 · 破冰商船队", status: "港贸兴旺", rumor: "维克多正密谋绕开帝国关税壁垒，开辟直通雾晶港的新航线。" },
+      { id: "set_nor_skal", name: "斯卡尔公国（龙吼堡垒）", kind: "龙裔公国", lord: "萨里安", lordTitle: "斯卡尔大公（第五层级）", house: "龙裔长老会", prosperity: 76, garrison: 92, order: 86, specialty: "闪电龙翼纹章 · 龙吼堡垒 · 雷霆龙裔战团", status: "雷霆威严", rumor: "龙裔长老会近日感应到碎冕冰脊深处有古龙脉动苏醒的迹象。" }
+    ],
+    berens: [
+      { id: "set_ber_hub", name: "伯伦斯枢纽（公理圣球）", kind: "浮空魔法中枢", lord: "亚瑟·赫利俄斯 / 埃拉拉·星视 / 浮士德", lordTitle: "穹境三席（三院合议）", house: "日冕院 / 月帷院 / 衔尾蛇院", prosperity: 92, garrison: 90, order: 94, specialty: "公理圣球虚海观测 · 轮值行政 · 顶尖魔法研究", status: "理性运转", rumor: "月帷院最新观测曲线显示，某处跨位面潮汐出现异常尖峰。" },
+      { id: "set_ber_mistport", name: "雾晶港", kind: "自治港口特区", lord: "雾晶港务委员会", lordTitle: "本地七方联合自治议会", house: "金雾商行 / 凝晶秘社 / 捕雾者行会 / 造船厂", prosperity: 92, garrison: 74, order: 72, specialty: "三色海雾固化雾晶 · 雾晶盲盒拍卖 · 技术掮客灰市", status: "雾光繁华", rumor: "技术掮客圈传言有一份法环流出的旧型空间压制机蓝图即将现身拍卖。" },
+      { id: "set_ber_academy", name: "雾晶学院", kind: "顶级魔法学府", lord: "魔法协会驻港院长团", lordTitle: "法环直连学府", house: "魔法协会（法环核心伙伴）", prosperity: 86, garrison: 72, order: 90, specialty: "复兴298年创立 · 跨国法师深造 · 法环预备考场", status: "英才云集", rumor: "今年通过法环授徽考查的年轻天才数量创下十年新高。" }
+    ],
+    sahra: [
+      { id: "set_sah_azhar", name: "阿兹哈尔", kind: "明面首都", lord: "法里斯·阿尔·瓦希德", lordTitle: "联邦首席执行官（第五层级）", house: "瓦希德家族 / 行政议会", prosperity: 92, garrison: 82, order: 76, specialty: "金色穹顶 · 烈日大角斗场 · 城邦财阀行政议会", status: "赤金璀璨", rumor: "哈立德财阀在烈日角斗场推出了一批来历神秘的异族角斗士。" },
+      { id: "set_sah_alamut", name: "阿勒穆特", kind: "暗面圣都", lord: "哈桑·伊本·萨巴赫", lordTitle: "静寂之王（第六层级）", house: "萨巴赫家族（刺客宗主）", prosperity: 78, garrison: 96, order: 94, specialty: "刺客圣地 · 联邦真正幕后统摄中枢 · 暗影情报网", status: "静寂莫测", rumor: "阿勒穆特的影子已悄然渗透进东南沿海多座港口城市。" },
+      { id: "set_sah_baitnar", name: "拜特·纳尔", kind: "魔导工程都", lord: "魔导工程院大首席", lordTitle: "工程与炼金军工总管", house: "阿克拉姆 / 瓦希德资助", prosperity: 88, garrison: 80, order: 82, specialty: "工程师学院 · 魔晶储能标准化产线 · 炼金火器与魔导武装", status: "机巧轰鸣", rumor: "新一代魔晶连发步枪刚刚列装联邦精锐禁卫军。" },
+      { id: "set_sah_darsuq", name: "达尔·苏克", kind: "沙海要塞", lord: "沙海边防军团统帅", lordTitle: "北部荒漠要塞司令", house: "法希姆 / 边防军阀", prosperity: 72, garrison: 90, order: 74, specialty: "军事要塞 · 抵御悲鸣沼泽游荡亡灵与沙漠天灾", status: "黄沙备战", rumor: "悲鸣沼泽边缘的亡灵群最近比往季更加躁动不安。" },
+      { id: "set_sah_bahar", name: "巴哈尔港", kind: "炼金海港", lord: "阿克拉姆家族外贸主事", lordTitle: "联邦海港总督", house: "阿克拉姆家族 / 哈立德船团", prosperity: 86, garrison: 76, order: 68, specialty: "炼金外贸 · 奴隶学院航线 · 与索伦蒂斯商战前沿", status: "帆影暗涌", rumor: "索伦蒂斯的私掠船与巴哈尔港捕奴船团近日在南洋摩擦升级。" }
+    ],
+    valentia: [
+      { id: "set_val_capital", name: "诺瓦·瓦伦蒂亚城", kind: "冒险者圣城", lord: "阿德莱德·梵·瓦伦蒂亚", lordTitle: "瓦伦蒂亚女大公（第五层级 Lv19）", house: "瓦伦蒂亚裁决家族 / 各国议会", prosperity: 90, garrison: 88, order: 88, specialty: "冒险者公会总部 · 炼金分部 · 万物集市 · 高效法治", status: "铁律繁荣", rumor: "冒险者公会总部刚刚挂出数份直指地城深层异动的 A 级与 S 级悬赏。" },
+      { id: "set_val_dungeon", name: "无尽地城封印区", kind: "位面桥头堡", lord: "公爵禁军与各国联防督军", lordTitle: "地城封印镇守指挥部", house: "瓦伦蒂亚禁军 / 帝国援军", prosperity: 62, garrison: 96, order: 84, specialty: "封印第二次位面交汇出口 · 深层魔物清剿 · 古代异界矿材", status: "重兵封锁", rumor: "地城底层封魔圣纹上月出现了百年未见的微弱裂响。" },
+      { id: "set_val_pioneer", name: "开拓港", kind: "外贸补给港", lord: "瓦伦蒂亚议会港务长", lordTitle: "跨国物资接收官", house: "各国代表议会 / 商坊", prosperity: 80, garrison: 74, order: 80, specialty: "接收帝国与诸国援防物资 · 冒险者远洋集散地", status: "货轮穿梭", rumor: "帝国与索伦蒂斯各自运抵的大批炼金药剂正在此清点入库。" }
+    ],
+    eternal_night: [
+      { id: "set_en_capital", name: "诺克瓦罗斯", kind: "半位面圣都", lord: "永夜元老院", lordTitle: "十三氏族最高立法与裁决机构", house: "梵卓 / 托瑞朵 / 睿魔尔 / 布鲁赫等十三氏族", prosperity: 86, garrison: 92, order: 90, specialty: "悲鸣沼泽深处永恒黑夜半位面 · 初拥圣殿 · 鲜血晚宴", status: "猩红静谧", rumor: "元老院正就「是否趁第三次交汇前扩编外环血裔」发生激烈争吵。" },
+      { id: "set_en_spire", name: "苍棘之塔", kind: "秘密执法堡垒", lord: "苍棘之塔大审判官", lordTitle: "元老院直属精英武力首脑", house: "苍棘之塔（布鲁赫/睿魔尔精英）", prosperity: 70, garrison: 96, order: 95, specialty: "执行绯红帷幕铁律 · 猎杀叛逆血族 · 对抗教会异端审判庭", status: "锋芒暗藏", rumor: "苍棘之塔刚派出小队清扫了一名在人类都市暴露行踪的年轻霓虹血族。" },
+      { id: "set_en_elysium", name: "诸国「极乐馆」网络", kind: "隐秘现世据点", lord: "各人类城市血族亲王", lordTitle: "区域绯红帷幕代理人", house: "梵卓 / 托瑞朵内环亲王", prosperity: 88, garrison: 72, order: 76, specialty: "渗透人类贵族与执法体系 · 金狮商会暗线 · 地下灰色情报", status: "暗流织网", rumor: "帝都与潮汐王座的两座极乐馆近来成了贵族秘密交易禁物的首选场所。" }
+    ]
+  };
+  for (const pol of INITIAL_POLITIES) {
+    pol.settlements = JSON.parse(JSON.stringify(INITIAL_SETTLEMENTS_BY_POLITY[pol.id] || []));
+  }
+
   return {
     RELATIONS: {
       spouse: "伴侣/婚约",
@@ -1664,6 +1787,7 @@ const AETHER_DATA_MODULE = (() => {
     OFFICIAL_PREHISTORY,
     INITIAL_PLANES,
     INITIAL_POLITIES,
+    INITIAL_SETTLEMENTS_BY_POLITY,
     createFreshWorldState,
     createDemoSandboxState
   };

@@ -124,7 +124,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "3.9.0" && verJson.tag === "v3.9.0" && E.compareSemver("3.9.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "4.0.0" && verJson.tag === "v4.0.0" && E.compareSemver("4.0.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -186,4 +186,26 @@ const expandP = E.buildExpandEventPrompts(mvWorld, D.OFFICIAL_PREHISTORY[0], "")
 assert(expandP.systemPrompt.includes("240-400字") && expandP.userPrompt.includes("诸神开辟阿斯塔利亚"), "AI 扩写详史引擎提示词完备");
 console.log(`[PASS] 7. v3.9.0 专项验收（${D.OFFICIAL_PREHISTORY.length}条千年详史 + 老存档无损升级 + 零机械好感复读 + 器灵完整视角 + AI扩写详史）全通关`);
 
-console.log("\nALL 7 v3.9.0 VERIFICATION SUITES PASSED!");
+// 8. v4.0.0 战略升级专项验收（因果技能树拓扑 + 10国42座下辖城邦与领主 + 零点击落脚点雷达 + 精准路由 + 醒目关闭按钮）
+const v4w = D.createFreshWorldState("test_v400");
+const totalSets = v4w.polities.reduce((s, p) => s + (p.settlements?.length || 0), 0);
+assert(totalSets >= 40, `十国应内置 40+ 座原典下辖城邦与领主，实测=${totalSets}`);
+assert(v4w.polities.every(p => Array.isArray(p.settlements) && p.settlements.length >= 3), "每个国家都至少内置 3 座下辖城邦/要塞与领主");
+// 零点击落脚点智能雷达 + 地方治理动作（投资、易主换领主自动写入因果技能树）+ 精准只注入命中的那 1 座城邦（不注入其他 41 座！）
+v4w.currentLocation = "索伦蒂斯王国·珍珠湾典当行街";
+const hit = E.resolveActiveSettlement(v4w, v4w.currentLocation);
+assert(hit && hit.polity.id === "solentis" && hit.settlement.name === "珍珠湾" && hit.exact, "零点击智能雷达精准定位珍珠湾及掌权领主");
+const oldPros = hit.settlement.prosperity;
+E.applySettlementAction(v4w, "solentis", hit.settlement.id, "invest");
+assert(hit.settlement.prosperity > oldPros, "投资兴建正确提升城邦繁荣度");
+E.applySettlementAction(v4w, "solentis", hit.settlement.id, "new_lord", { lord: "旅者（主角）", lordTitle: "珍珠湾实权大领主", house: "星陨氏族" });
+assert(hit.settlement.lord === "旅者（主角）" && v4w.chronicle.some(e => e.title.includes("珍珠湾领主易主")), "册封换领主同步改写城邦领主并写入因果技能树");
+const v4Rec = E.compilePromptPacket(v4w, { enabled: true, tokenBudget: 3500 }, { currentLocation: v4w.currentLocation, recentUserText: "" });
+assert(v4Rec.packet.includes("当前落脚城邦/领地：珍珠湾") && v4Rec.packet.includes("旅者（主角）") && !v4Rec.packet.includes("达尔·苏克"), "动态路由精准狙击当前落脚城邦与领主，无关城邦占 0 Token");
+// 测试因果技能树拓扑结构与老存档无损补全城邦/因果链
+const stTree = E.buildChronicleSkillTree(v4w, "all");
+assert(stTree.tiers.length >= 10 && stTree.edges.length >= 18 && stTree.unlockedCount >= 1, `因果技能树应分层清晰且含完整因果边（实测 tiers=${stTree.tiers.length}, edges=${stTree.edges.length}）`);
+assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="关闭虚海纪年仪"'), "顶栏包含醒目实体「关闭」按钮");
+console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
+
+console.log("\nALL 8 v4.0.0 VERIFICATION SUITES PASSED!");

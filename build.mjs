@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "3.9.0";
+const VERSION = "4.0.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG}：全面体验与信息量重塑——18条横跨三万年原典纪传体编年史+AI扩写详史、告别机械好感复读与色彩语义徽章、遵循原典物灵/器灵设定保留完整人物视角、App级分段子标签与手机端安全顶底栏修复。`,
+  notes: `${TAG}：编年史升级为「因果技能树」双视图（18条原典因果分叉+点亮亲历正史+挂接IF支线）；全量实装十国42座下辖城邦/公国领/要塞与领主沙盘玩法；总览新增零点击当前落脚城邦智能雷达与精准0冗余路由；新增手机端防状态栏遮挡与醒目「关闭」按钮。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
