@@ -718,7 +718,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.3";
+    const CURRENT_VERSION = "5.1.4";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -892,12 +892,13 @@ const AETHER_UI_MODULE = (() => {
       if (card.kind === "adversary") {
         const { adv } = card;
         const isPast = adv.origin !== "future";
+        const cl = E.formatAdversaryCharacterLayer(adv);
         storyBarRoot.innerHTML = `<div class="sb-wrap temporal${paperCls}">
           <div class="sb-ribbon" data-sb="toggle">
             <span class="sb-emblem">${icon("hour", 15)}</span>
             <div class="sb-head">
-              <span class="sb-kicker">${isPast ? "过去逆行来敌" : "未来逆流来敌"} · 降临于 ${esc(adv.arrivalDateLabel)} · 目标 ${esc(adv.targetCityName)}</span>
-              <span class="sb-title">${esc(adv.name)}（${esc(adv.title)}）</span>
+              <span class="sb-kicker">${isPast ? "过去逆行来敌" : "未来逆流来敌"} · 现身于 ${esc(adv.targetCityName)}（正文仅含设定与目的）</span>
+              <span class="sb-title">${esc(adv.name)}</span>
             </div>
             <div class="sb-mini-btns">
               <button type="button" class="sb-iconbtn" data-sb="toggle">${chevron}</button>
@@ -905,18 +906,14 @@ const AETHER_UI_MODULE = (() => {
             </div>
           </div>
           ${exp ? `<div class="sb-body">
-            <div class="sb-duo">
-              <div class="sb-note"><b>${isPast ? "正常历史走向" : "所属未来走向"}（${esc(adv.originDateLabel)}）</b>${esc(E.clipClean(adv.normalHistory, 110))}</div>
-              <div class="sb-note"><b>${isPast ? "历史变异原因" : "逆流触发原因"}（${esc(adv.divergenceDateLabel)}）</b>${esc(E.clipClean(adv.divergenceCause, 110))}</div>
-            </div>
-            <p class="sb-desc"><b>当前威胁：</b>${esc(adv.threat)}<br><b>破局线索：</b>${esc(adv.weakness)}</p>
+            <p class="sb-desc"><b>角色层 · 角色设定：</b>${esc(cl.setting)}<br><b>角色层 · 行动目的：</b>${esc(cl.goal)}</p>
             <div class="sb-actions">
-              <button type="button" class="sb-btn danger" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="fight">填入正面交锋</button>
-              <button type="button" class="sb-btn primary" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="parley">填入谈判对质</button>
-              <button type="button" class="sb-btn" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="persuade">填入尝试说服</button>
-              <button type="button" class="sb-btn" data-sb="open-adv">查看时空宿敌档案</button>
+              <button type="button" class="sb-btn danger" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="fight">填入迎战拦截</button>
+              <button type="button" class="sb-btn primary" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="parley">填入当面对质</button>
+              <button type="button" class="sb-btn" data-sb="fill-adv" data-id="${esc(adv.id)}" data-mode="persuade">填入戒备周旋</button>
+              <button type="button" class="sb-btn" data-sb="open-adv">查看观众层档案</button>
             </div>
-            <div class="sb-foot"><span>仅填入输入框供修改，绝不自动发送 · 不改动思维链</span></div>
+            <div class="sb-foot"><span>观众层来历与弱点默认 0 字节发给正文 · 不改动思维链</span></div>
           </div>` : ""}
         </div>`;
         return;
@@ -1011,17 +1008,16 @@ const AETHER_UI_MODULE = (() => {
         const adv = (w.temporalAdversaries || []).find(a => a.id === btn.dataset.id);
         if (!adv) return;
         const m = btn.dataset.mode;
-        const isPast = adv.origin !== "future";
         const promptMap = {
-          fight: `我前往${adv.targetCityName}迎战来自${isPast ? "过去" : "未来"}的强敌「${adv.name}」（${adv.title}），抓住其破局线索（${E.clipClean(adv.weakness, 60)}）展开正面交锋。`,
-          parley: `我在${adv.targetCityName}约见跨时空来敌「${adv.name}」，当面摊开${isPast ? "正常历史走向与历史变异的真相" : "其所属未来分支并非唯一结局的事实"}，与之展开谈判对质。`,
-          persuade: `面对携带执念降临现世的「${adv.name}」，我尝试向其展示现世诸国的真实变化，说服其放弃毁灭计划并考虑与现世合作。`
+          fight: `我赶往${adv.targetCityName}拦截正在行动的「${adv.name}」，在正面交锋中试探对方的真实实力与企图。`,
+          parley: `我在${adv.targetCityName}拦住「${adv.name}」展开对质，并未轻信对方说辞，步步追问其真实身份与目的。`,
+          persuade: `面对步步紧逼的「${adv.name}」，我保持高度戒备与其交涉周旋，试探对方的真实底线与意图。`
         };
         fillOrNotify(promptMap[m] || promptMap.parley, adv.name);
         return;
       }
       if (actType === "fill-paradox" && w.temporalParadox?.active) {
-        fillOrNotify(`我察觉到周围隐约浮现的时空异动迹象（${E.clipClean(w.temporalParadox.effect, 80)}），随即向身边同伴试探并着手调查这场历史回响的源头。`, "时空异动互动");
+        fillOrNotify(`我察觉到周围出现了难以解释的魔导异样迹象，决定先不动声色地调查其源头。`, "调查异象");
         return;
       }
       if (actType === "settle-paradox") {
@@ -1917,25 +1913,38 @@ const AETHER_UI_MODULE = (() => {
       const doneList = list.filter(a => a && a.status !== "active");
       const renderCard = a => {
         const isPast = a.origin !== "future";
+        const cl = E.formatAdversaryCharacterLayer(a);
+        const revOrigin = Boolean(a.revealed?.origin);
+        const revWeak = Boolean(a.revealed?.weakness);
         return `<article class="adv-card ${isPast ? "past" : "future"}">
           <div>
             <span class="rubric">${isPast ? "来自过去的逆行强敌" : "来自未来的逆流强敌"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
             <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
           </div>
-          <div class="adv-dates">
-            <span>${isPast ? "原史关键日" : "所属未来日"}：${esc(a.originDateLabel)}</span>
-            <span>→ ${isPast ? "历史变异日" : "逆流触发日"}：${esc(a.divergenceDateLabel)}</span>
-            <span>→ 现世降临日：${esc(a.arrivalDateLabel)}</span>
+          <div class="adv-box" style="border-color:rgba(143,205,187,.45)">
+            <b style="color:var(--jade)">角色层 · 发送给正文世界书（仅角色设定与行动目的，防全知）</b>
+            <div><b>角色设定：</b>${esc(cl.setting)}</div>
+            <div style="margin-top:4px"><b>行动目的：</b>${esc(cl.goal)}</div>
           </div>
-          <div class="adv-compare">
-            <div class="adv-box"><b>${isPast ? "正常历史走向（原史轨迹）" : "原本所属未来走向"}</b>${esc(a.normalHistory)}</div>
-            <div class="adv-box"><b>${isPast ? "导致过去历史变异的原因" : "促使其逆流回现世的原因"}</b>${esc(a.divergenceCause)}</div>
-          </div>
-          <p style="margin:0;font-size:13.5px"><b>执念目的：</b>${esc(a.obsession)}<br><b>现世威胁：</b>${esc(a.threat)}<br><b>破局线索：</b>${esc(a.weakness)}</p>
+          <details open style="margin:2px 0">
+            <summary style="min-height:36px;font-size:12.5px;padding-block:4px">观众层后台档案（仅玩家可见 · 默认 0 字节发给正文）${icon("down")}</summary>
+            <div class="adv-dates" style="margin:6px 0 8px">
+              <span>${isPast ? "原史关键日" : "所属未来日"}：${esc(a.originDateLabel)}</span>
+              <span>→ ${isPast ? "历史变异日" : "逆流触发日"}：${esc(a.divergenceDateLabel)}</span>
+              <span>→ 现世降临日：${esc(a.arrivalDateLabel)}</span>
+            </div>
+            <div class="adv-compare">
+              <div class="adv-box"><b>${isPast ? "正常历史走向（原史轨迹）" : "原本所属未来走向"}</b>${esc(a.normalHistory)}</div>
+              <div class="adv-box"><b>${isPast ? "导致过去历史变异的原因" : "促使其逆流回现世的原因"}</b>${esc(a.divergenceCause)}</div>
+            </div>
+            <p style="margin:8px 0 0;font-size:13px"><b>核心执念：</b>${esc(a.obsession)}<br><b>现世威胁：</b>${esc(a.threat)}<br><b>隐藏破局线索：</b>${esc(a.weakness)}</p>
+          </details>
           <div class="toolbar">
             ${a.characterId && w.characters?.[a.characterId] ? act("person", "查看人物档案", "eye", a.characterId, "btn") : ""}
-            ${act("adv-fill", "填入正面交锋", "swords", `${a.id}|fight`, "btn danger")}
-            ${act("adv-fill", "填入谈判对质", "echo", `${a.id}|parley`, "btn primary")}
+            ${act("adv-fill", "填入迎战拦截", "swords", `${a.id}|fight`, "btn danger")}
+            ${act("adv-fill", "填入当面对质", "echo", `${a.id}|parley`, "btn primary")}
+            ${act("adv-reveal", revOrigin ? "来历：已释出正文" : "来历：仅观众层隐藏", "eye", `${a.id}|origin`, revOrigin ? "btn selected" : "btn")}
+            ${act("adv-reveal", revWeak ? "弱点：已释出正文" : "弱点：仅观众层隐藏", "eye", `${a.id}|weakness`, revWeak ? "btn selected" : "btn")}
             ${!w.dimensionalWar?.active ? act("adv-escalate", "升级为次元战局", "rift", a.id, "btn") : ""}
             ${act("reconcile-adv", "说服归附现世", "shield", a.id, "btn")}
             ${act("adv-resolve", "击败驱逐", "check", `${a.id}|defeated`, "btn")}
@@ -1944,7 +1953,7 @@ const AETHER_UI_MODULE = (() => {
         </article>`;
       };
       return heading("来自过去与未来的时空宿敌","hour",`<span class="inline">${act("spawn-adv","引出过去变异来敌","hour","past","btn primary")}${act("spawn-adv","引出未来逆流来敌","rift","future","btn")}</span>`) +
-        `<p class="hint">每位来自过去的敌人都附带「正常历史走向 × 历史变异原因 × 精确到天日期」，并自动写入人物档案与动态世界书；击败或说服归附后自动撤出世界书，平时占 0 Token。</p>` +
+        `<p class="hint">严格区分「角色层」与「观众层」：写进正文世界书的**只有角色设定与行动目的**，原史/未来分支、变异原因与隐藏弱点默认 0 字节发给正文（杜绝角色全知剧透）；平息后自动撤出世界书，占 0 Token。</p>` +
         (activeList.length ? activeList.map(renderCard).join("") : `<p class="empty">当前时间线风平浪静，暂无活跃的跨时空宿敌。点击上方按钮即可从某段古代前史或未来分支中引出一位强敌！</p>`) +
         (doneList.length ? `<details style="margin-top:10px"><summary>已落幕的时空来敌档案 (${doneList.length})${icon("down")}</summary>${doneList.map(a => `<div class="inset"><b>${esc(a.name)}</b>（${a.origin === "past" ? "过去逆行" : "未来逆流"} · ${esc(a.arrivalDateLabel)} · ${a.status === "reconciled" ? "已归附现世" : a.status === "defeated" ? "已被击败" : "已平息"}）\n${esc(a.resolution || a.normalHistory)}</div>`).join("")}</details>` : "");
     }
@@ -3875,13 +3884,20 @@ const AETHER_UI_MODULE = (() => {
           const [advId, mode] = String(id || "").split("|");
           const adv = (w.temporalAdversaries || []).find(a => a.id === advId);
           if (!adv) return;
-          const isPast = adv.origin !== "future";
           const txt = mode === "fight"
-            ? `我前往${adv.targetCityName}迎战来自${isPast ? "过去" : "未来"}的强敌「${adv.name}」（${adv.title}），针对其破局线索（${E.clipClean(adv.weakness, 60)}）展开正面交锋。`
-            : `我在${adv.targetCityName}约见跨时空来敌「${adv.name}」，摊开${isPast ? "正常历史走向与历史变异原因" : "其所属未来并非唯一结局的真相"}，与其展开谈判对质。`;
+            ? `我赶往${adv.targetCityName}拦截正在行动的「${adv.name}」，在正面交锋中试探对方的真实实力与企图。`
+            : `我在${adv.targetCityName}拦住「${adv.name}」展开对质，并未轻信对方说辞，步步追问其真实身份与目的。`;
           if (bridge.fillChatInput?.(txt)) { closePanel(); return toast("已填入酒馆输入框，可自由修改后发送。"); }
           w.directorCues.unshift({ id: E.uid("cue"), once: true, text: txt });
           return saveChange("已将互动行动写入下幕导演纸条");
+        }
+        case "adv-reveal": {
+          const [advId, slot] = String(id || "").split("|");
+          const adv = E.toggleAdversaryReveal(w, advId, slot || "origin");
+          if (!adv) return;
+          const on = Boolean(adv.revealed?.[slot]);
+          const label = slot === "weakness" ? "隐藏破绽/弱点" : "时空来历与原史";
+          return saveChange(on ? `已将「${adv.name}」的${label}释出到角色层正文世界书` : `已将「${adv.name}」的${label}重新锁回观众层（正文不可见）`);
         }
         case "adv-escalate": {
           const res = E.resolveTemporalAdversary(w, id, "escalate_war");

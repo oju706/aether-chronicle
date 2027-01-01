@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "5.1.3";
+const VERSION = "5.1.4";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
