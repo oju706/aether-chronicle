@@ -473,7 +473,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.8.0";
+    const CURRENT_VERSION = "3.8.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
@@ -1708,16 +1708,18 @@ const AETHER_UI_MODULE = (() => {
     async function probeExternalSources() {
       if (disposed || sandbox()) return;
       try {
-        const [sj, wb] = await Promise.all([
+        const [sj, wb, polWb] = await Promise.all([
           bridge.readShujukuDatabase ? bridge.readShujukuDatabase() : Promise.resolve({ detected:false, tableCount:0, rowCount:0, via:"" }),
-          bridge.readActiveWorldbooks ? bridge.readActiveWorldbooks(10000) : Promise.resolve({ bookCount:0, entryCount:0, text:"" })
+          bridge.readActiveWorldbooks ? bridge.readActiveWorldbooks(14000, live.currentLocation || "") : Promise.resolve({ bookCount:0, entryCount:0, text:"" }),
+          bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })
         ]);
         if (disposed) return;
         const prevKey = `${ui.shujuku.rowCount}:${ui.worldbook.entryCount}`;
         ui.shujuku = { detected: Boolean(sj?.detected), tableCount: sj?.tableCount || 0, rowCount: sj?.rowCount || 0, via: sj?.via || "" };
-        ui.worldbook = { bookCount: wb?.bookCount || 0, entryCount: wb?.entryCount || 0 };
-        if (wb?.text) {
-          const synced = E.extractPolityWorldbookProfiles(live, wb.text);
+        ui.worldbook = { bookCount: Math.max(wb?.bookCount || 0, polWb?.bookCount || 0), entryCount: Math.max(wb?.entryCount || 0, polWb?.entryCount || 0) };
+        const polText = polWb?.text || wb?.text || "";
+        if (polText) {
+          const synced = E.extractPolityWorldbookProfiles(live, polText);
           if (synced.matchedCount) persist(live);
         }
         const nextKey = `${ui.shujuku.rowCount}:${ui.worldbook.entryCount}`;
@@ -1772,22 +1774,24 @@ const AETHER_UI_MODULE = (() => {
         const isInitial = fullRebuild || !w.archiveInitialized || !!pasted;
         // 首次建档：自动直读 世界书 + 龙血玄黄数据库 + 扩展记忆 + MVU + 近 16 楼
         // 后续追更：自动直读 世界书动态参考 + 最新 6 楼正文 + MVU
-        const [sj, wb] = sandbox()
-          ? [{ detected:false, text:"" }, { bookCount:0, entryCount:0, text:"" }]
+        const recentCount = isInitial ? 16 : 6;
+        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentCount);
+        const [sj, wb, polWb] = sandbox()
+          ? [{ detected:false, text:"" }, { bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }]
           : await Promise.all([
               isInitial && bridge.readShujukuDatabase ? bridge.readShujukuDatabase() : Promise.resolve({ detected:false, text:"" }),
-              bridge.readActiveWorldbooks ? bridge.readActiveWorldbooks(isInitial ? 10000 : 4500) : Promise.resolve({ bookCount:0, entryCount:0, text:"" })
+              bridge.readActiveWorldbooks ? bridge.readActiveWorldbooks(isInitial ? 16000 : 7500, `${w.currentLocation || ""} ${recentTextNow.slice(-600)}`) : Promise.resolve({ bookCount:0, entryCount:0, text:"" }),
+              bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })
             ]);
         if (!active()) return;
         if (sj?.detected) ui.shujuku = { detected:true, tableCount:sj.tableCount, rowCount:sj.rowCount, via:sj.via };
         if (wb) {
-          ui.worldbook = { bookCount:wb.bookCount || 0, entryCount:wb.entryCount || 0 };
-          if (wb.text) E.extractPolityWorldbookProfiles(w, wb.text);
+          ui.worldbook = { bookCount: Math.max(wb.bookCount || 0, polWb?.bookCount || 0), entryCount: Math.max(wb.entryCount || 0, polWb?.entryCount || 0) };
+          if (polWb?.text || wb.text) E.extractPolityWorldbookProfiles(w, polWb?.text || wb.text);
         }
-        const recentCount = isInitial ? 16 : 6;
         const sources = E.archiveSources(
           ui.recentStat,
-          sandbox() ? "" : bridge.getRecentChatText(recentCount),
+          recentTextNow,
           sandbox() || !isInitial ? "" : bridge.getPromptMemory(),
           pasted,
           sj?.text || "",
@@ -2520,12 +2524,12 @@ const AETHER_UI_MODULE = (() => {
           ui.historyOrder = ui.historyOrder === "desc" ? "asc" : "desc";
           return render();
         case "sync-polity-wb": {
-          if (sandbox() || !bridge.readActiveWorldbooks) return toast("示范沙盒已内置全部 7 国原典设定；真实存档中点击可从酒馆世界书直读补全。");
-          return run("正在从世界书读取政权原典设定…", async active => {
-            const wb = await bridge.readActiveWorldbooks(12000);
+          if (sandbox() || (!bridge.readPolityWorldbookCore && !bridge.readActiveWorldbooks)) return toast("示范沙盒已内置全部 10 大势力原典设定；真实存档中点击可从酒馆世界书全量扫描补全。");
+          return run("正在全量扫描世界书全部政权设定与真实领导人…", async active => {
+            const wb = bridge.readPolityWorldbookCore ? await bridge.readPolityWorldbookCore() : await bridge.readActiveWorldbooks(24000);
             if (!active()) return;
             const res = E.extractPolityWorldbookProfiles(w, wb?.text || "");
-            saveChange(res.matchedCount ? `已从世界书同步 ${res.matchedCount} 个政权的原典设定！` : "当前世界书中未找到匹配的政权词条。", ui.sheet?.kind === "polity" ? ui.sheet : null);
+            saveChange(res.matchedCount ? `已从世界书精准同步 ${res.matchedCount} 个政权的原典设定${res.leaderUpdatedCount ? `（同步 ${res.leaderUpdatedCount} 国真实领导人）` : ""}！` : "当前世界书中未找到匹配的政权词条。", ui.sheet?.kind === "polity" ? ui.sheet : null);
           });
         }
         case "sync": return syncArchive();

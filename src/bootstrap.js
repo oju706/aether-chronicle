@@ -194,8 +194,8 @@
       const parsed = AETHER_ENGINE_MODULE.extractShujukuMemory(raw, 22000);
       return { ...parsed, via };
     },
-    // 自动只读抓取当前启用的世界书（用于「首次世界书+记忆」与「后续世界书+正文」）
-    async readActiveWorldbooks(charLimit = 10000) {
+    // 自动只读抓取当前启用的世界书（分桶智能防挤占：绝不让数百条 ACU 纪要或超长系统规则挤爆 10 大势力与世界设定！）
+    async _collectActiveWorldbookEntries() {
       const names = new Set();
       try {
         const charBooks = getThApi("getCharWorldbookNames")?.("current");
@@ -206,9 +206,9 @@
         const globalBooks = getThApi("getGlobalWorldbookNames")?.();
         if (Array.isArray(globalBooks)) globalBooks.forEach(n => n && names.add(n));
       } catch (_) {}
+      const ctx = getStContext();
+      const ch = ctx?.characters?.[ctx?.characterId];
       try {
-        const ctx = getStContext();
-        const ch = ctx?.characters?.[ctx?.characterId];
         const primary = ch?.data?.extensions?.world;
         if (primary) names.add(primary);
         const extra = ch?.data?.extensions?.extra_worlds || ctx?.chatMetadata?.world_info;
@@ -218,9 +218,33 @@
       } catch (_) {}
 
       const getBook = getThApi("getWorldbook");
-      const loadWi = getStContext()?.loadWorldInfo || hostWin.loadWorldInfo;
-      const entries = [];
-      for (const bookName of Array.from(names).slice(0, 8)) {
+      const loadWi = ctx?.loadWorldInfo || hostWin.loadWorldInfo;
+      const rawEntries = [];
+      const seenKeys = new Set();
+      const pushItems = (bookName, items) => {
+        if (!Array.isArray(items)) return;
+        for (const it of items) {
+          if (!it || it.disable === true || it.enabled === false) continue;
+          const title = String(it.name || it.comment || "").trim();
+          const content = String(it.content || "").trim();
+          if (!content || content.length < 16) continue;
+          // 排除本插件、纯样式/脚本/越狱、MVU日志、工坊注册表、以及动辄数万字的纯系统规则条目
+          if (/aether_chronicle|虚海纪年仪|<style\b|<script\b|jailbreak|system_prompt|mvu变量修改日志|创意工坊项目注册表|mvu_update|快捷功能|包裹-上|包裹-下|WrapperStart|WrapperEnd|ReadableDataTable|纪要索引/i.test(title + " " + content.slice(0, 140))) continue;
+          const dedupKey = `${bookName}:${title}:${content.slice(0, 40)}`;
+          if (seenKeys.has(dedupKey)) continue;
+          seenKeys.add(dedupKey);
+          const keys = Array.isArray(it.keys) ? it.keys : (Array.isArray(it.key) ? it.key : []);
+          rawEntries.push({
+            bookName,
+            title,
+            keys: keys.map(k => String(k || "").trim()).filter(Boolean),
+            constant: Boolean(it.constant || it.strategy?.type === "constant"),
+            content: AETHER_ENGINE_MODULE.cleanStory(content)
+          });
+        }
+      };
+
+      for (const bookName of Array.from(names).slice(0, 10)) {
         let items = null;
         try {
           if (typeof getBook === "function") items = await getBook(bookName);
@@ -231,34 +255,34 @@
             items = loaded?.entries ? Object.values(loaded.entries) : null;
           } catch (_) {}
         }
-        if (!Array.isArray(items)) continue;
-        for (const it of items) {
-          if (!it || it.disable === true || it.enabled === false) continue;
-          const title = String(it.name || it.comment || "").trim();
-          const content = String(it.content || "").trim();
-          if (!content || content.length < 18) continue;
-          // 排除本插件注入、纯样式/前端代码、系统越狱规则
-          if (/aether_chronicle|虚海纪年仪|<style\b|<script\b|jailbreak|system_prompt/i.test(title + " " + content.slice(0, 180))) continue;
-          const score = /纪要|总结|记忆|历史|编年|大纲|数据库|表格|ACU|势力|国家|政权|世界|地理|人物|关系|家族|神国|位面/i.test(title) ? 100
-            : (it.constant || it.strategy?.type === "constant") ? 65 : 40;
-          entries.push({ bookName, title, content: AETHER_ENGINE_MODULE.cleanStory(content), score });
-        }
+        pushItems(bookName, items);
       }
-      if (!entries.length) return { bookCount: names.size, entryCount: 0, text: "" };
-      entries.sort((a, b) => b.score - a.score);
-      const out = [];
-      let used = 0;
-      for (const e of entries) {
-        if (!e.content) continue;
-        const block = `[世界书·${e.bookName}${e.title ? " / " + e.title : ""}]\n${e.content.slice(0, 1200)}`;
-        if (used + block.length > charLimit) {
-          if (charLimit - used > 180) out.push(block.slice(0, charLimit - used));
-          break;
+      // 兜底：若角色卡内置了 character_book 但外挂世界书未命中或不全，补读角色卡内嵌世界书！
+      try {
+        const cb = ch?.data?.character_book;
+        if (cb && cb.entries) {
+          const cbItems = Array.isArray(cb.entries) ? cb.entries : Object.values(cb.entries);
+          if (cbItems.length) {
+            const cbName = cb.name || ch?.name || "角色卡内嵌世界书";
+            names.add(cbName);
+            pushItems(cbName, cbItems);
+          }
         }
-        out.push(block);
-        used += block.length + 2;
-      }
-      return { bookCount: names.size, entryCount: out.length, text: out.join("\n\n") };
+      } catch (_) {}
+      return { bookCount: names.size, entries: rawEntries };
+    },
+    // 专供「读取全部国家政权设定与真实领导人」：全量扫描所有条目（0 截断漏读！专抓 [势力] 概览、主体与政治社会）
+    async readPolityWorldbookCore() {
+      const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
+      if (!entries.length) return { bookCount, entryCount: 0, text: "" };
+      const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 32000 });
+      return { bookCount, entryCount: picked.entryCount, text: picked.text };
+    },
+    async readActiveWorldbooks(charLimit = 14000, focusText = "") {
+      const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
+      if (!entries.length) return { bookCount, entryCount: 0, text: "" };
+      const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "balanced", charLimit, focusText });
+      return { bookCount, entryCount: picked.entryCount, text: picked.text };
     },
     purgeAllPluginInjections() {
       try {

@@ -198,251 +198,359 @@ const AETHER_DATA_MODULE = (() => {
     }
   ];
 
-  // 官方 v4.3.4 复兴纪元 488 年初始政权/地域格局（附带地理归属关键词，用于“不提国名也能自动命中”）
+  // 官方《命定之诗与黄昏之歌》v4.3 原典 10 大势力（严格对齐角色卡世界书：统治者、首都、权力结构、重要家族与外交！）
   const INITIAL_POLITIES = [
-    {
-      id: "lusentia",
-      planeId: "astaria",
-      name: "精灵王庭·卢森提亚",
-      originalName: "精灵王庭·卢森提亚",
-      regime: "古老精灵王庭",
-      status: "衰落与复兴悬而未决",
-      power: 68,
-      stability: 52,
-      arcana: 88,
-      morale: 54,
-      x: 22,
-      y: 62,
-      color: "#6ee7b7",
-      locations: ["卢森提亚", "精灵王庭", "世界树", "半岛", "暗澜群岛", "白汐渡", "银帆城", "翠微港", "精灵领"],
-      namingRule: "现行统治体制为古老精灵王庭，以王庭长老与奥术贵族为主导。",
-      ambientFacets: [
-        "奥术与自然魔法高度发达，三面临海背靠世界树。",
-        "王庭内部守旧与革新派拉锯，外海暗澜群岛盘踞叛离的黑暗精灵。"
-      ],
-      summary: "曾主导大陆文明秩序的精灵王庭，如今退守半岛，暗流涌动。",
-      leaders: [
-        { name: "王庭大长老会", title: "古老精灵最高执政团", faction: "守旧贵族", note: "固守血统与古法，内部派系林立" },
-        { name: "世界树大祭司", title: "自然圣殿守望者", faction: "世界树教团", note: "专注维系世界树魔力脉络" }
-      ],
-      powerDistribution: [
-        { faction: "守旧长老院与古贵族", share: 46, color: "#d6b77c", stance: "固守血统特权与旧王庭法统" },
-        { faction: "世界树自然教团", share: 24, color: "#8fcdbb", stance: "维系魔网平衡、超然物外" },
-        { faction: "巡林军团与革新派", share: 18, color: "#60a5fa", stance: "主张打破闭关、整军抗敌" },
-        { faction: "港口商会与外族自由民", share: 12, color: "#c4b2d9", stance: "渴望平等贸易与政治席位" }
-      ],
-      worldbookLore: "原典设定：卢森提亚精灵王庭曾主导神明纪元后的大陆文明秩序，因第一次位面交汇与暗精灵千年分裂而衰落，退守三面临海、背靠世界树的卢森提亚半岛。",
-      changed: false,
-      historyChain: ["复兴488年：古老精灵王庭（衰落与复兴未定）"]
-    },
     {
       id: "augustum",
       planeId: "astaria",
       name: "奥古斯提姆帝国",
       originalName: "奥古斯提姆帝国",
-      regime: "中央集权人类帝国",
-      status: "强盛扩张",
-      power: 88,
-      stability: 74,
-      arcana: 64,
-      morale: 72,
+      regime: "中央集权行省制人类帝国",
+      status: "东部平原霸主·强盛扩张",
+      power: 92,
+      stability: 78,
+      arcana: 68,
+      morale: 76,
       x: 56,
       y: 44,
       color: "#f59e0b",
-      locations: ["奥古斯提姆", "帝都", "帝国", "中东部", "铁砧城", "皇城"],
-      namingRule: "中东部人类霸权帝国，尊皇帝与帝国军政体系。",
+      locations: ["奥古斯提姆", "艾瑟嘉德", "帝都", "帝国", "铁炉堡", "金谷城", "时钟塔城", "艾瑟尼亚省", "红丘省", "碧霜省", "索莱尔省", "维里迪斯省", "驰原省", "辰钟省"],
+      namingRule: "中东部人类核心霸权帝国，双头狮鹫徽章，尊皇室与中央集权行省制。",
       ambientFacets: [
-        "军团纪律严明，行省商路繁忙，帝国徽记随处可见。",
-        "对外保持扩张态势，内部存在奴隶贸易争议与暗中研究位面交汇的机构。"
+        "七大战区三十五军团纪律严明，双狮鹫旗帜与行省商路贯通东部平原。",
+        "与兽族联盟-卡拉什利亚斯长期边境对峙，瓦伦蒂亚公国为其南方附庸。"
       ],
-      summary: "中东部腹地的人类核心霸权帝国，国力雄厚。",
+      summary: "统治大陆东部平原的人类霸主，中央集权行省制，当前实力最强盛的人类国家。",
       leaders: [
-        { name: "奥古斯提姆现任皇帝", title: "帝国最高君主", faction: "帝国皇室", note: "手握中央禁卫与行省任免大权" },
-        { name: "帝国西境大元帅", title: "边防重骑最高统帅", faction: "军方鹰派", note: "掌管帝国最精锐的西境兵团" }
+        { name: "维奥莱塔·马克西姆·奥古斯塔", title: "帝国女皇（第六层级 Lv24）", faction: "奥古斯塔皇室", note: "中央集权最高君主，手握皇家禁军与行省任免权" },
+        { name: "帝国内阁与枢密院", title: "中央行政与军政中枢", faction: "大贵族与选官体系", note: "统筹七大战区与六大核心贵族（波流、霍亨伯格、施密特、戈登、雷文、温德姆）" }
       ],
       powerDistribution: [
-        { faction: "皇室与宫廷禁卫", share: 38, color: "#d6b77c", stance: "维护中央集权与绝对君权" },
-        { faction: "帝国边防军团（军方）", share: 30, color: "#eda096", stance: "强硬扩张、推崇武力威慑" },
-        { faction: "元老院传统贵族", share: 19, color: "#c4b2d9", stance: "把持行省封地与奴隶商税" },
-        { faction: "南方开明商派与学者", share: 13, color: "#8fcdbb", stance: "主张外贸开放与温和改革" }
+        { faction: "奥古斯塔皇室与禁军", share: 42, color: "#d6b77c", stance: "维护帝国统一与中央集权" },
+        { faction: "七大战区与三十五军团", share: 28, color: "#eda096", stance: "巩固西境边防、强势震慑兽族联盟" },
+        { faction: "六大世袭贵族与枢密院", share: 18, color: "#c4b2d9", stance: "把持公爵/伯爵封地与行省政务" },
+        { faction: "大考选官与时钟塔魔导学派", share: 12, color: "#8fcdbb", stance: "以大考与魔导技术支撑中央行政" }
       ],
-      worldbookLore: "原典设定：兴起于中东部腹地的人类强权帝国，军团纪律严明、行政体系完备；对外奉行扩张策略，内部暗藏奴隶贸易争议与秘密研究位面交汇的机构。",
+      worldbookLore: "原典设定（v4.3）：东部平原人类霸主，首都艾瑟嘉德，现任统治者为维奥莱塔·马克西姆·奥古斯塔女皇（第六层级 Lv24）；设七大战区三十五军团，与兽族联盟长期对峙，瓦伦蒂亚为其附庸。",
       changed: false,
-      historyChain: ["复兴488年：人类强权帝国"]
+      historyChain: ["复兴488年：维奥莱塔女皇亲政，奥古斯提姆帝国稳居人类最强霸权"]
+    },
+    {
+      id: "karash",
+      planeId: "astaria",
+      name: "兽族联盟-卡拉什利亚斯",
+      originalName: "兽族联盟-卡拉什利亚斯",
+      regime: "部族与加盟国草原联盟",
+      status: "中西部草原霸权·与帝国对峙",
+      power: 86,
+      stability: 66,
+      arcana: 52,
+      morale: 82,
+      x: 24,
+      y: 36,
+      color: "#fb7185",
+      locations: ["卡拉什利亚斯", "卡拉什", "兽族联盟", "风痕草原", "天镜湖", "巡天王庭", "风信子城", "龙渊京", "龙脊山脉"],
+      namingRule: "中西部草原霸权兽族国家联盟，以巡天巨兽背负的移动首都「巡天王庭」为权力核心。",
+      ambientFacets: [
+        "巡天巨兽高耸于无尽风痕草原，狼、熊、半人马、猫、狐等氏族尚武重诺。",
+        "狐族与半人马组成风语商队穿梭草原，与奥古斯提姆帝国边境摩擦频仍。"
+      ],
+      summary: "占据大陆中西部风痕草原与天镜湖的兽族超级霸权联盟，平时自治、战时集权。",
+      leaders: [
+        { name: "兽族联盟霸主", title: "诸族推举最高领袖", faction: "巡天王庭", note: "由各氏族推举最强者担任，任期至战死或罢免" },
+        { name: "联盟议会（各大族长与萨满）", title: "最高决策机构", faction: "狼/熊/半人马/狐等诸族", note: "决策战争、资源分配与巡天巨兽移动首都事务" }
+      ],
+      powerDistribution: [
+        { faction: "巡天王庭与狼/熊主力战族", share: 38, color: "#eda096", stance: "尚武重诺、硬抗帝国边境压力" },
+        { faction: "联盟议会与先祖萨满团", share: 26, color: "#8fcdbb", stance: "维系自然盟约与魔物育种工艺" },
+        { faction: "半人马骑兵与猫族斥候部", share: 20, color: "#d6b77c", stance: "掌控草原机动战力与商路护卫" },
+        { faction: "狐族商部与鼠族/蝾螈加盟国", share: 16, color: "#c4b2d9", stance: "发行官方货币、掌风信子城与龙渊京" }
+      ],
+      worldbookLore: "原典设定（v4.3）：中西部无尽风痕草原与天镜湖的兽族国家联盟，移动首都为巡天巨兽背负的「巡天王庭」，由各氏族推举最强者任霸主并与联盟议会共决大事，与奥古斯提姆帝国长期对峙。",
+      changed: false,
+      historyChain: ["复兴488年：巡天王庭统御风痕草原，与奥古斯提姆帝国隔界对峙"]
+    },
+    {
+      id: "vannia",
+      planeId: "astaria",
+      name: "翼民圣国梵尼亚",
+      originalName: "翼民圣国梵尼亚",
+      regime: "政教合一圣光教国",
+      status: "高踞神迹群山·空军独步大陆",
+      power: 80,
+      stability: 84,
+      arcana: 82,
+      morale: 86,
+      x: 48,
+      y: 26,
+      color: "#fef08a",
+      locations: ["梵尼亚", "翼民圣国", "神迹群山", "圣都", "浮岛空域", "光尘高地"],
+      namingRule: "盘踞大陆中北部神迹群山与浮岛空域的翼民神权教国，侍奉辉煌女神。",
+      ambientFacets: [
+        "白羽与圣纹交相辉映，大陆最强空军「圣翼骑士团」巡弋于群山浮岛之上。",
+        "骄傲保守、视伯伦斯法环解构法则为亵渎，与永夜盟约血族处于千年暗战。"
+      ],
+      summary: "侍奉辉煌女神的天空圣域教国，掌控大陆最强空军「圣翼骑士团」与圣纹力量。",
+      leaders: [
+        { name: "梵尼亚教皇与侍神圣女", title: "最高神权意志", faction: "圣座会议", note: "教皇敕令与圣女神谕即最高律法，凌驾于十二大家族之上" },
+        { name: "圣座会议（十二枢机与圣翼团长）", title: "教廷与空军决策核心", faction: "圣翼骑士团 / 白羽裁庭", note: "统辖圣翼骑士团、白羽裁庭与圣仪院" }
+      ],
+      powerDistribution: [
+        { faction: "教皇、侍神圣女与圣座会议", share: 46, color: "#d6b77c", stance: "政教合一、维护辉煌女神神圣秩序" },
+        { faction: "圣翼骑士团与圣职卫队", share: 30, color: "#8fcdbb", stance: "大陆最强空军，严防位面残余与异端" },
+        { faction: "白羽裁庭与圣仪院", share: 14, color: "#c4b2d9", stance: "掌圣纹传承、登记外来魔导器与宗教裁决" },
+        { faction: "圣羽十二大家族", share: 10, color: "#60a5fa", stance: "凭战功与世袭职务辅佐教廷" }
+      ],
+      worldbookLore: "原典设定（v4.3）：大陆中北部神迹群山及浮岛空域的翼民政教合一教国，侍奉辉煌女神；由教皇、侍神圣女与圣座会议（十二枢机及圣翼骑士团长）统治，对精灵友善，敌视位面之敌、血族与亵渎神明的法环。",
+      changed: false,
+      historyChain: ["复兴488年：辉煌女神教廷统御神迹群山，圣翼骑士团镇守天穹"]
+    },
+    {
+      id: "lusentia",
+      planeId: "astaria",
+      name: "精灵王庭（卢森提亚）",
+      originalName: "精灵王庭（卢森提亚）",
+      regime: "二元宫廷联合王庭",
+      status: "衰落与复兴悬而未决",
+      power: 72,
+      stability: 56,
+      arcana: 90,
+      morale: 58,
+      x: 20,
+      y: 62,
+      color: "#6ee7b7",
+      locations: ["卢森提亚", "精灵王庭", "卢泰西亚", "艾尔文海姆", "世界树", "星辰崖", "白焰港", "眠根谷", "暗澜群岛", "黑方舟", "沉月城", "星冕港"],
+      namingRule: "古老精灵王庭，凤凰王宫廷与永恒女王宫廷二元共治，守护世界树与海上商路。",
+      ambientFacets: [
+        "首都卢泰西亚双宫并立，精灵语仍是大陆外交与学术通用语。",
+        "木精灵自治于艾尔文海姆世界树圣域，叛离黑暗精灵则盘踞外海暗澜群岛与黑方舟。"
+      ],
+      summary: "阿斯塔利亚文明的长子，如今退守卢森提亚半岛，由凤凰王与永恒女王二元共治。",
+      leaders: [
+        { name: "凤凰王艾尔瑞安", title: "精灵王庭选举共主", faction: "凤凰王宫廷（高精灵正统）", note: "与永恒女王共掌军政，主导凤羽政务院与海巡龙舰" },
+        { name: "永恒女王塞蕾诺亚", title: "精灵王庭世袭共主", faction: "永恒女王宫廷", note: "掌祭祀仪典与恒星仪典院，维系古精灵法统" },
+        { name: "首席长老奥兰迪尔", title: "世界树圣域木精灵领袖", faction: "木精灵（世界树圣域）", note: "镇守艾尔文海姆与东部山林，对圣域事务享否决权" }
+      ],
+      powerDistribution: [
+        { faction: "高精灵王庭正统（双宫与五院）", share: 48, color: "#d6b77c", stance: "凤羽/恒星/龙誓/星辉/银帆同盟维系王庭海权" },
+        { faction: "木精灵世界树圣域（奥兰迪尔）", share: 26, color: "#8fcdbb", stance: "守护世界树与自然魔网、自治东部山林" },
+        { faction: "黑暗精灵叛离派（主母萨雷菈）", share: 16, color: "#c4b2d9", stance: "盘踞暗澜群岛与黑方舟，延续千年内战" },
+        { faction: "新生代革新精灵与北境矮人聚落", share: 10, color: "#60a5fa", stance: "呼吁打破保守，问出「复兴为何不能也是我们的」" }
+      ],
+      worldbookLore: "原典设定（v4.3）：首都卢泰西亚，由凤凰王艾尔瑞安（选举）与永恒女王塞蕾诺亚（世袭）二元共治；木精灵首席长老奥兰迪尔自治世界树圣域艾尔文海姆；叛离黑暗精灵主母萨雷菈盘踞暗澜群岛与黑方舟。",
+      changed: false,
+      historyChain: ["复兴488年：凤凰王艾尔瑞安与永恒女王塞蕾诺亚共治半岛，暗澜内战未熄"]
     },
     {
       id: "solentis",
       planeId: "astaria",
       name: "索伦蒂斯王国",
       originalName: "索伦蒂斯王国",
-      regime: "封建商业王国",
-      status: "外贸繁荣·隐患暗藏",
-      power: 64,
-      stability: 66,
-      arcana: 58,
-      morale: 68,
+      regime: "人类与人鱼双核金权君主国",
+      status: "商贸奢靡·海陆共生",
+      power: 74,
+      stability: 70,
+      arcana: 64,
+      morale: 74,
       x: 44,
-      y: 74,
+      y: 76,
       color: "#60a5fa",
-      locations: ["索伦蒂斯", "无尽树海", "南关", "王都", "南部沿海"],
-      namingRule: "南部人类王国，邻近无尽树海与南部古战场。",
+      locations: ["索伦蒂斯", "潮汐王座", "珍珠湾", "风暴堡", "银帆城", "赛瑞利亚", "琉璃回廊", "珊瑚龙庭"],
+      namingRule: "东南沿海人类与人鱼共同统治的双核商业娱乐王国，与金狮商会共生。",
       ambientFacets: [
-        "商会与公会活跃，与东方大陆及沿海群岛往来密切。",
-        "邻近无尽树海与南部古战场遗迹，边境偶有蚀界残痕警报。"
+        "首都潮汐王座海晶灯火彻夜不熄，深蓝议会席位按纳税额明码标价。",
+        "人鱼瓦雷利乌斯家族统领海军，霍克与金狮商会掌控大陆最大远洋洗钱与贸易枢纽。"
       ],
-      summary: "毗邻无尽树海与南境商路的王国。",
+      summary: "大陆东南角的商业娱乐强国，由半人鱼女王安娜斯塔西娅统御，人鱼掌海、人类掌陆。",
       leaders: [
-        { name: "索伦蒂斯国王", title: "南境商业王国君主", faction: "王室与港口税署", note: "依托海港关税平衡诸侯" },
-        { name: "南洋总商会会长", title: "跨海商盟首席代表", faction: "自由商会", note: "掌控东方大陆与群岛贸易命脉" }
+        { name: "安娜斯塔西娅·佛罗伦丝·索伦蒂斯", title: "双界共主 / 女王（半人鱼·第六层级）", faction: "索伦蒂斯王室", note: "自由切换人形与人鱼姿态，仲裁陆地商业贵族与人鱼领主" },
+        { name: "深蓝议会与五大家族", title: "金权董事会", faction: "瓦雷利乌斯/霍克/费舍尔/韦尔/菲尔德", note: "联合金狮商会主导金融、海军、魔导专利与地下产业" }
       ],
       powerDistribution: [
-        { faction: "王室与直属领地", share: 34, color: "#d6b77c", stance: "维系王权与南关防线" },
-        { faction: "南洋大商会与公会", share: 36, color: "#8fcdbb", stance: "商贸优先、维持海路和平" },
-        { faction: "南部边防领主", share: 20, color: "#eda096", stance: "警戒无尽树海与古战场异动" },
-        { faction: "冒险者行会联盟", share: 10, color: "#c4b2d9", stance: "探索遗迹与清剿蚀界魔物" }
+        { faction: "索伦蒂斯王室（安娜斯塔西娅女王）", share: 32, color: "#d6b77c", stance: "双界仲裁、维持陆海社会契约平衡" },
+        { faction: "人鱼海军与资源领主（瓦雷利乌斯/费舍尔）", share: 26, color: "#60a5fa", stance: "掌控战略海军、矿脉与珍珠硬通货" },
+        { faction: "人类商阀与金狮商会（霍克/韦尔）", share: 28, color: "#8fcdbb", stance: "主导跨国远洋贸易、金融与人鱼魔导专利" },
+        { faction: "菲尔德家族地下娱乐与灰产集团", share: 14, color: "#c4b2d9", stance: "掌控珍珠湾赌场、情报网与灰色产业链" }
       ],
-      worldbookLore: "原典设定：位于大陆南部沿海的人类封建商业王国，紧邻无尽树海与第二次位面交汇遗留的南部古战场，是连接内陆与群岛航路的重要枢纽。",
+      worldbookLore: "原典设定（v4.3）：东南沿海人类与人鱼双核商业娱乐王国，首都潮汐王座（含银帆城、珍珠湾、风暴堡、赛瑞利亚）；统治者为半人鱼女王安娜斯塔西娅·佛罗伦丝·索伦蒂斯（第六层级），与金狮商会共生，资助诺斯加德与伯伦斯法环。",
       changed: false,
-      historyChain: ["复兴488年：南境商业王国"]
-    },
-    {
-      id: "vannia",
-      planeId: "astaria",
-      name: "翼民圣国·梵尼亚",
-      originalName: "翼民圣国·梵尼亚",
-      regime: "圣光神权圣国",
-      status: "高踞神迹群山",
-      power: 76,
-      stability: 82,
-      arcana: 80,
-      morale: 84,
-      x: 48,
-      y: 28,
-      color: "#fef08a",
-      locations: ["梵尼亚", "神迹群山", "圣城", "圣国", "光尘高地"],
-      namingRule: "盘踞大陆中央神迹群山的翼民神权圣国，信仰圣光净化。",
-      ambientFacets: [
-        "高山白石建筑与光尘圣徽随处可见，圣光骑士团严防亡灵与蚀界污染。",
-        "在诸国间享有崇高宗教调停权，但对异端法术态度严苛。"
-      ],
-      summary: "掌控大陆中央高原与圣光净化体系的翼民圣国。",
-      leaders: [
-        { name: "圣光大教宗", title: "梵尼亚最高神权领袖", faction: "圣光大教堂", note: "享有诸国间的宗教仲裁威望" },
-        { name: "炽羽大团长", title: "圣光骑士团统帅", faction: "净化骑士团", note: "负责巡查亡灵与蚀界裂隙" }
-      ],
-      powerDistribution: [
-        { faction: "圣光大教堂枢机团", share: 48, color: "#d6b77c", stance: "坚守神圣秩序与大陆调停权" },
-        { faction: "圣光净化骑士团", share: 32, color: "#8fcdbb", stance: "铁血清剿亡灵与蚀界污染" },
-        { faction: "神迹山观星修士院", share: 20, color: "#c4b2d9", stance: "测算第三次位面交汇星象" }
-      ],
-      worldbookLore: "原典设定：盘踞大陆中央神迹群山的翼民神权圣国，第二次位面交汇中与兽族联军封印亡灵通道，凭借圣光净化体系在大陆拥有极高宗教与道德话语权。",
-      changed: false,
-      historyChain: ["复兴488年：神迹群山圣光圣国"]
-    },
-    {
-      id: "karash",
-      planeId: "astaria",
-      name: "卡拉什兽族联盟",
-      originalName: "卡拉什兽族联盟",
-      regime: "部族草原联盟",
-      status: "西部草原霸权",
-      power: 72,
-      stability: 60,
-      arcana: 46,
-      morale: 78,
-      x: 25,
-      y: 36,
-      color: "#fb7185",
-      locations: ["卡拉什", "兽族草原", "西部草原", "巡天营地", "龙脊山脉"],
-      namingRule: "西部大草原兽族部族联盟，以战功与巡天巨兽契约立威。",
-      ambientFacets: [
-        "部落图腾林立，尚武重诺，对人类奴隶贸易深恶痛绝。",
-        "毗邻龙脊山脉活火山带，常有古龙目击传闻。"
-      ],
-      summary: "纵横大陆西部草原的兽族霸权联盟。",
-      leaders: [
-        { name: "卡拉什草原大汗", title: "部族联盟共主", faction: "王帐部族", note: "凭战功与大议会推举统领诸部" },
-        { name: "巡天巨兽大萨满", title: "巨兽契约守护者", faction: "先祖萨满团", note: "维系巡天巨兽与古龙边境默契" }
-      ],
-      powerDistribution: [
-        { faction: "大汗王帐与铁骑部族", share: 40, color: "#eda096", stance: "尚武重诺、强硬反对帝国奴隶贸易" },
-        { faction: "巡天巨兽萨满长老团", share: 28, color: "#8fcdbb", stance: "守护自然图腾与巨兽契约" },
-        { faction: "草原自由氏族联盟", share: 22, color: "#d6b77c", stance: "各自自治、战时响应号召" },
-        { faction: "边境互市商部", share: 10, color: "#c4b2d9", stance: "换取粮食与精铁军械" }
-      ],
-      worldbookLore: "原典设定：盘踞大陆西部无尽草原的兽族部族联盟，曾在二次位面交汇中驱策巡天巨兽力挽狂澜；毗邻龙脊山脉，与奥古斯提姆帝国长期因奴隶与边境问题摩擦。",
-      changed: false,
-      historyChain: ["复兴488年：西部兽族部族联盟"]
+      historyChain: ["复兴488年：安娜斯塔西娅女王坐镇潮汐王座，深蓝议会与金狮商会执掌东南商海"]
     },
     {
       id: "norsgard",
       planeId: "astaria",
       name: "诺斯加德联盟",
       originalName: "诺斯加德联盟",
-      regime: "北方航海城邦联盟",
-      status: "海权强盛",
-      power: 70,
+      regime: "五大公国议会联邦制",
+      status: "镇守北境·掌控苍白海",
+      power: 76,
       stability: 78,
-      arcana: 62,
-      morale: 76,
-      x: 72,
-      y: 22,
+      arcana: 66,
+      morale: 78,
+      x: 68,
+      y: 20,
       color: "#38bdf8",
-      locations: ["诺斯加德", "风切半岛", "碎冕冰脊", "北方港", "放逐之地"],
-      namingRule: "北方 U 型大陆的人类航海与海军联盟。",
+      locations: ["诺斯加德", "白曜城", "苍白海", "永夜长垣", "碎冕冰脊", "风切半岛", "霜镜港", "龙吼堡垒", "林歌城", "琥珀加德", "挽歌堡", "灰岩镇"],
+      namingRule: "大陆北境由五大公国与联邦直辖区构成的议会制联邦，背靠碎冕冰脊、环绕苍白海。",
       ambientFacets: [
-        "造船厂、海商议会与远洋舰队发达，受海洋气候调节较为宜居。",
-        "西倚碎冕冰脊，北望极北放逐之地永冻冰原。"
+        "永夜长垣常年防备「白霜之潮」魔物南侵，苍白海舰队牢控北方航道。",
+        "白曜城凛冬大学与联邦出版署兴盛，五位大公与轮值议长共商北境军政。"
       ],
-      summary: "拥有全大陆最发达航海术与海军的北方联盟。",
+      summary: "环绕苍白海的北境五大公国联邦，以苍白海舰队与永夜长垣抵御白霜之潮并制衡帝国。",
       leaders: [
-        { name: "海商议会首席执政官", title: "诺斯加德最高执政", faction: "远洋商团", note: "统筹港口关税与舰队护航" },
-        { name: "北方舰队大提督", title: "破冰海军统帅", faction: "海军城邦", note: "守卫碎冕冰脊与远洋航线" }
+        { name: "埃德蒙·瓦尔克", title: "联邦议会现任轮值议长", faction: "联邦议会（云息盆地直辖区）", note: "主持白曜城联邦议会，协调五大公国与永夜长垣防务" },
+        { name: "诺斯加德五大公国统治者", title: "五位第五层级大公/执政官", faction: "维斯格拉德/琥珀/乌尔芬/霜风商会/龙裔长老会", note: "瓦勒良·维斯格拉德、奥斯蒙·琥珀、瓦尔加德·乌尔芬、维克多·斯特林、萨里安" }
       ],
       powerDistribution: [
-        { faction: "海商大议会与船主行会", share: 44, color: "#8fcdbb", stance: "海权自由、航道利益至上" },
-        { faction: "远洋海军与造船城邦", share: 32, color: "#60a5fa", stance: "维持绝对海上霸权与破冰战力" },
-        { faction: "碎冕冰脊守望军团", share: 14, color: "#d6b77c", stance: "防备极北放逐之地异变" },
-        { faction: "独立航海探险家公会", share: 10, color: "#c4b2d9", stance: "开拓虚海航道与未知海域" }
+        { faction: "维斯格拉德与乌尔芬军事公国", share: 32, color: "#60a5fa", stance: "瓦勒良与瓦尔加德大公率部死守永夜长垣" },
+        { faction: "霜风商会（埃吉尔海德）与琥珀公国", share: 30, color: "#8fcdbb", stance: "维克多·斯特林与奥斯蒙大公执掌海运与粮商" },
+        { faction: "斯卡尔公国龙裔长老会（萨里安）", share: 20, color: "#d6b77c", stance: "掌龙吼堡垒与龙骑兵战力" },
+        { faction: "白曜城联邦议会（埃德蒙·瓦尔克）", share: 18, color: "#c4b2d9", stance: "统管联邦直辖军、出版署与苍白海法度" }
       ],
-      worldbookLore: "原典设定：位于大陆北方 U 型半岛的人类航海城邦联盟，掌握全大陆最先进的造船与远洋海军技术，西倚碎冕冰脊、北临极寒放逐之地。",
+      worldbookLore: "原典设定（v4.3）：首都白曜城，由五大公国（瓦勒良·维斯格拉德、奥斯蒙·琥珀、瓦尔加德·乌尔芬、维克多·斯特林、龙裔萨里安）与联邦议会（轮值议长埃德蒙·瓦尔克）共治，遏制白霜之潮、掌控苍白海航道。",
       changed: false,
-      historyChain: ["复兴488年：北方航海联盟"]
+      historyChain: ["复兴488年：五大公国与轮值议长埃德蒙共治北境，严守永夜长垣与苍白海"]
     },
     {
-      id: "shattered_isles",
+      id: "berens",
       planeId: "astaria",
-      name: "碎星群岛与远东航路",
-      originalName: "碎星群岛与远东航路",
-      regime: "自由港与海商势力",
-      status: "自由混杂",
-      power: 54,
-      stability: 50,
-      arcana: 60,
-      morale: 66,
-      x: 80,
-      y: 68,
+      name: "伯伦斯法环",
+      originalName: "伯伦斯法环",
+      regime: "哲人王三院合议自治魔法机构",
+      status: "政治中立·观测虚海潮汐",
+      power: 74,
+      stability: 84,
+      arcana: 96,
+      morale: 76,
+      x: 84,
+      y: 34,
       color: "#a78bfa",
-      locations: ["碎星群岛", "无尽海", "东方大陆", "自由港", "克摩什大陆"],
-      namingRule: "东南群岛自由港与通往东方大陆、极西克摩什龙陆的远洋航道。",
+      locations: ["伯伦斯法环", "伯伦斯枢纽", "公理圣球", "雾晶港", "雾晶学院"],
+      namingRule: "东北沿海围绕「公理圣球」建立的自治魔法机构，附庸港口雾晶港由港务委员会自治。",
       ambientFacets: [
-        "香料、织物与违禁异域遗物在此交汇流通，各族船客混居。",
-        "海雾深处偶有位面裂隙异象与远洋海怪。"
+        "浮空枢纽环绕公理圣球运转，三院成员轮值行政、成员间高度平等自由。",
+        "雾晶港三色海雾弥漫，与魔法协会深度合作，但因解构神明法则而与梵尼亚教廷摩擦不断。"
       ],
-      summary: "群岛星罗棋布的自由海域与跨洋贸易枢纽。",
+      summary: "第一次位面战争后诞生的中立魔法圣地，由日冕、月帷、衔尾蛇三院院长组成「穹境三席」合议。",
       leaders: [
-        { name: "自由港七海领主议会", title: "群岛港口共治者", faction: "自由港商枭", note: "各占岛屿港口、凭实力与契约共治" },
-        { name: "暗澜流亡主祭", title: "外海黑暗精灵领袖", faction: "暗澜流亡议会", note: "盘踞外海雾岛、暗中图谋旧大陆" }
+        { name: "亚瑟·赫利俄斯", title: "日冕院院长（人类·第六层级）", faction: "穹境三席 / 日冕院", note: "专攻塑能、咒法与现实干涉，三席核心之一" },
+        { name: "埃拉拉·星视", title: "月帷院院长（高精灵·第五层级）", faction: "穹境三席 / 月帷院", note: "专攻预言、惑心与诸象洞察" },
+        { name: "浮士德", title: "衔尾蛇院院长（巫妖·第五层级）", faction: "穹境三席 / 衔尾蛇院", note: "专攻变化与死生流转，传闻为初代院长小弟子" }
       ],
       powerDistribution: [
-        { faction: "自由港海商与黑市财阀", share: 42, color: "#d6b77c", stance: "无视大陆禁令、唯利是图" },
-        { faction: "远东商队与独立船长", share: 26, color: "#8fcdbb", stance: "维系跨洋香料与奇货航线" },
-        { faction: "暗澜黑暗精灵势力", share: 20, color: "#c4b2d9", stance: "私研蚀界秘术、伺机反攻半岛" },
-        { faction: "海盗王与私掠舰队", share: 12, color: "#eda096", stance: "劫掠帝国与王国商船" }
+        { faction: "日冕院（亚瑟·赫利俄斯）", share: 32, color: "#d6b77c", stance: "能量具现与现实干涉、守望公理圣球" },
+        { faction: "月帷院（埃拉拉·星视）", share: 26, color: "#c4b2d9", stance: "观测虚海潮汐与位面预言" },
+        { faction: "衔尾蛇院（浮士德）", share: 24, color: "#8fcdbb", stance: "物质嬗变与死生边界研究" },
+        { faction: "雾晶港务委员会与魔法协会", share: 18, color: "#60a5fa", stance: "负责后勤补给、雾晶贸易与学院运转" }
       ],
-      worldbookLore: "原典设定：星罗棋布于东南无尽海的自由群岛与通往东方大陆、极西克摩什巨龙大陆的跨洋枢纽，各族鱼龙混杂，也是叛离精灵王庭的黑暗精灵流亡藏身之处。",
+      worldbookLore: "原典设定（v4.3）：东北沿海自治魔法机构，驻地伯伦斯枢纽（公理圣球）与附庸港雾晶港；由穹境三席——日冕院亚瑟·赫利俄斯（人类六阶）、月帷院埃拉拉·星视（高精灵五阶）、衔尾蛇院浮士德（巫妖五阶）合议治理，政治中立。",
       changed: false,
-      historyChain: ["复兴488年：自由港与远洋航道"]
+      historyChain: ["复兴273年：公理圣球定驻东无尽海；复兴310年雾晶港自治；复兴488年三院合议观测虚海"]
+    },
+    {
+      id: "sahra",
+      planeId: "astaria",
+      name: "萨赫拉联邦",
+      originalName: "萨赫拉联邦",
+      regime: "奴隶制魔导商业城邦联邦",
+      status: "赤金沙海强权·明暗双王",
+      power: 74,
+      stability: 68,
+      arcana: 76,
+      morale: 64,
+      x: 68,
+      y: 74,
+      color: "#fb923c",
+      locations: ["萨赫拉联邦", "赤金沙海", "阿兹哈尔", "阿勒穆特", "拜特·纳尔", "达尔·苏克", "巴哈尔港"],
+      namingRule: "南方赤金沙海的奴隶制魔导商业城邦联邦，明面由瓦希德执政、暗面由静寂之王统摄。",
+      ambientFacets: [
+        "金色穹顶与烈日大角斗场耸立沙海，魔晶武装与炼金火器装备正规军。",
+        "奴隶学院与工程学府并行，对内财富与技艺为尊，对外与索伦蒂斯竞合、与帝国通商。"
+      ],
+      summary: "赤金沙海的魔导科技与奴隶贸易联邦，明都阿兹哈尔与暗都阿勒穆特双核运作。",
+      leaders: [
+        { name: "法里斯·阿尔·瓦希德", title: "联邦首席执行官（第五层级）", faction: "瓦希德家族（明面统治者）", note: "坐镇阿兹哈尔行政议会，主持诸城邦商政" },
+        { name: "哈桑·伊本·萨巴赫", title: "静寂之王（第六层级）", faction: "萨巴赫家族（刺客组织主宰）", note: "坐镇阿勒穆特，实为萨赫拉联邦背后真正统摄者" }
+      ],
+      powerDistribution: [
+        { faction: "萨巴赫家族与阿勒穆特刺客宗主", share: 36, color: "#eda096", stance: "静寂之王哈桑幕后统摄沙漠城邦秩序" },
+        { faction: "瓦希德家族与城邦行政议会", share: 30, color: "#d6b77c", stance: "法里斯执掌明面联邦行政与城邦上供" },
+        { faction: "哈立德财阀（奴隶贸易与学院）", share: 18, color: "#c4b2d9", stance: "把持奴隶贸易网与捕奴船团" },
+        { faction: "法希姆（宗教粮储）与阿克拉姆（外交外贸）", share: 16, color: "#8fcdbb", stance: "推动魔导工业、火器与跨国商路" }
+      ],
+      worldbookLore: "原典设定（v4.3）：中南部赤金沙海奴隶制商业城邦联邦，明都阿兹哈尔、暗都阿勒穆特；明面首席执行官为法里斯·阿尔·瓦希德（五阶），实际暗面统治者为静寂之王哈桑·伊本·萨巴赫（六阶），精于魔导武装与炼金火器。",
+      changed: false,
+      historyChain: ["复兴488年：静寂之王哈桑与首席执行官法里斯明暗共治赤金沙海"]
+    },
+    {
+      id: "valentia",
+      planeId: "astaria",
+      name: "瓦伦蒂亚公国",
+      originalName: "瓦伦蒂亚公国",
+      regime: "王权议会制冒险者桥头堡",
+      status: "镇压无尽地城·帝国附庸",
+      power: 62,
+      stability: 78,
+      arcana: 70,
+      morale: 80,
+      x: 52,
+      y: 60,
+      color: "#2dd4bf",
+      locations: ["瓦伦蒂亚", "瓦伦蒂亚公国", "诺瓦·瓦伦蒂亚城", "瓦伦蒂亚城", "无尽地城", "冒险者之城", "封印区", "开拓港"],
+      namingRule: "位于帝国辰钟省南方的独立邦国，数百年来镇压无尽地城、封印位面交汇出口。",
+      ambientFacets: [
+        "冒险者公会总部、炼金公会与万物集市云集诺瓦·瓦伦蒂亚城，法治高效。",
+        "接受奥古斯提姆帝国军事经济援助并与各文明势力保持友好，齐力防范地城深处交汇异动。"
+      ],
+      summary: "镇压无尽地城与封印位面交汇出口的冒险者圣城邦国，由瓦伦蒂亚女大公与各国代表议会共治。",
+      leaders: [
+        { name: "阿德莱德·梵·瓦伦蒂亚", title: "瓦伦蒂亚女大公（第五层级 Lv19）", faction: "瓦伦蒂亚裁决家族", note: "世袭镇守无尽地城数百年，掌公爵禁军与最高裁决权" },
+        { name: "瓦伦蒂亚各国代表议会", title: "跨国制衡议会", faction: "各国使节与冒险者公会", note: "由各国代表组成，与女大公共同任命爵位并协调援军" }
+      ],
+      powerDistribution: [
+        { faction: "瓦伦蒂亚公爵府与禁军", share: 40, color: "#d6b77c", stance: "女大公阿德莱德铁律镇守地城与封印区" },
+        { faction: "各国代表议会（帝国援军背景）", share: 28, color: "#60a5fa", stance: "协调帝国与诸国物资援助、制衡公权" },
+        { faction: "冒险者公会总部与高阶冒险者", share: 22, color: "#8fcdbb", stance: "清剿地城魔物、支撑城市服务业" },
+        { faction: "炼金公会与城内商坊", share: 10, color: "#c4b2d9", stance: "供应药剂装备、维系万物集市繁荣" }
+      ],
+      worldbookLore: "原典设定（v4.3）：帝国辰钟省南方的独立邦国，首都诺瓦·瓦伦蒂亚城（冒险者之城），负责镇压无尽地城与封印位面交汇出口；统治者为阿德莱德·梵·瓦伦蒂亚女大公（第五层级 Lv19），属奥古斯提姆帝国附庸并与诸国交好。",
+      changed: false,
+      historyChain: ["复兴488年：阿德莱德女大公与各国议会共守无尽地城，各国冒险者云集"]
+    },
+    {
+      id: "eternal_night",
+      planeId: "astaria",
+      name: "永夜盟约",
+      originalName: "永夜盟约",
+      regime: "血族十三氏族寡头元老共和制",
+      status: "隐世幕后·维护绯红帷幕",
+      power: 70,
+      stability: 72,
+      arcana: 84,
+      morale: 70,
+      x: 34,
+      y: 52,
+      color: "#e879f9",
+      locations: ["永夜盟约", "诺克瓦罗斯", "悲鸣沼泽", "极乐馆", "苍棘之塔"],
+      namingRule: "血族十三氏族共同构建的隐世政治实体，首都位于悲鸣沼泽深处半位面「诺克瓦罗斯」。",
+      ambientFacets: [
+        "恪守「绯红帷幕」避世铁律，在各大人类城市暗设「极乐馆」并渗透贵族与执法体系。",
+        "与辉煌女神教会及异端审判庭展开长达千年的暗战，直属精英战力为「苍棘之塔」。"
+      ],
+      summary: "统辖全世界血族十三氏族的隐世政体，以永恒黑夜之都诺克瓦罗斯为中枢暗中操纵诸国。",
+      leaders: [
+        { name: "永夜元老院", title: "十三氏族最高立法与裁决机构", faction: "梵卓/托瑞朵/睿魔尔/布鲁赫等十三氏族", note: "由十三氏族族长、太古者及现任亲王代表组成" },
+        { name: "各区域血族亲王与苍棘之塔", title: "现世代理统治者与直属武力", faction: "内环亲王 / 苍棘之塔", note: "负责在各人类城市维持绯红帷幕并迎战教会审判庭" }
+      ],
+      powerDistribution: [
+        { faction: "永夜元老院与太古长老", share: 42, color: "#c4b2d9", stance: "维护绯红帷幕铁律、投票裁决全族存亡" },
+        { faction: "各区亲王与梵卓/托瑞朵权贵脉", share: 28, color: "#d6b77c", stance: "暗中渗透人类贵族与金狮商会航线" },
+        { faction: "苍棘之塔与布鲁赫战团", share: 18, color: "#eda096", stance: "执行血族精英作战与千年圣战" },
+        { faction: "睿魔尔血术学派与极乐馆网络", share: 12, color: "#8fcdbb", stance: "掌控鲜血秘术与地下灰色情报网" }
+      ],
+      worldbookLore: "原典设定（v4.3）：悲鸣沼泽深处半位面「诺克瓦罗斯」的血族十三氏族隐世政体；由永夜元老院与各区亲王统治，直属战力为苍棘之塔，暗中渗透人类贵族与金狮商会，与辉煌女神教会为千年死敌，与亡灵位面有限度合作。",
+      changed: false,
+      historyChain: ["复兴488年：永夜元老院维持绯红帷幕，与辉煌女神教会的千年暗战仍在延续"]
     }
   ];
 
@@ -465,10 +573,13 @@ const AETHER_DATA_MODULE = (() => {
       planes: JSON.parse(JSON.stringify(INITIAL_PLANES)),
       polities: JSON.parse(JSON.stringify(INITIAL_POLITIES)),
       diplomacy: [
-        { id: "dip_1", fromId: "augustum", toId: "karash", status: "embargo", label: "奴隶与边境摩擦", tension: -58, publicStance: "帝国以边境治安为由限制对草原铁器与粮盐流通，兽族大帐则谴责帝国纵容奴隶贩子。", secretAgenda: "帝国西境贵族仍依赖廉价兽族奴工，而草原各部暗中寻求绕开帝国的新商路。", fromView: "视草原各部为必须以军威与贸易锁喉压制的潜在骑兵威胁，既警惕其铁骑南下，又盘算继续攫取边贸红利。", toView: "痛恨帝国纵容奴隶商团掠夺族人并以禁运卡脖，一边加强边线巡骑戒备，一边物色能打破帝国封锁的外部盟友。", historyNote: "自二次交汇大战后，双方因奴隶贸易与草场划界积怨日深。" },
-        { id: "dip_2", fromId: "vannia", toId: "karash", status: "ally", label: "昔日抗战旧盟", tension: 56, publicStance: "共同铭记二次位面交汇并肩封印亡灵通道的旧谊，维持圣使与草原大帐的定期互访。", secretAgenda: "圣国希望草原巡天巨兽在第三次交汇来临时再度充当南方前锋，草原各部则借圣光背书制衡帝国。", fromView: "珍视草原战士在抵御亡灵潮时的英勇与忠诚，愿以圣光庇佑与调停威望维系这条抗交汇防线。", toView: "敬重翼民圣国在古战场上的并肩之谊，也借圣国的中立威望与补给渠道牵制帝国的步步紧逼。", historyNote: "复兴前由翼民圣光军团与兽族巡天巨兽联手缔结的血火同盟。" },
-        { id: "dip_3", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "远洋商路互市", tension: 40, publicStance: "南境自由港向群岛船队开放中转泊位，维持外海香料、秘药与奇货贸易。", secretAgenda: "索伦蒂斯商会靠灰产赚得盆满钵满，群岛势力则借商船网络把触角伸向大陆腹地。", fromView: "将群岛视作利润惊人的外海奇货来源，只要不直接烧到自由港码头，便乐得在灰色航道上各取所需。", toView: "把索伦蒂斯自由港当作物资补给、销赃与刺探大陆情报的最佳跳板，既合作通商又提防商会随时翻脸。", historyNote: "数百年远洋贸易形成的亦商亦盗默契。" },
-        { id: "dip_4", fromId: "lusentia", toId: "augustum", status: "neutral", label: "冷眼相望", tension: -18, publicStance: "互派礼节性使节维持表面和平，但对彼此在西境与外海的动向高度戒备。", secretAgenda: "帝国觊觎精灵古老奥术遗产并静观王庭内耗，王庭保守派则鄙夷人类帝国的短视与扩张野心。", fromView: "视奥古斯提姆为野心勃勃、迟早西进的陆权巨兽，虽在礼节上维持克制，实则时刻提防帝国趁虚而入。", toView: "认为古老精灵王庭已步入黄昏，表面敬重其昔日荣光，暗地里却把西境半岛当作未来的扩张与吞并目标。", historyNote: "复兴纪元以来大陆东西两大旧秩序的长期冷对峙。" }
+        { id: "dip_1", fromId: "augustum", toId: "karash", status: "embargo", label: "历史宿敌·边境对峙", tension: -65, publicStance: "帝国七大战区与兽族联盟在风痕草原边缘长期陈兵对峙，边贸与领土摩擦频发。", secretAgenda: "帝国视兽族联盟为西进最大障碍，兽族诸部则警惕帝国借附庸国与商路渗透草原。", fromView: "视卡拉什利亚斯为帝国西境头号历史宿敌，持续维持重兵威慑并防范其骑兵与巨兽突袭。", toView: "痛恨人类帝国的扩张野心，凭巡天王庭与狼熊半人马诸部寸步不让，寸土不予强权。", historyNote: "自帝国东扩以来，双方因边境领土与资源冲突长期紧张。" },
+        { id: "dip_2", fromId: "augustum", toId: "valentia", status: "vassal", label: "宗主附庸·地城援防", tension: 74, publicStance: "奥古斯提姆帝国向瓦伦蒂亚公国提供持续军事与经济援助，共同镇压无尽地城与交汇出口。", secretAgenda: "帝国借宗主身份在南方维持战略支点，瓦伦蒂亚则借各国代表议会与中立立场避免被彻底吞并。", fromView: "视瓦伦蒂亚为守卫大陆南翼位面出口的关键附庸桥头堡，愿投入军费换取地城安稳与南方影响力。", toView: "珍视帝国的军备与财力援助，同时以法治议会和诸国友好平衡宗主压力，一心死守地城封印。", historyNote: "瓦伦蒂亚家族数百年镇守无尽地城，与帝国皇室渊源深厚。" },
+        { id: "dip_3", fromId: "solentis", toId: "norsgard", status: "ally", label: "南北商海互助", tension: 62, publicStance: "索伦蒂斯王国与诺斯加德联盟维持密切远洋贸易，并暗中资助北境抵御帝国压力。", secretAgenda: "索伦蒂斯希望强盛的北境牵制帝国陆权，诺斯加德则需要东南商路的资金与补给守住永夜长垣。", fromView: "视诺斯加德为制衡奥古斯提姆陆权霸主的绝佳北境筹码，乐于以商路红利换取战略平衡。", toView: "看重索伦蒂斯与金狮商会的庞大财力，借南方外援巩固苍白海航道与北境防务。", historyNote: "南北两大海权势力围绕苍白海与东南商海形成的天然呼应。" },
+        { id: "dip_4", fromId: "vannia", toId: "berens", status: "embargo", label: "神权与法环理念冲突", tension: -48, publicStance: "梵尼亚教廷斥责伯伦斯法环解构神明与宇宙法则为亵渎，法环则坚持政治中立与学术求索。", secretAgenda: "教廷担心法环公理圣球动摇辉煌女神神权根基，法环穹境三席则严防圣翼骑士团借宗教之名施压。", fromView: "视伯伦斯法环对神性与法则的冷酷解构为傲慢亵渎，对其在东北沿海的独立地位深怀戒心。", toView: "认为梵尼亚教廷过于骄傲保守，只要对方不武力越界，便坚持中立专注观测虚海潮汐。", historyNote: "公理圣球驻留东无尽海以来，神权秩序与理性法环间的理念拉锯从未止息。" },
+        { id: "dip_5", fromId: "vannia", toId: "eternal_night", status: "war", label: "辉煌教会与血族千年暗战", tension: -90, publicStance: "辉煌女神教会异端审判庭将血族视为天敌，永夜盟约则依托绯红帷幕与苍棘之塔展开千年暗战。", secretAgenda: "永夜盟约暗中与亡灵位面有限合作以牵制教廷精力，教廷则四处清剿人类城市中的极乐馆暗桩。", fromView: "视永夜盟约及血族十三氏族为必须彻底净化的黑夜异端，异端审判庭千年追猎不休。", toView: "将辉煌女神教会视作唯一天敌，严守绯红帷幕并在幕后渗透诸国以抗衡圣光清剿。", historyNote: "跨越千年的光明神权与黑夜血族宿命之战。" },
+        { id: "dip_6", fromId: "solentis", toId: "sahra", status: "neutral", label: "南境商贸竞合与劫掠", tension: -16, publicStance: "双方在东南沿海与赤金沙海商道上既存在大宗贸易往来，又时常爆发商道劫掠与制裁摩擦。", secretAgenda: "索伦蒂斯必要时会切断供应链制裁萨赫拉，萨赫拉财阀与刺客暗线则窥伺潮汐王座的巨额财富。", fromView: "将萨赫拉联邦视作既能做生意又必须随时提防的危险商战对手，随时准备动用供应链反制。", toView: "眼红索伦蒂斯的远洋垄断与金融霸权，一面高价交易魔导与奇货，一面默许商道暗中角力。", historyNote: "东南双商业强权在香料、魔导器与奴隶航路上的长期博弈。" },
+        { id: "dip_7", fromId: "lusentia", toId: "vannia", status: "ally", label: "古族与圣国友善旧谊", tension: 52, publicStance: "精灵王庭与翼民圣国梵尼亚彼此尊重秩序与自然遗产，维持传统友善邦交。", secretAgenda: "精灵王庭乐见翼民在北方制衡人类帝国与亡灵，梵尼亚则看重世界树对阿斯塔利亚魔网的稳定作用。", fromView: "虽对翼民的傲慢偶有微词，仍珍视其作为对抗位面入侵与守护大陆秩序的可靠友邦。", toView: "敬重精灵作为阿斯塔利亚文明长子与世界树守护者的历史地位，维系传统友善关系。", historyNote: "两次位面战争以来守望相助铸就的古族友谊。" }
       ],
       chronicle: JSON.parse(JSON.stringify(OFFICIAL_PREHISTORY)),
       characters: {}, // key -> CharacterHistoryRecord
@@ -625,8 +736,8 @@ const AETHER_DATA_MODULE = (() => {
       { id: "dip_d1", fromId: "lusentia", toId: "norsgard", status: "ally", label: "星海联邦商约", tension: 78, publicStance: "互免海港关税，共建跨海星辉航道与联防哨塔", secretAgenda: "诺斯加德商团希望借联邦奥术工业反制帝国垄断，顺势掌握北方海权", fromView: "将诺斯加德视作打破帝国陆路封锁的关键海上生命线，愿以奥术工业与自由港股权换取北方商道与联防后盾。", toView: "看中联邦的新锐奥术工业与关税红利，愿借结盟共同反制奥古斯提姆的商路垄断，顺势确立北方海权主导地位。", historyNote: "复兴491年由弗蕾雅·破浪与希尔薇娅共同签署，扭转了半岛孤立局面。" },
       { id: "dip_d2", fromId: "lusentia", toId: "augustum", status: "embargo", label: "帝国西境禁运对峙", tension: -68, publicStance: "帝国封锁陆路商关并斥联邦为乱党，联邦则对等查扣帝国违禁船货", secretAgenda: "帝国西境元帅瓦伦丁正评估闪电突袭的胜算，而帝国南方开明商派却在私下与银帆港走私通商", fromView: "视帝国为当前头号军政威胁，一边严防西境铁骑压境与经济锁喉，一边暗中拉拢帝国南方开明商派瓦解封锁。", toView: "把多族裔联邦视作动摇帝国法统的危险异端，既忌惮其奥术动员力与废奴思潮扩散，又盘算以禁运拖垮后择机闪电击溃。", historyNote: "自复兴490年精灵王庭改制为多族裔联邦以来，帝国贵族视之为动摇君权的心腹大患。" },
       { id: "dip_d3", fromId: "lusentia", toId: "karash", status: "ally", label: "废奴自由民协约", tension: 66, publicStance: "承认兽族自由民在联邦享有平等公民权，联合打击边境奴隶贩子", secretAgenda: "卡拉什草原各部藉此获得稳定粮铁补给，减轻对奥古斯提姆帝国的经济依赖", fromView: "将草原大帐视作牵制帝国侧翼的天然陆上盟友，通过废奴协约与粮铁互换换取可靠的边防协同与骑兵威慑。", toView: "感激联邦给予兽族自由民平等地位并重创奴隶贩子，借银帆港稳定的粮铁补给逐步摆脱对帝国的依附。", historyNote: "凯伦·铁鬃在银帆城立下战功后，亲手促成联邦与草原大帐互派常驻使节。" },
-      { id: "dip_d4", fromId: "vannia", toId: "augustum", status: "neutral", label: "圣光审慎观望", tension: 12, publicStance: "名义上维持神权中立，敦促各方克制以备战第三次位面交汇", secretAgenda: "梵尼亚圣殿高层暗中派遣观星使同时接触联邦与帝国，评估谁更能扛住亡灵潮", fromView: "承认帝国拥有最庞大的常备军力，但担忧其傲慢扩张与内耗会削弱大陆整体防线，故保持审慎中立并暗中押注多方。", toView: "敬畏梵尼亚的圣光威望与观星预言，不愿在东西两线树敌，极力游说圣殿站在正统帝国一边而非姑息联邦新政。", historyNote: "圣国自二次交汇大战后便极度警惕凡人帝国内斗消耗世界防线。" },
-      { id: "dip_d5", fromId: "solentis", toId: "shattered_isles", status: "ally", label: "南洋香料航路", tension: 42, publicStance: "开放南境自由商港，默认群岛船队在公海自由贸易", secretAgenda: "暗澜流亡主祭莫瓦尔正借南洋商船的掩护，向大陆腹地暗中渗透蚀界遗物", fromView: "把群岛船队当作垄断外海奇货与巨额关税的摇钱树，对暗精灵的灰产睁一只眼闭一只眼，只求维持南洋航道畅通。", toView: "把索伦蒂斯商港视作最易收买的渗透缺口，一面用高利润奇货喂饱商会，一面借其商队把蚀界遗物悄悄送入大陆腹地。", historyNote: "索伦蒂斯商会长期依赖群岛奇货，对海盗与暗精灵的灰产睁一只眼闭一只眼。" }
+      { id: "dip_d4", fromId: "vannia", toId: "berens", status: "embargo", label: "神权与法环理念冲突", tension: -48, publicStance: "梵尼亚教廷斥责伯伦斯法环解构神明法则为亵渎，法环则坚持政治中立与虚海求索", secretAgenda: "梵尼亚圣殿高层暗中派遣观星使同时评估联邦、帝国与法环，警惕第三次交汇前的秩序失控", fromView: "视伯伦斯法环对神性与宇宙法则的冷酷解构为傲慢亵渎，对其独立于教权之外深怀戒心。", toView: "认为梵尼亚教廷过于骄傲保守，只要圣翼骑士团不武力越界，穹境三席便继续专注观测虚海。", historyNote: "自公理圣球驻留东无尽海以来，神权与法环的理念摩擦绵延百年。" },
+      { id: "dip_d5", fromId: "solentis", toId: "sahra", status: "neutral", label: "南境商海竞合与暗战", tension: -18, publicStance: "潮汐王座与赤金沙海维持大宗商贸往来，但在远洋航路与魔导专利上明争暗斗", secretAgenda: "萨赫拉暗面静寂之王正借南洋商船渗透大陆情报，索伦蒂斯深蓝议会则随时准备切断其供应链", fromView: "把萨赫拉联邦视作既有利可图又必须紧盯的商战强敌，必要时直接联合金狮商会断供施压。", toView: "觊觎索伦蒂斯的东南海权与巨额金融红利，一面做魔导军火买卖，一面默许暗线试探潮汐王座。", historyNote: "东南沿海双商业强权长期在香料、魔导与奴隶商路上角力。" }
     ];
 
     // 2. 新增主角开辟的神国位面 + 更新位面交汇度

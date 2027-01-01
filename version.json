@@ -1,8 +1,8 @@
 {
-  "version": "3.8.0",
-  "tag": "v3.8.0",
-  "releasedAt": "2026-12-31",
-  "notes": "v3.8.0：新增「诸族百年血谱系统（主角与重要角色百年家谱 + 跨家族血脉树状联动，A 家旗直看 B 家血统并一键跃迁）」；全量 AI 调用强制附带诸国完整设定与现任领导人卷宗，并新增防跨国错配领导人护栏与手动锁定。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v3.8.0/dist/aether-chronicle.js",
+  "version": "3.8.1",
+  "tag": "v3.8.1",
+  "releasedAt": "2027-01-01",
+  "notes": "v3.8.1：彻底根治大型世界书设定读不全与领导人错配——重构「智能分桶世界书扫描器」（防止 378 条 ACU 纪要/数百小镇词条挤爆 10 大势力设定），补齐《命定之诗》v4.3 原典全部 10 大势力与真实统治者，旧存档自动无损升级补齐。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v3.8.1/dist/aether-chronicle.js",
   "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json"
 }

@@ -122,9 +122,27 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "3.8.0" && verJson.tag === "v3.8.0" && E.compareSemver("3.9.0", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "3.8.1" && verJson.tag === "v3.8.1" && E.compareSemver("3.9.0", verJson.version) > 0, "version.json 与 Tag 正常");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
 assert(demo.syncLogs[0].summary.includes("7 条国史") && demo.syncLogs.length === 3, "API 调用更新日志正常记录");
 console.log("[PASS] 5. 自动热更新外壳 + version.json + API 调用更新记录全通关");
+
+// 6. 原典 10 大势力与智能分桶世界书扫描器校验（含旧存档无损升级补齐！）
+const fresh = D.createFreshWorldState("test_v43_10pol");
+assert(fresh.polities.length === 10, `应内置 v4.3 原典全部 10 大势力，实测=${fresh.polities.length}`);
+assert(fresh.polities.find(p => p.id === "augustum").leaders[0].name.includes("维奥莱塔"), "奥古斯提姆女皇维奥莱塔原典对齐");
+assert(fresh.polities.find(p => p.id === "solentis").leaders[0].name.includes("安娜斯塔西娅"), "索伦蒂斯半人鱼女王安娜斯塔西娅原典对齐");
+assert(fresh.polities.find(p => p.id === "lusentia").leaders[0].name.includes("艾尔瑞安"), "精灵王庭凤凰王艾尔瑞安原典对齐");
+assert(fresh.polities.find(p => p.id === "berens").leaders[0].name.includes("亚瑟·赫利俄斯"), "伯伦斯法环穹境三席原典对齐");
+assert(fresh.polities.find(p => p.id === "sahra").leaders.some(l => l.name.includes("哈桑")), "萨赫拉联邦明暗双王原典对齐");
+assert(fresh.polities.find(p => p.id === "valentia").leaders[0].name.includes("阿德莱德"), "瓦伦蒂亚女大公阿德莱德原典对齐");
+assert(fresh.polities.find(p => p.id === "eternal_night").leaders[0].name.includes("永夜元老院"), "永夜盟约元老院原典对齐");
+// 模拟 400 条 ACU 纪要洪峰 + 10 国词条，确认 ACU 绝不挤占 10 大势力设定！
+const fakeEntries = [];
+for (let i = 1; i <= 200; i++) fakeEntries.push({ bookName: "v43", title: `TavernDB-ACU-CustomExport-纪要-${String(i).padStart(3,"0")}`, content: "这是一条很长的历史纪要记录。".repeat(40), constant: false, keys: [] });
+fakeEntries.push({ bookName: "v43", title: "[本体][势力][奥古斯提姆帝国]奥古斯提姆帝国", content: "势力-奥古斯提姆帝国:\n  统治者: 维奥莱塔·马克西姆·奥古斯塔女皇(第六层级 Lv24)\n  首都: 艾瑟嘉德", constant: false, keys: [] });
+const polOnly = E.selectWorldbookBuckets(fakeEntries, { mode: "polity_only", charLimit: 32000 });
+assert(polOnly.text.includes("维奥莱塔·马克西姆·奥古斯塔") && !polOnly.text.includes("纪要-001"), "分桶扫描器彻底隔离 ACU 纪要洪峰，100% 保底命中势力核心词条");
+console.log("[PASS] 6. 原典 10 大势力真实统治者对齐 + 分桶世界书扫描器抗 ACU 挤占校验全通关");
 
 console.log("\nALL 5 v3.7 VERIFICATION SUITES PASSED!");

@@ -118,6 +118,27 @@ const AETHER_ENGINE_MODULE = (() => {
       }
       world.lineageEdges = Array.from(dedup.values());
     }
+    // 无损对齐 v4.3 原典 10 大势力：为旧存档自动补齐缺失的 4 个原典势力，并自动修复未被玩家改动的旧版占位领导人！
+    if (Array.isArray(world.polities) && Array.isArray(AETHER_DATA_MODULE?.INITIAL_POLITIES)) {
+      const legacyLeaderRe = /^(奥古斯提姆现任皇帝|索伦蒂斯国王|王庭大长老会|海商议会首席执政官|圣光大教宗|卡拉什草原大汗)$/;
+      const byIdMap = new Map(world.polities.map(p => [p.id, p]));
+      for (const canon of AETHER_DATA_MODULE.INITIAL_POLITIES) {
+        const cur = byIdMap.get(canon.id);
+        if (!cur) {
+          world.polities.push(deepClone(canon));
+          continue;
+        }
+        const hasLegacyLeader = Array.isArray(cur.leaders) && cur.leaders.some(l => legacyLeaderRe.test(String(l?.name || "").trim()));
+        if (!cur.changed && !cur.leadersLocked && (hasLegacyLeader || !cur.leaders?.length)) {
+          cur.leaders = deepClone(canon.leaders);
+          if (!cur.worldbookSynced) cur.worldbookLore = canon.worldbookLore;
+          if (hasLegacyLeader) {
+            cur.powerDistribution = deepClone(canon.powerDistribution);
+            cur.locations = Array.from(new Set([...(cur.locations || []), ...(canon.locations || [])]));
+          }
+        }
+      }
+    }
     return world;
   }
 
@@ -3781,40 +3802,213 @@ const AETHER_ENGINE_MODULE = (() => {
     return u;
   }
 
-  // ===== 自动从当前启用的世界书直读本来就有的政权设定（绝不覆盖玩家已改写的正史！）=====
+  // ===== 智能分桶世界书筛选器（解决 955 条大型世界书中 378 条 ACU 纪要/海量小镇词条挤爆 10 大国设定与真实领导人的顽疾！）=====
+  function selectWorldbookBuckets(entries = [], opts = {}) {
+    if (!Array.isArray(entries) || !entries.length) return { entryCount: 0, text: "" };
+    const mode = opts.mode || "balanced"; // "polity_only" | "balanced"
+    const charLimit = Math.max(2000, Number(opts.charLimit) || 14000);
+    const focusText = String(opts.focusText || "");
+
+    const isAcu = e => /TavernDB-ACU|ACU-CustomExport/i.test(e.title);
+    const acuNum = e => {
+      const m = String(e.title || "").match(/(\d+)\s*$/);
+      return m ? parseInt(m[1], 10) : 0;
+    };
+    const isPolityCore = e => {
+      const t = e.title || "";
+      if (/\[势力\]势力概览|势力概览/i.test(t)) return true;
+      const m = t.match(/\[势力\]\[([^\]]+)\](.*)$/);
+      if (m) {
+        const g = m[1], rest = m[2].trim();
+        // 仅主条目（如 [奥古斯提姆帝国]奥古斯提姆帝国 / 总览 / 卡拉什利亚斯 / 政治与社会 / 贵族家族 / 改革线），跳过 260 条小镇/裁缝铺/酒馆细条！
+        if (!rest.startsWith("[") && (rest === g || rest.startsWith(g + "(") || rest.startsWith(g + "-") || /^(总览|概览|简介|政治与社会|卡拉什利亚斯|贵族家族|改革线)/.test(rest))) {
+          return true;
+        }
+        return false;
+      }
+      return /^(?:势力-|国家-|政权-)/.test(t) || (/统治者:|领导层:|穹境三席|权力结构:/.test(e.content.slice(0, 320)) && !isAcu(e));
+    };
+    const isWorldCore = e => {
+      const t = e.title || "";
+      if (/\[世界设定\]/.test(t) && !/世界规则|开始$|结束$/.test(t)) return true;
+      if (/\[组织\]组织概览|\[事件\]/.test(t) && !/开始$|结束$/.test(t)) return true;
+      if (e.constant && !isAcu(e) && !/\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表/.test(t) && e.content.length <= 4500) return true;
+      return false;
+    };
+    const isCharOrHouse = e => /\[角色\]|\[人物\]|\[家族\]|\[NPC\]/i.test(e.title || "") && !/开始$|结束$/.test(e.title || "");
+    const isFocusMatched = e => {
+      if (!focusText || isAcu(e)) return false;
+      if (Array.isArray(e.keys) && e.keys.some(k => k.length >= 2 && focusText.includes(k))) return true;
+      const cleanT = String(e.title || "").replace(/\[[^\]]+\]/g, "").replace(/\([^)]*\)/g, "").trim();
+      return cleanT.length >= 2 && focusText.includes(cleanT);
+    };
+
+    const polityCore = [];
+    const worldCore = [];
+    const charEntries = [];
+    const localMatched = [];
+    const acuEntries = [];
+
+    for (const e of entries) {
+      if (!e || !e.content) continue;
+      if (isAcu(e)) { acuEntries.push(e); continue; }
+      if (isPolityCore(e)) { polityCore.push(e); continue; }
+      if (mode === "polity_only") continue;
+      if (isFocusMatched(e) && e.content.length <= 3000) { localMatched.push(e); continue; }
+      if (isWorldCore(e)) { worldCore.push(e); continue; }
+      if (isCharOrHouse(e)) { charEntries.push(e); continue; }
+    }
+
+    // 势力概览置顶，其余按主体/政治顺序稳定保留
+    polityCore.sort((a, b) => (/势力概览/.test(b.title) ? 1 : 0) - (/势力概览/.test(a.title) ? 1 : 0));
+    // ACU 纪要按编号倒序（永远取最新剧情纪要，而不是第 1 集远古纪要！）
+    acuEntries.sort((a, b) => acuNum(b) - acuNum(a));
+
+    const out = [];
+    let used = 0;
+    const takeBucket = (list, bucketBudget, perEntryMax) => {
+      let bucketUsed = 0;
+      for (const e of list) {
+        if (used >= charLimit || bucketUsed >= bucketBudget) break;
+        const body = String(e.content || "").slice(0, perEntryMax);
+        const block = `[世界书·${e.bookName}${e.title ? " / " + e.title : ""}]\n${body}`;
+        const remain = Math.min(charLimit - used, bucketBudget - bucketUsed);
+        if (block.length <= remain) {
+          out.push(block);
+          used += block.length + 2;
+          bucketUsed += block.length + 2;
+        } else if (remain > 220) {
+          out.push(block.slice(0, remain));
+          used += remain + 2;
+          bucketUsed += remain + 2;
+          break;
+        }
+      }
+    };
+
+    if (mode === "polity_only") {
+      takeBucket(polityCore, charLimit, 1500);
+      return { entryCount: out.length, text: out.join("\n\n") };
+    }
+
+    // 均衡多桶配额：确保 10 大势力设定永远占头等舱（48%），再配世界主设定、当前场景命中、角色与最新 ACU 纪要！
+    takeBucket(polityCore, Math.floor(charLimit * 0.48), 950);
+    takeBucket(localMatched, Math.floor(charLimit * 0.16), 900);
+    takeBucket(worldCore, Math.floor(charLimit * 0.14), 1000);
+    takeBucket(charEntries, Math.floor(charLimit * 0.10), 850);
+    takeBucket(acuEntries, Math.floor(charLimit * 0.12), 850);
+    return { entryCount: out.length, text: out.join("\n\n") };
+  }
+
+  // ===== 自动从当前启用的世界书直读本来就有的政权设定与真实领导人（绝不覆盖玩家已改写的正史！）=====
   function extractPolityWorldbookProfiles(world, worldbookText = "") {
     const wb = String(worldbookText || "").trim();
-    if (!wb || !Array.isArray(world?.polities)) return { matchedCount: 0, matchedIds: [] };
-    const blocks = wb.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+    if (!wb || !Array.isArray(world?.polities)) return { matchedCount: 0, matchedIds: [], leaderUpdatedCount: 0 };
+    const blocks = wb.split(/(?=\[世界书·)/).map(s => s.trim()).filter(Boolean);
     const matchedIds = [];
+    let leaderUpdatedCount = 0;
+
+    // 精准映射 10 国标题关键词（避免在“对外关系”提到邻国时串台误判！）
+    const titleAliases = {
+      augustum: ["奥古斯提姆帝国", "奥古斯提姆"],
+      karash: ["兽族联盟", "卡拉什利亚斯", "卡拉什"],
+      vannia: ["翼民圣国梵尼亚", "梵尼亚", "翼民圣国"],
+      lusentia: ["精灵王庭", "卢森提亚"],
+      solentis: ["索伦蒂斯王国", "索伦蒂斯"],
+      norsgard: ["诺斯加德联盟", "诺斯加德"],
+      berens: ["伯伦斯法环", "伯伦斯"],
+      sahra: ["萨赫拉联邦", "萨赫拉"],
+      valentia: ["瓦伦蒂亚公国", "瓦伦蒂亚"],
+      eternal_night: ["永夜盟约"]
+    };
+
+    const parseYamlLeaders = (text) => {
+      const found = [];
+      const seen = new Set();
+      const addLead = (nm, title, faction = "") => {
+        const cleanNm = String(nm || "").replace(/^[-\s|•]+/, "").replace(/[（(][^）)]*[）)]/g, "").trim();
+        if (!cleanNm || cleanNm.length < 2 || cleanNm.length > 36 || seen.has(cleanNm)) return;
+        if (/^(无|未知|暂缺|世袭制|选举)$/.test(cleanNm)) return;
+        seen.add(cleanNm);
+        found.push({ name: cleanNm, title: String(title || "最高统治者").trim().slice(0, 28), faction: String(faction || "").trim().slice(0, 24), note: "源自世界书原典" });
+      };
+      // 1. 匹配「统治者: xxx」（仅在括号外按 / 分割，避免拆分 (半人鱼/女王/第六层级)）
+      const mLeadBlock = text.match(/领导层\s*[:：]\s*\|\s*\n((?:[ \t]+[^\n]+\n?){1,4})/);
+      const mRuler = text.match(/统治者\s*[:：]\s*([^\n]+)/);
+      if (mLeadBlock) {
+        mLeadBlock[1].split("\n").map(s => s.trim()).filter(Boolean).slice(0, 3).forEach(line => {
+          if (line.length <= 24) addLead(line, "最高执政者");
+        });
+      }
+      if (mRuler && !mLeadBlock) {
+        const line = mRuler[1].trim();
+        const parts = line.split(/\/(?![^（(]*[）)])/).map(s => s.trim()).filter(Boolean);
+        parts.forEach(seg => {
+          const tm = seg.match(/[（(]([^）)]+)[）)]/);
+          addLead(seg, tm ? tm[1] : "最高统治者");
+        });
+      }
+      if (!found.length) {
+        const mLead = text.match(/领导层\s*[:：]\s*([^\n]+)/);
+        if (mLead && mLead[1].trim().length <= 42) addLead(mLead[1].trim(), "最高领导层");
+      }
+      // 3. 匹配法环三院「院长: xxx」
+      const deanRe = /(\S+院)\s*[:：]\s*\n\s*院长\s*[:：]\s*([^\n]+)/g;
+      let dm;
+      while ((dm = deanRe.exec(text)) !== null) {
+        const tm = dm[2].match(/[（(]([^）)]+)[）)]/);
+        addLead(dm[2], `${dm[1]}院长${tm ? "（" + tm[1] + "）" : ""}`, dm[1]);
+      }
+      // 4. 匹配「现任轮值议长XXX」/「现任大公XXX」
+      const chairM = text.match(/现任轮值议长([^\s(（,，\n]{2,14})/);
+      if (chairM) addLead(chairM[1], "联邦议会轮值议长", "联邦议会");
+      return found.slice(0, 4);
+    };
+
     for (const pol of world.polities) {
-      const kws = Array.from(new Set([pol.originalName, pol.name, ...(pol.locations || [])].filter(k => k && k.length >= 2)));
+      const aliases = Array.from(new Set([...(titleAliases[pol.id] || []), pol.originalName, pol.name].filter(k => k && k.length >= 2)));
       const hits = [];
       for (const blk of blocks) {
+        const firstLine = blk.split("\n")[0] || "";
+        // 严格优先匹配标题行命中的本国条目（彻底杜绝「对外关系」里提到他国导致串台！）
         let score = 0;
-        if (pol.originalName && blk.includes(pol.originalName)) score += 100;
-        if (pol.name && blk.includes(pol.name)) score += 90;
-        for (const kw of kws) {
-          if (blk.includes(kw)) score += 20;
-        }
-        if (score >= 40) hits.push({ blk, score });
+        if (aliases.some(a => firstLine.includes(`[${a}]`))) score += 200;
+        else if (aliases.some(a => firstLine.includes(a))) score += 120;
+        if (score > 0 && /总览|概览|政治与社会/.test(firstLine)) score += 30;
+        if (score > 0 && /统治者:|领导层:|权力结构:/.test(blk)) score += 25;
+        if (score >= 120) hits.push({ blk, score });
       }
       if (!hits.length) continue;
       hits.sort((a, b) => b.score - a.score);
-      const excerpt = hits.slice(0, 2).map(h => h.blk.replace(/^\[世界书·[^\]]+\]\s*/, "").trim()).join("\n").slice(0, 420);
-      if (excerpt) {
-        pol.worldbookLore = excerpt;
+      const joined = hits.slice(0, 2).map(h => h.blk.replace(/^\[世界书·[^\]]+\]\s*/, "").trim()).join("\n");
+      if (joined) {
+        pol.worldbookLore = joined.slice(0, 560);
         pol.worldbookSynced = true;
-        // 顺带从世界书摘录里抓取可能提到的新辖地别名（仅追加不删旧）
-        const placeMatches = excerpt.match(/[\u4e00-\u9fa5]{2,6}(?:城|港|堡|都|半岛|群岛|草原|山脉|行省)/g) || [];
-        if (placeMatches.length) {
-          pol.locations = Array.from(new Set([...(pol.locations || []), ...placeMatches.slice(0, 5)]));
+        // 仅在玩家未手动改制且未锁定领导人时，自动用世界书原典真实统治者校验补全！
+        if (!pol.changed && !pol.leadersLocked) {
+          const parsedLeaders = parseYamlLeaders(joined);
+          if (parsedLeaders.length) {
+            pol.leaders = parsedLeaders;
+            leaderUpdatedCount++;
+          }
+        }
+        // 顺带从「首都 / 主要城市 / 重要城市」抽取真实地名（仅追加不删旧）
+        const cityLines = joined.match(/(?:首都|主要城市|重要城市)\s*[:：]\s*([^\n]+)/g) || [];
+        const extraPlaces = [];
+        for (const cl of cityLines) {
+          cl.replace(/^[^:：]+[:：]\s*/, "").replace(/[（(][^）)]*[）)]/g, "").split(/[,，、;；]/).forEach(s => {
+            const p = s.trim();
+            if (p.length >= 2 && p.length <= 12) extraPlaces.push(p);
+          });
+        }
+        if (extraPlaces.length) {
+          pol.locations = Array.from(new Set([...(pol.locations || []), ...extraPlaces.slice(0, 10)]));
         }
         matchedIds.push(pol.id);
       }
     }
     if (matchedIds.length) world.updatedAt = Date.now();
-    return { matchedCount: matchedIds.length, matchedIds };
+    return { matchedCount: matchedIds.length, matchedIds, leaderUpdatedCount };
   }
 
   // ===== 根据开局年份生成「人物开局前家庭历史补充」与「主角百年家族谱系（氏族家谱）」=====
@@ -4297,7 +4491,7 @@ const AETHER_ENGINE_MODULE = (() => {
     return 0;
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.0", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.1", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     if (!rawUrl) throw new Error("请先填写远程更新清单地址（version.json 的 http/https 链接）。");
     let parsedUrl;
@@ -4530,6 +4724,7 @@ const AETHER_ENGINE_MODULE = (() => {
     buildNpcUndercurrentsPrompts,
     applyNpcUndercurrents,
     exposeUndercurrentToStory,
+    selectWorldbookBuckets,
     extractPolityWorldbookProfiles,
     getCampaignStartYear,
     buildPolityLoreDossier,
