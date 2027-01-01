@@ -163,6 +163,16 @@ const AETHER_UI_MODULE = (() => {
     .br-chronicle { display:flex; flex-direction:column; gap:10px; margin:8px 0 14px; padding-left:14px; border-left:2px solid rgba(214,183,124,.45) }
     .br-chapter { padding:10px 13px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:5px }
     .br-chapter .br-cause { padding:5px 8px; border-left:2px solid var(--jade); background:rgba(143,205,187,.08); font-size:12px; color:var(--soft); line-height:1.5 }
+    .pano-wrap { border:1px solid var(--line); background:radial-gradient(circle at 20% 20%,rgba(214,183,124,.08),transparent 60%),var(--stage); padding:10px; overflow:auto; margin:4px 0 12px; border-radius:6px }
+    .pano-wrap.fit { display:flex; align-items:center; justify-content:center; overflow:hidden }
+    .pano-wrap.fit .pano-svg { width:100%; height:auto; max-height:calc(var(--vh,720px) - 235px); display:block }
+    .pano-wrap.zoom { max-height:calc(var(--vh,720px) - 220px); -webkit-overflow-scrolling:touch }
+    .pano-wrap.zoom .pano-svg { display:block }
+    .pano-node { cursor:pointer; transition:filter .15s }
+    .pano-node:hover { filter:brightness(1.18) }
+    .pano-legend { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:11.5px; color:var(--soft); padding:4px 2px 8px }
+    .pano-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px }
+    .dormant-box { max-width:560px; margin:48px auto; padding:26px 24px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:14px }
     .edition { font:13px/1.5 var(--serif); color:var(--gold); letter-spacing:.12em; padding-left:16px; border-left:1px solid var(--line) }
     .bar-tools { display:flex; align-items:center; gap:8px } .bar .btn { margin-right:4px }
     .close-pill { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:36px; padding:5px 11px; border:1px solid rgba(237,160,150,.55); background:rgba(135,63,57,.28); color:var(--ink); font:600 13px/1.2 "PingFang SC","Microsoft YaHei",sans-serif; white-space:nowrap; flex-shrink:0 }
@@ -671,6 +681,7 @@ const AETHER_UI_MODULE = (() => {
       s.apiProvider = "auto";
       s.version = 50;
       s.promptMode = s.promptMode === "inject" ? "inject" : "worldbook";
+      s.strictBookOnly = Boolean(s.strictBookOnly);
       s.polityTrigger = s.polityTrigger === "constant" ? "constant" : "selective";
       s.enableCharEntries = s.enableCharEntries !== false;
       s.retentionFloors = Math.trunc(E.clamp(s.retentionFloors ?? 15, 1, 9999));
@@ -702,10 +713,11 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.0.1";
+    const CURRENT_VERSION = "5.1.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
-      nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"tree", historyCompact:true, historyScope:"main", settlementPolityFilter:"__all__",
+      nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
+      panoFit:true, panoAllCanon:false, settlementPolityFilter:"__all__",
       diag:"", diagClass:"", busy:"", syncing:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
       scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoFailStreak:0, cooldown:0, lastSyncNote:"",
       ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
@@ -724,7 +736,9 @@ const AETHER_UI_MODULE = (() => {
     let disposed = false, session = 0, task = 0, syncJob = null, pendingSync = false, syncDelay = 0, autoTimer = 0;
     let receipt, appliedPacket = "", opener = null, sheetOpener = null;
     let loading = null, cleaning = false, publishJob = Promise.resolve(), publication = 0, retryMvu = 0, lastMirror = "";
-    const mirroring = () => !cleaning && !disposed && !bridge.preview && !sandbox() && settings.promptMode === "worldbook";
+    const cardGate = () => bridge.detectCardEligibility ? bridge.detectCardEligibility(settings) : { eligible: true, mode: "default", dedicatedBook: "" };
+    const isDormantCard = () => !sandbox() && !bridge.preview && !cardGate().eligible;
+    const mirroring = () => !cleaning && !disposed && !bridge.preview && !sandbox() && !isDormantCard() && settings.promptMode === "worldbook";
     const waitingForMvu = () => !!bridge.isMvuBusy?.();
     async function loadWorld() {
       const id = bridge.getChatId(), version = session;
@@ -732,6 +746,7 @@ const AETHER_UI_MODULE = (() => {
       bridge.purgeAllPluginInjections?.();
       publication++;
       lastMirror = appliedPacket = "";
+      if (isDormantCard()) { render(true); return; }
       const job = (async () => {
         let restored;
         const valid = () => !disposed && !cleaning && version === session && bridge.getChatId() === id;
@@ -802,7 +817,7 @@ const AETHER_UI_MODULE = (() => {
     }
 
     function activeStoryCard(w) {
-      if (!w || !settings.showStoryBar || cleaning || disposed) return null;
+      if (!w || !settings.showStoryBar || cleaning || disposed || isDormantCard()) return null;
       const war = w.dimensionalWar;
       if (war?.active) {
         const key = "war:" + war.id;
@@ -1085,6 +1100,13 @@ const AETHER_UI_MODULE = (() => {
     }
     function refreshPrompt(force = false) {
       if (disposed || cleaning) return;
+      if (isDormantCard()) {
+        publication++; lastMirror = "";
+        bridge.suspendBook?.();
+        bridge.purgeAllPluginInjections?.();
+        appliedPacket = "";
+        return;
+      }
       receipt = compile(world());
       if (loading || !mirroring()) {
         publication++; lastMirror = "";
@@ -2084,7 +2106,6 @@ const AETHER_UI_MODULE = (() => {
       const events = ui.historyFilter === "player" ? allEvents.filter(e => !e.isCanonicalSeed)
         : ui.historyFilter === "canon" ? allEvents.filter(e => e.isCanonicalSeed)
         : allEvents;
-      const isTree = ui.historyView !== "list";
 
       const scopeRow = branches.length ? `<div class="hist-scope-row">
         <button class="char-pill ${ui.historyScope === "main" ? "selected" : ""}" data-act="history-scope" data-id="main">主世界正史 (${allEvents.length}节)</button>
@@ -2114,11 +2135,40 @@ const AETHER_UI_MODULE = (() => {
         </article>`).join("") || `<p class="empty">此分支尚无完整后续史，点击上方「续写后续历史 (+5年)」即可补全。</p>`}</div>`;
       }
 
+      const isPano = ui.historyView === "pano";
+      const isTree = ui.historyView === "tree";
       const viewTabs = `<nav class="sub-tabs" aria-label="编年史视图切换">
-        <button class="sub-tab ${isTree && ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="compact">一屏紧凑树 (${allEvents.length})</button>
-        <button class="sub-tab ${isTree && !ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="tree">详卡因果树</button>
-        <button class="sub-tab ${!isTree ? "active" : ""}" data-act="history-view" data-id="list">详史长卷流</button>
+        <button class="sub-tab ${isPano ? "active" : ""}" data-act="history-view" data-id="pano">全景分支树 (${allEvents.length}节·${branches.length}枝)</button>
+        <button class="sub-tab ${isTree && ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="compact">紧凑纵树</button>
+        <button class="sub-tab ${isTree && !ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="tree">详卡纵树</button>
+        <button class="sub-tab ${ui.historyView === "list" ? "active" : ""}" data-act="history-view" data-id="list">详史长卷流</button>
       </nav>`;
+
+      if (isPano) {
+        const panoBar = `<div class="hist-compact-bar">
+          <div class="hist-meta">
+            <b>全景分叉星图 · 主干 ${allEvents.length} 节 · ${branches.length} 条分支全展开</b>
+            ${act("pano-fit", ui.panoFit ? "当前：一屏看全树（点此放大细看）" : "当前：放大滑动（点此一屏看全树）", "eye", "", "btn primary")}
+            ${act("pano-canon", ui.panoAllCanon ? "浓缩古史里程碑" : "展开全部18条原典", "book", "", "btn")}
+          </div>
+          <span class="inline">
+            ${act("if","新建 IF 分支","fork","","link")}
+            ${act("future","推演未来","hour","","link")}
+            ${act("record","补记","add","","link")}
+          </span>
+        </div>
+        <div class="pano-legend">
+          <span><i style="background:#d6b77c"></i>原典史/奇点</span>
+          <span><i style="background:#8fcdbb"></i>亲历正史</span>
+          <span><i style="background:#b69be4"></i>平行 IF 支线</span>
+          <span><i style="background:#6eb8f5"></i>未来推演线</span>
+          <span><i style="background:#e8be6b"></i>异界 AU 独立百年史</span>
+          <span><i style="background:#e26d6b"></i>时空逆流来敌</span>
+          <span>（点任意节点读该幕详史，点末端「+ 续写」实时长出后续历史）</span>
+        </div>`;
+        const panoSvg = V.renderChroniclePanoramaSvg(w, { fit: ui.panoFit, showAllCanon: ui.panoAllCanon });
+        return viewTabs + scopeRow + panoBar + `<div class="pano-wrap ${ui.panoFit ? "fit" : "zoom"}">${panoSvg}</div>`;
+      }
 
       const compactBar = `<div class="hist-compact-bar">
         <div class="hist-meta">
@@ -2255,8 +2305,13 @@ const AETHER_UI_MODULE = (() => {
           ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON（已放开字数限制，合理保护至 12 万字）",ui.pasted,"直接粘贴任意长篇前情、表格或史料 JSON…","textarea",'required') +
             '<small>若自动直读已覆盖，无需手动粘贴。</small>',"按粘贴内容补充世界")}
         </details>
-        ${heading("反哺正文方式","book","","h3")}
-        ${radios("promptMode","注入方式",[["worldbook","角色主世界书动态条目（推荐 · 蓝灯概况 + 绿灯按需触发）"],["inject","纯内存零痕注入（不写世界书，删脚本即 0 痕）"]],settings.promptMode)}
+        ${heading("反哺正文方式与独立世界书防误启动","book","","h3")}
+        ${(() => {
+          const ded = bridge.findDedicatedBook?.() || "";
+          return `<div class="focus-bar">${ded ? `已绑定独立联动世界书《${esc(ded)}》，原角色卡主世界书保持 0 修改！` : `尚未绑定独立世界书《${esc(bridge.DEDICATED_BOOK || "【虚海纪年仪】动态现世书")}》。推荐导入配套独立世界书并仅绑定给《命定之诗》作为附加世界书，彻底隔离原卡且绝不误启动其他卡。`}</div>`;
+        })()}
+        ${toggle("strict-book", settings.strictBookOnly ? "防误启动严格锁：仅绑定独立世界书的卡启动（已开启）" : "防误启动智能锁：绑定独立世界书或《命定之诗》启动，其他卡自动休眠", "shield", Boolean(settings.strictBookOnly))}
+        ${radios("promptMode","注入方式",[["worldbook","独立世界书 / 主书动态条目（推荐 · 蓝灯概况 + 绿灯按需触发）"],["inject","纯内存零痕注入（不写世界书，删脚本即 0 痕）"]],settings.promptMode)}
         <small>${sandbox() ? "沙盒只预演。切换反哺方式请先返回真实存档。" : settings.promptMode === "inject" ? "当前仅保留本地进度。不会创建世界书条目或楼层镜像。" : "主书仅保存模板，楼层保存独立镜像。缺少主书或 EJS 时自动改用内存反哺。切到纯内存会移除本聊天镜像和当前主书的专属条目。"}</small>
         ${settings.promptMode === "worldbook" ? `
         ${radios("polityTrigger","现存各国世界书条目触发方式",[["selective","绿灯·正文提到国名/城邦/领主才触发（省 Token 推荐）"],["constant","蓝灯·常驻"]],settings.polityTrigger)}
@@ -2294,7 +2349,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.0.1</b> · 编年史升级一屏紧凑树并支持直读平行/未来世界独立编年史；平行宇宙补全百年独立史，未来/IF 补全多阶段中间经过、人设因果校验与一键续写；新增防强行拉郎配护栏，严禁 AI 将素不相识的现有角色写成亲戚。</div>
+            <div><b>v5.1.0</b> · 新增一屏全景分支历史星图（主干 + 所有 IF/子分枝/未来/异界 AU 及每幕后续史同屏全览、一键一屏适配/放大细看、点节点直读详史与续写）；拆出独立联动世界书《【虚海纪年仪】动态现世书》并实装全局防串卡自动休眠守卫。</div>
+            <div><b>v5.0.1</b> · 编年史紧凑布局、平行宇宙百年独立史、未来多阶段中间经过与人设推理、分支续写及防强行攀亲硬护栏。</div>
             <div><b>v5.0.0</b> · 政权生命周期、人物国籍迁籍、过去/未来时空宿敌、精确到天分支、动态世界书、楼层独立镜像与克制正文星金微卡。</div>
             <div><b>v4.1.0</b> · 单次同步自动全托管，新增次元战争、位面时差与四阶段裂隙预警。可回溯历史或从未来逆传情报。</div>
             <div><b>v4.0.0</b> · 战略级史诗里程碑：① 编年史升级为「因果技能树（默认）| 详史长卷」双视图，18 条三万年原典真实因果分叉汇流至复兴488奇点，向下点亮你的亲历正史树并直挂 IF/未来分枝，点击任意节点弹开详史抽屉与上下游因果跳转；② 全量实装十国 42 座下辖城市/公国领/要塞/自治域与领主体系（含投资兴建、扩军设防、暗中渗透、册封易主换领主、AI 深挖世界书扩充城镇领主）；③ 总览新增「零点击落脚城市智能雷达」，自动感应你脚下所处城市与掌权领主，后台精准路由仅注入命中的 1 座城邦（其余 41 座占 0 Token）。</div>
@@ -2377,6 +2433,29 @@ const AETHER_UI_MODULE = (() => {
               ${(p.ambientFacets || []).map(t=>`<p>${esc(t)}</p>`).join("")}
               <p>辖地 · ${esc((p.locations || []).join("、") || "未录")}</p>
             </details>
+          </div>`];
+        }
+        case "branch-chapter": {
+          const [bid, idxStr] = String(id || "").split("|");
+          const br = byId(w.branches, bid);
+          const idx = Math.max(0, Number(idxStr) || 0);
+          const chEv = br?.events?.[idx];
+          if (!br || !chEv) break;
+          const total = (br.events || []).length;
+          return [`${br.name} · 第 ${idx + 1}/${total} 幕`, `<div class="stack">
+            <span class="rubric">${br.isAu ? "独立平行宇宙百年史" : br.kind === "future" ? "未来推演线" : "平行 IF 分支"} · ${esc(chEv.dateLabel || ("复兴 " + chEv.year + " 年"))}</span>
+            <h3>${esc(chEv.title)}</h3>
+            <p style="font:15.5px/1.85 var(--serif);color:var(--ink)">${esc(chEv.summary)}</p>
+            ${chEv.causalNote ? `<div class="aftermath-note"><b>人设与史实因果依据：</b>${esc(chEv.causalNote)}</div>` : ""}
+            <div class="toolbar">
+              ${idx > 0 ? act("branch-chapter", "‹ 上一幕", "book", `${br.id}|${idx - 1}`, "btn") : ""}
+              ${idx < total - 1 ? act("branch-chapter", "下一幕 ›", "next", `${br.id}|${idx + 1}`, "btn primary") : act("if-continue", "续写后续历史 (+5年)", "stars", `${br.id}|5`, "btn primary")}
+            </div>
+            <div class="toolbar">
+              ${act("if-fork-branch", "从此分支再分叉（枝上生枝）", "fork", br.id, "btn")}
+              ${act("jump-branch", "查看该分支国家/人物完整对比", "rift", br.id, "link")}
+              ${act("history-scope", "纵览本分支全部幕次", "quill", br.id, "link")}
+            </div>
           </div>`];
         }
         case "chronicle-node": {
@@ -2762,8 +2841,33 @@ const AETHER_UI_MODULE = (() => {
       const scroll = reset ? 0 : main?.scrollTop || 0;
       const pan = reset ? 0 : tree?.scrollLeft || 0;
       if (!ui.open) {
+        if (isDormantCard()) {
+          root.innerHTML = "";
+          renderStoryBar();
+          return;
+        }
         root.innerHTML = settings.showFloatingSeal || bridge.preview
           ? `<button class="launch" data-act="open" aria-label="打开虚海纪年仪" title="虚海纪年仪">${icon("stars",34)}</button>` : "";
+        renderStoryBar();
+        return;
+      }
+      if (isDormantCard()) {
+        const g = cardGate();
+        root.innerHTML = `<div class="shell ${settings.safeTopOffset ? "safe-top" : ""}" role="dialog" aria-modal="true" aria-label="虚海纪年仪休眠保护">
+          <header class="bar row">
+            <div class="brand">${icon("stars",41)}<div><div class="brand-title"><b>虚海纪年仪</b><span class="ver-pill">已休眠</span></div><span class="rubric">CARD GUARD · 防误启动保护</span></div></div>
+            <div class="bar-tools"><button type="button" class="close-pill" data-act="close">${icon("close",15)}<span>关闭</span></button></div>
+          </header>
+          <main style="grid-column:1 / -1"><div class="dormant-box">
+            <h3>当前角色卡已自动静默休眠（0 污染 · 0 注入）</h3>
+            <p>${esc(g.reason || "当前角色卡未绑定独立世界书，为防全局脚本串卡已暂停运行。")}</p>
+            <small>推荐做法：将配套独立世界书《${esc(bridge.DEDICATED_BOOK || "【虚海纪年仪】动态现世书")}》仅绑定到你需要启用的角色卡（附加世界书），切到其他卡即可永远自动休眠。</small>
+            <div class="toolbar">
+              ${act("enable-card", "允许在当前角色卡启用", "check", "", "btn primary")}
+              ${act("close", "保持休眠并关闭", "close", "", "btn")}
+            </div>
+          </div></main>
+        </div>`;
         renderStoryBar();
         return;
       }
@@ -3690,7 +3794,7 @@ const AETHER_UI_MODULE = (() => {
 
     // 后台写入串行执行。翻页、查阅档案和切换人物视角不打断托管。
     const browseActions = new Set(["close","dismiss","open","tab","settings","auto-sync","rift-sub","nations-sub","people-sub",
-      "history-filter","history-view","history-scope","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
+      "history-filter","history-view","history-scope","pano-fit","pano-canon","branch-chapter","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
       "var-bridge","sync-logs","filter-set-polity","filter-story-polity","filter-rel-char","filter-dip-polity","kin-mode",
       "toggle-kin","jump-genealogy","select-branch","compare","flip","more"]);
     function onAction(el) {
@@ -3824,13 +3928,43 @@ const AETHER_UI_MODULE = (() => {
           if (q("main")) q("main").scrollTop = 0;
           return;
         case "history-view":
-          if (id === "compact") { ui.historyView = "tree"; ui.historyCompact = true; }
+          if (id === "pano") { ui.historyView = "pano"; }
+          else if (id === "compact") { ui.historyView = "tree"; ui.historyCompact = true; }
           else if (id === "tree") { ui.historyView = "tree"; ui.historyCompact = false; }
           else { ui.historyView = "list"; }
           render(true);
           if (q("main")) q("main").scrollTop = 0;
           sound("playPageTurn");
           return;
+        case "pano-fit":
+          ui.panoFit = !ui.panoFit;
+          return render();
+        case "pano-canon":
+          ui.panoAllCanon = !ui.panoAllCanon;
+          return render();
+        case "branch-chapter":
+          return showSheet("branch-chapter", id);
+        case "strict-book":
+          settings.strictBookOnly = !settings.strictBookOnly;
+          saveSettings();
+          if (isDormantCard()) {
+            bridge.suspendBook?.();
+            bridge.purgeAllPluginInjections?.();
+            ui.sheet = null;
+            render(true);
+            return toast("已开启严格独立世界书锁，当前卡未绑定独立世界书，已自动休眠。");
+          }
+          refreshPrompt(true);
+          renderSheet();
+          return;
+        case "enable-card":
+          if (settings.strictBookOnly) {
+            settings.strictBookOnly = false;
+            saveSettings();
+          }
+          bridge.allowCurrentCard?.(true);
+          loadWorld();
+          return toast("已允许在当前角色卡启用虚海纪年仪。");
         case "history-scope":
           ui.tab = "history";
           ui.historyScope = id || "main";
@@ -4410,13 +4544,13 @@ const AETHER_UI_MODULE = (() => {
         return loadWorld();
       },
       handleGenerationStart() {
-        if (disposed || sandbox()) return;
+        if (disposed || sandbox() || isDormantCard()) return;
         generation = { session, before: bridge.latestReplyKey?.() || "" };
         refreshPrompt(true);
         ui.cueInFlight = appliedPacket || bridge.bookActive() ? receipt.cueId : "";
       },
       handleGenerationEnded(completed) {
-        if (disposed || sandbox()) return;
+        if (disposed || sandbox() || isDormantCard()) return;
         const started = generation;
         generation = null;
         if (!started || started.session !== session) return;

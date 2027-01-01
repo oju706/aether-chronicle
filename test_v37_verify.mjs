@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.0.1" && verJson.tag === "v5.0.1" && E.compareSemver("5.0.2", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.0" && verJson.tag === "v5.1.0" && E.compareSemver("5.1.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.0.1" && bundled.includes('CURRENT_VERSION = "5.0.1"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.0" && bundled.includes('CURRENT_VERSION = "5.1.0"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1009,4 +1009,83 @@ assert(Object.values(w12.characters).some(c => c.name === "艾德温·星陨") &
 
 console.log("[PASS] 11. 人物国籍迁籍、过去/未来时空宿敌（正常历史走向+变异原因）、精确到天分支、动态时空世界书与西幻文风");
 console.log("[PASS] 12. 平行宇宙独立百年史、未来多阶段中间经过与严密人设推理、分支一键续写与防强行攀亲硬护栏");
-console.log("\nALL 12 v5.0.1 VERIFICATION SUITES PASSED!");
+
+// ===== 13. 一屏全景分支星图 SVG + 独立联动世界书零触碰原卡主书 + 切他卡自动静默休眠防误启动 =====
+const wbStandaloneFile = path.join(dir, `世界书-虚海纪年仪-动态联动书-${curTag}.json`);
+const wbStandalone = JSON.parse(fs.readFileSync(wbStandaloneFile, "utf8"));
+assert(wbStandalone.name === "【虚海纪年仪】动态现世书" && wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪]现世概况与法则", "配套独立联动世界书 JSON 结构完整");
+
+// 13A. 全景分支历史星图：同时画出主干 + IF + 二级子分枝 + 未来线 + 异界 AU + 每条分支全部幕次 + 时空逆流弧
+const wPano = world41();
+const brIf = E.simulateIfLocally(wPano, "若精灵王庭与伯伦斯提前立约", wPano.chronicle.find(e => e.id === "era_488"));
+const brSub = E.simulateIfLocally(wPano, "若白焰港爆发二次改制", wPano.chronicle.find(e => e.id === "era_488"), brIf);
+const brFut = E.simulateFutureLocally(wPano, 10);
+const brAu = E.simulateAuWorldLocally(wPano, "au_steam");
+wPano.branches.push(brIf, brSub, brFut, brAu);
+E.spawnTemporalAdversary(wPano, "past", { eventId: "era_inv2" });
+const V = vm.runInNewContext(fs.readFileSync(path.join(dir, "src/visuals_light.js"), "utf8") + "\nAETHER_VISUALS_MODULE;");
+const panoSvg = V.renderChroniclePanoramaSvg(wPano, { fit: true });
+assert(panoSvg.includes('class="pano-svg fit"') && panoSvg.includes('data-act="chronicle-node"') &&
+  panoSvg.includes(`data-act="branch-chapter" data-id="${brIf.id}|3"`) &&
+  panoSvg.includes(`data-act="branch-chapter" data-id="${brSub.id}|0"`) &&
+  panoSvg.includes(`data-act="branch-chapter" data-id="${brFut.id}|4"`) &&
+  panoSvg.includes(`data-act="branch-chapter" data-id="${brAu.id}|4"`) &&
+  panoSvg.includes('data-act="if-continue"') && panoSvg.includes("过去逆行"),
+  "全景分支星图在同一 SVG 画面内完整展开主干、IF、子分枝、未来、AU 及每条分支的全部幕次与逆流弧");
+
+// 13B. 独立联动世界书模式：当【虚海纪年仪】动态现世书作为附加世界书绑定时，只写入独立书，原卡主世界书 100% 零改动！
+const primaryOrig = [{ uid: 1, name: "[原卡设定]精灵王庭", enabled: true, content: "绝不可被修改的原卡主书条目。" }];
+let dedicatedEntries = [{ uid: 0, name: "[虚海纪年仪]现世概况与法则", enabled: true, content: "" }];
+const dedicatedHost = mockTavern({ autoCheckUpdate: false }, true, () => {}, ({ helper, st, chat, store }) => {
+  const floors = new Map();
+  const data = i => floors.get(i) || { stat_data: Object.freeze({ 世界: { 当前地点: "白焰港" } }) };
+  const stat = opt => opt.type === "message" ? data(opt.message_id) : {};
+  Object.assign(helper, {
+    Mvu: { getMvuData: stat, events: { VARIABLE_UPDATE_STARTED: "mvu_start", VARIABLE_UPDATE_ENDED: "mvu_end" }, isDuringExtraAnalysis: () => false },
+    getVariables: stat,
+    updateVariablesWith: (fn, opt) => { const next = fn(stat(opt)); floors.set(opt.message_id, next); return next; },
+    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["【虚海纪年仪】动态现世书"] }),
+    getChatWorldbookName: () => "",
+    getGlobalWorldbookNames: () => [],
+    getWorldbook: async name => name === "【虚海纪年仪】动态现世书" ? dedicatedEntries : primaryOrig,
+    updateWorldbookWith: async (name, fn) => {
+      assert(name === "【虚海纪年仪】动态现世书", "绑定独立世界书后严禁修改原卡主世界书，实测目标=" + name);
+      dedicatedEntries = await fn(dedicatedEntries);
+      return dedicatedEntries;
+    },
+    injectPrompts: () => {},
+    uninjectPrompts: () => {},
+    EjsTemplate: { getFeatures: () => ({ enabled: true, generate_enabled: true }) }
+  });
+});
+await dedicatedHost.flush();
+assert(dedicatedEntries.some(e => e.name.startsWith("[虚海纪年仪]政权·")) && primaryOrig.length === 1, "独立世界书成功接管动态条目，原卡主世界书保持 0 修改");
+dedicatedHost.win.__aetherChronicleDispose();
+
+// 13C. 切到无关角色卡（未绑定独立世界书且非《命定之诗》）自动彻底休眠：0 写入 / 0 注入 / 0 悬浮球！
+let foreignWrites = 0, foreignInjects = 0, foreignBookEdits = 0;
+const foreignHost = mockTavern({ autoCheckUpdate: false }, false, () => {}, ({ helper, st, store, chat }) => {
+  store.delete(E.STORAGE_PREFIX + st.chatId);
+  st.chatId = "foreign_campus_chat";
+  st.characterId = 0;
+  st.characters = [{ name: "现代校园学姐", avatar: "campus.png", description: "普通的现代高中校园日常故事。" }];
+  chat.length = 0;
+  chat.push({ is_user: false, mes: "放学后的教室里，夕阳照在课桌上。" });
+  Object.assign(helper, {
+    getCharWorldbookNames: () => ({ primary: "校园日常世界书", additional: [] }),
+    getChatWorldbookName: () => "",
+    getGlobalWorldbookNames: () => [],
+    getWorldbook: async () => [],
+    updateWorldbookWith: async () => { foreignBookEdits++; return []; },
+    updateVariablesWith: () => { foreignWrites++; },
+    injectPrompts: () => { foreignInjects++; },
+    uninjectPrompts: () => {}
+  });
+});
+await foreignHost.flush();
+assert(foreignWrites === 0 && foreignInjects === 0 && foreignBookEdits === 0 && !foreignHost.calls.length && !foreignHost.html().includes("launch"),
+  "切换到无关角色卡时插件自动静默休眠：0 世界书写入、0 楼层写入、0 注入、0 模型调用、隐藏悬浮球");
+foreignHost.win.__aetherChronicleDispose();
+
+console.log("[PASS] 13. 一屏全景分支星图 SVG、独立联动世界书零触碰原卡主书与切他卡自动静默休眠防误启动");
+console.log("\nALL 13 v5.1.0 VERIFICATION SUITES PASSED!");

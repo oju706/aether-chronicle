@@ -552,6 +552,7 @@ const AETHER_ENGINE_MODULE = (() => {
       mode: "live", // 酒馆内默认直入「真实存档」（离线预览页自动切沙盒体验）
       tokenBudget: 3500, // 甜蜜区默认 3500 Token（0 = 休眠，最高支持 12000 Token）
       promptMode: "worldbook",
+      strictBookOnly: false,
       polityTrigger: "selective",
       enableCharEntries: true,
       retentionFloors: 15,

@@ -127,6 +127,9 @@
   }
   const clearMemory = () => { memory = null; };
   const BOOK_PREFIX = "[虚海纪年仪]";
+  const DEDICATED_BOOK = "【虚海纪年仪】动态现世书";
+  const ALLOWED_CARDS_KEY = "aether_chronicle_allowed_cards_v1";
+  const DESTINY_CARD_RE = /命定之诗|黄昏之歌|阿斯塔利亚|奥古斯提姆|卢森提亚|伯伦斯法环|索伦蒂斯|梵尼亚|白焰港|复兴纪元/;
   const messageOption = id => ({ type: "message", message_id: id });
   let disposed = false, busyDepth = 0, settling = false, settleTimer, cleaned = false;
   let activeBook = null, lastBookSignature = "", lastPrune = null;
@@ -249,6 +252,82 @@
     try { return getThApi("getCharWorldbookNames")?.("current")?.primary || ""; }
     catch (_) { return ""; }
   }
+  function boundWorldbookNames() {
+    const out = [];
+    try {
+      const cb = getThApi("getCharWorldbookNames")?.("current");
+      if (cb?.primary) out.push(String(cb.primary));
+      if (Array.isArray(cb?.additional)) cb.additional.forEach(n => n && out.push(String(n)));
+    } catch (_) {}
+    try {
+      const chatBook = getThApi("getChatWorldbookName")?.("current");
+      if (chatBook) out.push(String(chatBook));
+    } catch (_) {}
+    try {
+      const ctx = getStContext();
+      const ch = ctx?.characters?.[ctx?.characterId];
+      if (ch?.data?.extensions?.world) out.push(String(ch.data.extensions.world));
+      const extra = ch?.data?.extensions?.extra_worlds;
+      if (Array.isArray(extra)) extra.forEach(n => n && out.push(String(n)));
+    } catch (_) {}
+    return Array.from(new Set(out.filter(Boolean)));
+  }
+  function findDedicatedBook() {
+    const bound = boundWorldbookNames();
+    return bound.find(n => n === DEDICATED_BOOK || /虚海纪年仪.*(?:动态现世书|联动)/.test(n)) || "";
+  }
+  function targetWorldbook(opts = {}) {
+    const dedicated = findDedicatedBook();
+    if (dedicated) return dedicated;
+    if (opts.strictBookOnly) return "";
+    return primaryBook();
+  }
+  function currentCardInfo() {
+    const ctx = getStContext();
+    const ch = ctx?.characters?.[ctx?.characterId];
+    const name = String(ch?.name || "").trim();
+    const key = String(ch?.avatar || name || "").trim();
+    return { name, key, ch };
+  }
+  function readAllowedCards() {
+    try {
+      const raw = hostWin.localStorage.getItem(ALLOWED_CARDS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function allowCurrentCard(allow = true) {
+    const { key } = currentCardInfo();
+    if (!key) return false;
+    const set = new Set(readAllowedCards());
+    if (allow) set.add(key); else set.delete(key);
+    try { hostWin.localStorage.setItem(ALLOWED_CARDS_KEY, JSON.stringify([...set])); } catch (_) {}
+    return true;
+  }
+  function detectCardEligibility(opts = {}) {
+    if (hostWin.__aetherPreview === true) return { eligible: true, mode: "preview", dedicatedBook: "", cardKey: "", cardName: "离线预览" };
+    const dedicatedBook = findDedicatedBook();
+    const { name: cardName, key: cardKey, ch } = currentCardInfo();
+    if (dedicatedBook) return { eligible: true, mode: "dedicated_book", dedicatedBook, cardKey, cardName };
+    if (opts.strictBookOnly) {
+      return { eligible: false, mode: "strict_dormant", dedicatedBook: "", cardKey, cardName, reason: `已开启「仅独立世界书模式」，当前角色卡未绑定《${DEDICATED_BOOK}》，插件静默休眠。` };
+    }
+    if (cardKey && readAllowedCards().includes(cardKey)) {
+      return { eligible: true, mode: "manual_allowed", dedicatedBook: "", cardKey, cardName };
+    }
+    const chatId = getChatIdSafe();
+    let hasLocalSave = false;
+    try { hasLocalSave = Boolean(hostWin.localStorage.getItem(AETHER_ENGINE_MODULE.STORAGE_PREFIX + chatId)); } catch (_) {}
+    if (hasLocalSave) return { eligible: true, mode: "existing_save", dedicatedBook: "", cardKey, cardName };
+    const probe = [cardName, ...boundWorldbookNames(), String(ch?.description || "").slice(0, 260), bodyOf(readChat()[0]).slice(0, 260)].join(" ");
+    if (!cardName || DESTINY_CARD_RE.test(probe)) {
+      return { eligible: true, mode: "destiny_card", dedicatedBook: "", cardKey, cardName };
+    }
+    return {
+      eligible: false, mode: "dormant", dedicatedBook: "", cardKey, cardName,
+      reason: `当前角色卡「${cardName}」未绑定独立世界书《${DEDICATED_BOOK}》且非《命定之诗》卡，插件已自动静默休眠（0 写入 / 0 注入），防止误启动污染其他卡。`
+    };
+  }
   function supportsTemplates() {
     try {
       const ejs = getThApi("EjsTemplate"), features = ejs?.getFeatures?.();
@@ -257,9 +336,11 @@
     } catch (_) { return false; }
   }
 
-  // 只在本实例仍运行、主书未换且宿主已确认保存时解读镜像。模板本身不含任何聊天史料。
+  // 只在本实例仍运行、目标世界书未换且宿主已确认保存时解读镜像。模板本身不含任何聊天史料。
   function readActivePrompt() {
-    if (!activeBook || disposed || cleaned || activeBook.chat !== getChatIdSafe() || activeBook.name !== primaryBook()) return null;
+    if (!activeBook || disposed || cleaned || activeBook.chat !== getChatIdSafe()) return null;
+    const currentTarget = activeBook.isDedicated ? findDedicatedBook() : primaryBook();
+    if (activeBook.name !== currentTarget) return null;
     const [id] = aiFloors(1);
     if (id == null) return null;
     const opt = messageOption(id);
@@ -292,25 +373,30 @@
   async function purgeWorldbookEntries() {
     activeBook = null;
     lastBookSignature = "";
-    const name = primaryBook(), update = getThApi("updateWorldbookWith");
-    if (!name) return;
-    const get = getThApi("getWorldbook");
-    if (get) {
-      let book;
-      try { book = await get(name); } catch (_) { /* 仍可通过原子更新核对前缀。 */ }
-      if (Array.isArray(book) && !book.some(ownEntry)) return;
+    const targets = Array.from(new Set([findDedicatedBook(), primaryBook()].filter(Boolean)));
+    const update = getThApi("updateWorldbookWith"), get = getThApi("getWorldbook");
+    for (const name of targets) {
+      if (get) {
+        let book;
+        try { book = await get(name); } catch (_) { /* 仍可通过原子更新核对前缀。 */ }
+        if (Array.isArray(book) && !book.some(ownEntry)) continue;
+      }
+      if (!update) throw new Error("宿主缺少世界书更新接口");
+      if (disposed) throw new Error("实例已卸载");
+      const book = await update(name, entries => {
+        if (disposed) return entries;
+        return entries.filter(e => !ownEntry(e));
+      });
+      if (Array.isArray(book) && book.some(ownEntry)) throw new Error("世界书仍有纪年仪条目");
     }
-    if (!update) throw new Error("宿主缺少世界书更新接口");
-    if (disposed || name !== primaryBook()) throw new Error("主世界书已切换");
-    const book = await update(name, entries => {
-      if (disposed || name !== primaryBook()) throw new Error("主世界书已切换");
-      return entries.filter(e => !ownEntry(e));
-    });
-    if (Array.isArray(book) && book.some(ownEntry)) throw new Error("主世界书仍有纪年仪条目");
   }
   async function syncWorldbookEntries(bundle, opts, current = () => true) {
-    const name = primaryBook(), chat = getChatIdSafe();
-    const valid = () => current() && !disposed && !cleaned && !isMvuBusy() && chat === getChatIdSafe() && name === primaryBook();
+    const dedicated = findDedicatedBook();
+    const name = dedicated || (!opts.strictBookOnly ? primaryBook() : "");
+    const isDedicated = Boolean(dedicated);
+    const chat = getChatIdSafe();
+    const currentTarget = () => isDedicated ? findDedicatedBook() : primaryBook();
+    const valid = () => current() && !disposed && !cleaned && !isMvuBusy() && chat === getChatIdSafe() && name === currentTarget();
     if (!name || !valid() || opts.promptMode !== "worldbook") return false;
     if (!supportsTemplates()) {
       // 曾经启用的 EJS 停用后，不让原始模板出现在下一次提示中。
@@ -334,17 +420,20 @@
         actual.some(e => e.name === row.name && e.enabled && e.content === row.content))) return false;
       lastBookSignature = signature;
     }
-    // 当前角色的主书本身就是绑定来源，聊天专属书与全局书可同时激活。
     if (!valid() || !supportsTemplates()) return false;
-    activeBook = { name, chat };
+    activeBook = { name, chat, isDedicated };
     if (!readActivePrompt()?.prompt?.overview) { activeBook = null; return false; }
     tavernBridge.uninjectPrompts([AETHER_ENGINE_MODULE.PROMPT_ID]);
     return true;
   }
 
   const tavernBridge = {
+    DEDICATED_BOOK, findDedicatedBook, targetWorldbook, detectCardEligibility, allowCurrentCard,
     readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, isMvuBusy, floorToken,
-    bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() && activeBook.name === primaryBook() && supportsTemplates(),
+    bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() &&
+      activeBook.name === (activeBook.isDedicated ? findDedicatedBook() : primaryBook()) && supportsTemplates(),
+    activeBookName: () => activeBook?.name || "",
+    activeBookIsDedicated: () => Boolean(activeBook?.isDedicated),
     suspendBook() { activeBook = null; },
     stopMirroring() { cleaned = true; activeBook = null; cancelOwnCalls(); },
     preview: hostWin.__aetherPreview === true,

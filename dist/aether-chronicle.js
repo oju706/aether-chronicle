@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.0.1
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.1.0
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -2400,6 +2400,7 @@ const AETHER_ENGINE_MODULE = (() => {
       mode: "live", // 酒馆内默认直入「真实存档」（离线预览页自动切沙盒体验）
       tokenBudget: 3500, // 甜蜜区默认 3500 Token（0 = 休眠，最高支持 12000 Token）
       promptMode: "worldbook",
+      strictBookOnly: false,
       polityTrigger: "selective",
       enableCharEntries: true,
       retentionFloors: 15,
@@ -9530,7 +9531,271 @@ const AETHER_VISUALS_MODULE = (() => {
     return () => { clearTimeout(timer); layer.remove(); };
   }
 
-  return { esc, icon, crest, dial, rankCharacters, renderFactionConstellationSvg, renderLineageTreeSvg, triggerShatterBurst };
+  // ===== 一屏全景分支历史星图（主干 + 全部 IF/子分枝/未来/异界 AU + 每条分支全部后续幕次，一画面尽收眼底！）=====
+  function renderChroniclePanoramaSvg(world, opts = {}) {
+    const allEvs = Array.isArray(world?.chronicle) ? world.chronicle.slice() : [];
+    const branches = (world?.branches || []).filter(b => b && (b.kind === "if" || b.kind === "future"));
+    const activeAdvs = (world?.temporalAdversaries || []).filter(a => a && a.status === "active");
+    const forkedEventIds = new Set([
+      ...branches.map(b => b.forkEventId).filter(Boolean),
+      ...activeAdvs.map(a => a.sourceEventId).filter(Boolean)
+    ]);
+
+    // 1. 构建主干节点：默认把未分叉的远古原典浓缩为 4 个纪元里程碑，凡是有分叉/时空锚点或玩家亲历节点全部显式展开！
+    const showAllCanon = Boolean(opts.showAllCanon);
+    const canonEvs = allEvs.filter(e => e && e.isCanonicalSeed);
+    const playerEvs = allEvs.filter(e => e && !e.isCanonicalSeed);
+    const trunkNodes = [];
+    if (showAllCanon || canonEvs.length <= 6) {
+      for (const e of canonEvs) {
+        trunkNodes.push({
+          id: e.id, eventId: e.id, kind: e.id === "era_488" ? "nexus" : "canon",
+          date: e.dateLabel || `复兴${e.year}年`, title: e.title,
+          tip: `${e.dateLabel} · ${e.title}`
+        });
+      }
+    } else {
+      const milestones = [
+        { ids: ["era_genesis", "era_dragon_well", "era_gods", "era_vampire_origin", "era_golden_age"], label: "太古至古纪元", date: "三万—三千年前" },
+        { ids: ["era_inv1", "era_elf_schism", "era_berens_founding"], label: "一战与精灵分裂", date: "复兴前1350–1000" },
+        { ids: ["era_inv2", "era_valentia_seal", "era_resurrection_1", "era_axiom_37"], label: "二战与复兴启历", date: "复兴前230–复兴37" },
+        { ids: ["era_solentis_rise", "era_norsgard_wall", "era_mistcrystal", "era_sahra_karash", "era_violetta_reign"], label: "多极霸权定型", date: "复兴145–465" }
+      ];
+      const consumed = new Set();
+      for (const m of milestones) {
+        const group = canonEvs.filter(e => m.ids.includes(e.id));
+        if (!group.length) continue;
+        const special = group.filter(e => forkedEventIds.has(e.id));
+        const rep = special[0] || group[0];
+        group.forEach(e => consumed.add(e.id));
+        trunkNodes.push({
+          id: rep.id, eventId: rep.id, kind: "canon",
+          date: m.date, title: `${m.label}(${group.length})`,
+          aliasIds: group.map(e => e.id),
+          tip: `${m.label}：含 ${group.map(e => e.title).join(" / ")}`
+        });
+        for (const sp of special.slice(1)) {
+          trunkNodes.push({
+            id: sp.id, eventId: sp.id, kind: "canon",
+            date: sp.dateLabel || `复兴${sp.year}年`, title: sp.title,
+            tip: `${sp.dateLabel} · ${sp.title}`
+          });
+        }
+      }
+      for (const e of canonEvs) {
+        if (consumed.has(e.id)) continue;
+        trunkNodes.push({
+          id: e.id, eventId: e.id, kind: e.id === "era_488" ? "nexus" : "canon",
+          date: e.dateLabel || `复兴${e.year}年`, title: e.title,
+          tip: `${e.dateLabel} · ${e.title}`
+        });
+      }
+    }
+    for (const e of playerEvs) {
+      trunkNodes.push({
+        id: e.id, eventId: e.id,
+        kind: e.crossing ? "temporal" : (e.divergenceImpact >= 15 ? "rewritten" : "player"),
+        date: e.dateLabel || `复兴${e.year}年`, title: e.title,
+        tip: `${e.dateLabel} · ${e.title}`
+      });
+    }
+    if (!trunkNodes.length) {
+      trunkNodes.push({ id: "era_488", eventId: "era_488", kind: "nexus", date: world?.currentDateLabel || "复兴488年", title: "现世起点", tip: "现世起点" });
+    }
+
+    // 2. 排布主干坐标（从左到右）
+    const nodeW = 148, nodeH = 54, colGap = 36, rowGap = 34;
+    const stepX = nodeW + colGap;
+    const stepY = nodeH + rowGap;
+    const padX = 28, padY = 44;
+    const trunkY = padY + 22;
+    const trunkPos = new Map();
+    const aliasPos = new Map();
+    trunkNodes.forEach((n, idx) => {
+      const x = padX + idx * stepX;
+      const p = { x, y: trunkY, col: idx, node: n };
+      trunkPos.set(n.id, p);
+      aliasPos.set(n.id, p);
+      for (const aid of (n.aliasIds || [])) aliasPos.set(aid, p);
+    });
+    const lastTrunk = trunkPos.get(trunkNodes[trunkNodes.length - 1].id);
+
+    // 3. 拓扑排序分支（父分支在前，二级子分枝紧随其后），为每条分支分配独立泳道并展开其全部幕次！
+    const branchById = new Map(branches.map(b => [b.id, b]));
+    const orderedBranches = [];
+    const visited = new Set();
+    const pushBranchTree = (b, depth = 0) => {
+      if (!b || visited.has(b.id)) return;
+      visited.add(b.id);
+      orderedBranches.push({ b, depth });
+      for (const child of branches.filter(x => x.parentBranchId === b.id)) pushBranchTree(child, depth + 1);
+    };
+    for (const b of branches.filter(x => !x.parentBranchId || x.parentBranchId === "main" || !branchById.has(x.parentBranchId))) {
+      pushBranchTree(b, 0);
+    }
+    for (const b of branches) pushBranchTree(b, 0);
+
+    const branchEndPos = new Map();
+    const laneRows = [];
+    const curves = [];
+    const branchChapterNodes = [];
+    const continuePills = [];
+    let maxCol = trunkNodes.length - 1;
+
+    orderedBranches.forEach(({ b, depth }, laneIdx) => {
+      const laneY = trunkY + (laneIdx + 1) * stepY;
+      let origin = null;
+      if (b.isAu) {
+        origin = null;
+      } else if (b.parentBranchId && b.parentBranchId !== "main" && branchEndPos.has(b.parentBranchId)) {
+        origin = branchEndPos.get(b.parentBranchId);
+      } else if (b.kind === "future") {
+        origin = lastTrunk;
+      } else if (b.forkEventId && aliasPos.has(b.forkEventId)) {
+        origin = aliasPos.get(b.forkEventId);
+      } else {
+        origin = lastTrunk;
+      }
+      const startCol = b.isAu ? 0 : Math.max(0, (origin ? origin.col + 1 : 0));
+      const chapters = Array.isArray(b.events) && b.events.length
+        ? b.events
+        : [{ year: b.targetYear || world.currentYear, dateLabel: b.targetDateLabel || `复兴${b.targetYear || 488}年`, title: b.name, summary: b.summary }];
+      const theme = b.isAu ? "au" : b.kind === "future" ? "future" : depth > 0 ? "subif" : "if";
+      const firstX = padX + startCol * stepX;
+
+      // 分叉贝塞尔弧线（从起点节点平滑分叉到本支线第 1 幕）
+      if (origin) {
+        const sx = origin.x + nodeW;
+        const sy = origin.y + nodeH / 2;
+        const tx = firstX;
+        const ty = laneY + nodeH / 2;
+        const cx1 = sx + Math.max(26, (tx - sx) * 0.45);
+        const cx2 = tx - Math.max(26, (tx - sx) * 0.45);
+        curves.push({ d: `M${sx} ${sy} C${cx1} ${sy} ${cx2} ${ty} ${tx} ${ty}`, theme, label: b.name });
+      }
+
+      laneRows.push({ y: laneY, theme, name: b.name, count: chapters.length, isAu: b.isAu, startX: firstX });
+      chapters.forEach((ev, idx) => {
+        const col = startCol + idx;
+        if (col > maxCol) maxCol = col;
+        const x = padX + col * stepX;
+        if (idx > 0) {
+          const px = padX + (col - 1) * stepX + nodeW;
+          const py = laneY + nodeH / 2;
+          curves.push({ d: `M${px} ${py} H${x}`, theme, solid: true });
+        }
+        branchChapterNodes.push({
+          x, y: laneY, branchId: b.id, chapterIdx: idx, theme,
+          date: ev.dateLabel || `复兴${ev.year}年`,
+          title: ev.title || `第 ${idx + 1} 幕`,
+          branchName: b.name,
+          tip: `${b.name} · 第${idx + 1}幕 · ${ev.dateLabel || ""} · ${ev.title || ""}`
+        });
+      });
+
+      const endCol = startCol + chapters.length - 1;
+      const endX = padX + endCol * stepX;
+      branchEndPos.set(b.id, { x: endX, y: laneY, col: endCol });
+      // 在分支末端放一颗「+ 续写」交互徽章
+      const pillX = endX + nodeW + 14;
+      continuePills.push({ x: pillX, y: laneY + nodeH / 2 - 13, branchId: b.id, theme });
+      if (endCol + 0.6 > maxCol) maxCol = endCol + 0.6;
+    });
+
+    // 4. 过去/未来时空宿敌逆流弧线
+    const advArcs = [];
+    activeAdvs.slice(0, 3).forEach((adv, idx) => {
+      const targetP = lastTrunk;
+      const srcP = adv.origin === "past"
+        ? (aliasPos.get(adv.sourceEventId) || trunkPos.get(trunkNodes[0].id))
+        : (adv.sourceBranchId && branchEndPos.has(adv.sourceBranchId) ? branchEndPos.get(adv.sourceBranchId) : targetP);
+      if (srcP && targetP) {
+        const sx = srcP.x + nodeW / 2, sy = srcP.y;
+        const tx = targetP.x + nodeW / 2, ty = targetP.y;
+        const lift = 28 + idx * 14;
+        const mx = (sx + tx) / 2, my = Math.min(sy, ty) - lift;
+        advArcs.push({
+          d: `M${sx} ${sy} Q${mx} ${my} ${tx} ${ty}`,
+          lx: mx, ly: my - 4,
+          label: `${adv.origin === "past" ? "过去逆行" : "未来逆流"} · ${short(adv.name, 9)}`,
+          tip: `${adv.name}（${adv.arrivalDateLabel}）`
+        });
+      }
+    });
+
+    const W = Math.max(760, Math.round(padX * 2 + (maxCol + 1) * stepX + 76));
+    const H = Math.max(220, Math.round(trunkY + (orderedBranches.length + 1) * stepY + 26));
+    const fit = opts.fit !== false;
+    const strokeOf = {
+      canon: "#d6b77c", nexus: "#fbbf24", player: "#8fcdbb", rewritten: "#fbbf24", temporal: "#e26d6b",
+      if: "#b69be4", subif: "#d89cf6", future: "#6eb8f5", au: "#e8be6b"
+    };
+    const fillOf = {
+      canon: "rgba(214,183,124,.10)", nexus: "rgba(251,191,36,.18)", player: "rgba(143,205,187,.14)",
+      rewritten: "rgba(251,191,36,.16)", temporal: "rgba(226,109,107,.16)",
+      if: "rgba(182,155,228,.14)", subif: "rgba(216,156,246,.14)", future: "rgba(110,184,245,.14)", au: "rgba(232,190,107,.13)"
+    };
+    const shortDate = s => String(s || "").replace(/复兴纪元\s*/g, "复兴").replace(/\s*·\s*/g, " ");
+
+    return `<svg class="pano-svg ${fit ? "fit" : "zoom"}" ${fit ? `width="100%"` : `width="${W}" height="${H}"`} viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="历史全景分支星图">
+      <defs>
+        <marker id="ac-arr-red" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0 1 L10 5 L0 9 z" fill="#e26d6b"/>
+        </marker>
+      </defs>
+      <g pointer-events="none" opacity=".28">
+        ${series(Math.min(70, Math.round(W / 24)), i => `<circle cx="${(i * 193 + 23) % (W - 10)}" cy="${(i * i * 31 + 19 * i) % (H - 10)}" r="${i % 5 ? 0.8 : 1.4}" fill="#d6b77c"/>`)}
+      </g>
+      <text x="${padX}" y="${trunkY - 14}" font-size="12" font-weight="700" fill="#d6b77c" letter-spacing="1">主世界正史主干（共 ${trunkNodes.length} 节 · 点任意节点读详史）</text>
+      ${laneRows.map(l => `<g pointer-events="none">
+        <line x1="${padX}" y1="${l.y + nodeH / 2}" x2="${W - padX}" y2="${l.y + nodeH / 2}" stroke="${strokeOf[l.theme]}" stroke-opacity=".16" stroke-dasharray="${l.isAu ? "5 5" : "2 4"}"/>
+        <text x="${Math.max(padX, l.startX)}" y="${l.y - 8}" font-size="11.5" font-weight="700" fill="${strokeOf[l.theme]}">${esc(short(l.name, 22))}（${l.count} 幕${l.isAu ? " · 独立百年史" : ""}）</text>
+      </g>`).join("")}
+      ${trunkNodes.slice(1).map((n, idx) => {
+        const a = trunkPos.get(trunkNodes[idx].id), b = trunkPos.get(n.id);
+        return `<line x1="${a.x + nodeW}" y1="${a.y + nodeH / 2}" x2="${b.x}" y2="${b.y + nodeH / 2}" stroke="${n.kind === "player" || n.kind === "rewritten" ? "#8fcdbb" : "#d6b77c"}" stroke-width="2.2" opacity=".82"/>`;
+      }).join("")}
+      ${curves.map(c => `<path d="${c.d}" fill="none" stroke="${strokeOf[c.theme] || "#b69be4"}" stroke-width="${c.solid ? 2 : 2.1}" stroke-dasharray="${c.solid ? "" : "6 3"}" opacity=".86"/>`).join("")}
+      ${advArcs.map(a => `<g data-act="rift-sub" data-id="adversaries" role="button" tabindex="0" style="cursor:pointer">
+        <title>${esc(a.tip)}</title>
+        <path d="${a.d}" fill="none" stroke="#e26d6b" stroke-width="1.9" stroke-dasharray="5 3" marker-end="url(#ac-arr-red)"/>
+        <text x="${a.lx}" y="${a.ly}" text-anchor="middle" font-size="11" font-weight="700" fill="#ff9f99">${esc(a.label)}</text>
+      </g>`).join("")}
+      ${trunkNodes.map(n => {
+        const p = trunkPos.get(n.id);
+        const col = strokeOf[n.kind] || "#d6b77c";
+        return `<g class="pano-node" data-act="chronicle-node" data-id="${esc(n.eventId)}" role="button" tabindex="0" transform="translate(${p.x} ${p.y})">
+          <title>${esc(n.tip)}</title>
+          <rect width="${nodeW}" height="${nodeH}" rx="6" fill="var(--stage)" stroke="${col}" stroke-width="${n.kind === "nexus" ? 2.2 : 1.4}"/>
+          <rect width="${nodeW}" height="${nodeH}" rx="6" fill="${fillOf[n.kind]}"/>
+          <rect width="4" height="${nodeH}" rx="2" fill="${col}"/>
+          <text x="12" y="18" font-size="10.5" fill="${col}">${esc(short(shortDate(n.date), 16))}</text>
+          <text x="12" y="38" font-size="12.5" font-weight="700" fill="var(--ink)">${esc(short(n.title, 11))}</text>
+        </g>`;
+      }).join("")}
+      ${branchChapterNodes.map(cn => {
+        const col = strokeOf[cn.theme] || "#b69be4";
+        return `<g class="pano-node" data-act="branch-chapter" data-id="${esc(cn.branchId)}|${cn.chapterIdx}" role="button" tabindex="0" transform="translate(${cn.x} ${cn.y})">
+          <title>${esc(cn.tip)}</title>
+          <rect width="${nodeW}" height="${nodeH}" rx="6" fill="var(--stage)" stroke="${col}" stroke-width="1.35"/>
+          <rect width="${nodeW}" height="${nodeH}" rx="6" fill="${fillOf[cn.theme]}"/>
+          <rect width="4" height="${nodeH}" rx="2" fill="${col}"/>
+          <text x="12" y="18" font-size="10" fill="${col}">第${cn.chapterIdx + 1}幕 · ${esc(short(shortDate(cn.date), 13))}</text>
+          <text x="12" y="38" font-size="12" font-weight="700" fill="var(--ink)">${esc(short(cn.title, 11))}</text>
+        </g>`;
+      }).join("")}
+      ${continuePills.map(cp => {
+        const col = strokeOf[cp.theme] || "#d6b77c";
+        return `<g class="pano-node" data-act="if-continue" data-id="${esc(cp.branchId)}|5" role="button" tabindex="0" transform="translate(${cp.x} ${cp.y})">
+          <title>续写此分支后续 5 年详史</title>
+          <rect width="58" height="26" rx="13" fill="var(--stage)" stroke="${col}" stroke-width="1.2" stroke-dasharray="3 2"/>
+          <text x="29" y="17" text-anchor="middle" font-size="11" font-weight="700" fill="${col}">+ 续写</text>
+        </g>`;
+      }).join("")}
+    </svg>`;
+  }
+
+  return { esc, icon, crest, dial, rankCharacters, renderFactionConstellationSvg, renderLineageTreeSvg, renderChroniclePanoramaSvg, triggerShatterBurst };
 })();
 
 
@@ -9699,6 +9964,16 @@ const AETHER_UI_MODULE = (() => {
     .br-chronicle { display:flex; flex-direction:column; gap:10px; margin:8px 0 14px; padding-left:14px; border-left:2px solid rgba(214,183,124,.45) }
     .br-chapter { padding:10px 13px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:5px }
     .br-chapter .br-cause { padding:5px 8px; border-left:2px solid var(--jade); background:rgba(143,205,187,.08); font-size:12px; color:var(--soft); line-height:1.5 }
+    .pano-wrap { border:1px solid var(--line); background:radial-gradient(circle at 20% 20%,rgba(214,183,124,.08),transparent 60%),var(--stage); padding:10px; overflow:auto; margin:4px 0 12px; border-radius:6px }
+    .pano-wrap.fit { display:flex; align-items:center; justify-content:center; overflow:hidden }
+    .pano-wrap.fit .pano-svg { width:100%; height:auto; max-height:calc(var(--vh,720px) - 235px); display:block }
+    .pano-wrap.zoom { max-height:calc(var(--vh,720px) - 220px); -webkit-overflow-scrolling:touch }
+    .pano-wrap.zoom .pano-svg { display:block }
+    .pano-node { cursor:pointer; transition:filter .15s }
+    .pano-node:hover { filter:brightness(1.18) }
+    .pano-legend { display:flex; flex-wrap:wrap; gap:8px 14px; font-size:11.5px; color:var(--soft); padding:4px 2px 8px }
+    .pano-legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:5px; vertical-align:-1px }
+    .dormant-box { max-width:560px; margin:48px auto; padding:26px 24px; border:1px solid var(--line); background:var(--stage); display:flex; flex-direction:column; gap:14px }
     .edition { font:13px/1.5 var(--serif); color:var(--gold); letter-spacing:.12em; padding-left:16px; border-left:1px solid var(--line) }
     .bar-tools { display:flex; align-items:center; gap:8px } .bar .btn { margin-right:4px }
     .close-pill { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:36px; padding:5px 11px; border:1px solid rgba(237,160,150,.55); background:rgba(135,63,57,.28); color:var(--ink); font:600 13px/1.2 "PingFang SC","Microsoft YaHei",sans-serif; white-space:nowrap; flex-shrink:0 }
@@ -10207,6 +10482,7 @@ const AETHER_UI_MODULE = (() => {
       s.apiProvider = "auto";
       s.version = 50;
       s.promptMode = s.promptMode === "inject" ? "inject" : "worldbook";
+      s.strictBookOnly = Boolean(s.strictBookOnly);
       s.polityTrigger = s.polityTrigger === "constant" ? "constant" : "selective";
       s.enableCharEntries = s.enableCharEntries !== false;
       s.retentionFloors = Math.trunc(E.clamp(s.retentionFloors ?? 15, 1, 9999));
@@ -10238,10 +10514,11 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.0.1";
+    const CURRENT_VERSION = "5.1.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
-      nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"tree", historyCompact:true, historyScope:"main", settlementPolityFilter:"__all__",
+      nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
+      panoFit:true, panoAllCanon:false, settlementPolityFilter:"__all__",
       diag:"", diagClass:"", busy:"", syncing:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
       scroll:{}, burst:null, narrow:win.innerWidth <= 900, showAllKin:false, kinView:"tree", autoFailStreak:0, cooldown:0, lastSyncNote:"",
       ifCharId:"__auto__", ifIdeaSalt:0, aiIfIdeas:null, storyPolityFilter:"__all__", historyOrder:"asc", relFilterChar:"__auto__", dipFilterPolity:"__auto__",
@@ -10260,7 +10537,9 @@ const AETHER_UI_MODULE = (() => {
     let disposed = false, session = 0, task = 0, syncJob = null, pendingSync = false, syncDelay = 0, autoTimer = 0;
     let receipt, appliedPacket = "", opener = null, sheetOpener = null;
     let loading = null, cleaning = false, publishJob = Promise.resolve(), publication = 0, retryMvu = 0, lastMirror = "";
-    const mirroring = () => !cleaning && !disposed && !bridge.preview && !sandbox() && settings.promptMode === "worldbook";
+    const cardGate = () => bridge.detectCardEligibility ? bridge.detectCardEligibility(settings) : { eligible: true, mode: "default", dedicatedBook: "" };
+    const isDormantCard = () => !sandbox() && !bridge.preview && !cardGate().eligible;
+    const mirroring = () => !cleaning && !disposed && !bridge.preview && !sandbox() && !isDormantCard() && settings.promptMode === "worldbook";
     const waitingForMvu = () => !!bridge.isMvuBusy?.();
     async function loadWorld() {
       const id = bridge.getChatId(), version = session;
@@ -10268,6 +10547,7 @@ const AETHER_UI_MODULE = (() => {
       bridge.purgeAllPluginInjections?.();
       publication++;
       lastMirror = appliedPacket = "";
+      if (isDormantCard()) { render(true); return; }
       const job = (async () => {
         let restored;
         const valid = () => !disposed && !cleaning && version === session && bridge.getChatId() === id;
@@ -10338,7 +10618,7 @@ const AETHER_UI_MODULE = (() => {
     }
 
     function activeStoryCard(w) {
-      if (!w || !settings.showStoryBar || cleaning || disposed) return null;
+      if (!w || !settings.showStoryBar || cleaning || disposed || isDormantCard()) return null;
       const war = w.dimensionalWar;
       if (war?.active) {
         const key = "war:" + war.id;
@@ -10621,6 +10901,13 @@ const AETHER_UI_MODULE = (() => {
     }
     function refreshPrompt(force = false) {
       if (disposed || cleaning) return;
+      if (isDormantCard()) {
+        publication++; lastMirror = "";
+        bridge.suspendBook?.();
+        bridge.purgeAllPluginInjections?.();
+        appliedPacket = "";
+        return;
+      }
       receipt = compile(world());
       if (loading || !mirroring()) {
         publication++; lastMirror = "";
@@ -11620,7 +11907,6 @@ const AETHER_UI_MODULE = (() => {
       const events = ui.historyFilter === "player" ? allEvents.filter(e => !e.isCanonicalSeed)
         : ui.historyFilter === "canon" ? allEvents.filter(e => e.isCanonicalSeed)
         : allEvents;
-      const isTree = ui.historyView !== "list";
 
       const scopeRow = branches.length ? `<div class="hist-scope-row">
         <button class="char-pill ${ui.historyScope === "main" ? "selected" : ""}" data-act="history-scope" data-id="main">主世界正史 (${allEvents.length}节)</button>
@@ -11650,11 +11936,40 @@ const AETHER_UI_MODULE = (() => {
         </article>`).join("") || `<p class="empty">此分支尚无完整后续史，点击上方「续写后续历史 (+5年)」即可补全。</p>`}</div>`;
       }
 
+      const isPano = ui.historyView === "pano";
+      const isTree = ui.historyView === "tree";
       const viewTabs = `<nav class="sub-tabs" aria-label="编年史视图切换">
-        <button class="sub-tab ${isTree && ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="compact">一屏紧凑树 (${allEvents.length})</button>
-        <button class="sub-tab ${isTree && !ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="tree">详卡因果树</button>
-        <button class="sub-tab ${!isTree ? "active" : ""}" data-act="history-view" data-id="list">详史长卷流</button>
+        <button class="sub-tab ${isPano ? "active" : ""}" data-act="history-view" data-id="pano">全景分支树 (${allEvents.length}节·${branches.length}枝)</button>
+        <button class="sub-tab ${isTree && ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="compact">紧凑纵树</button>
+        <button class="sub-tab ${isTree && !ui.historyCompact ? "active" : ""}" data-act="history-view" data-id="tree">详卡纵树</button>
+        <button class="sub-tab ${ui.historyView === "list" ? "active" : ""}" data-act="history-view" data-id="list">详史长卷流</button>
       </nav>`;
+
+      if (isPano) {
+        const panoBar = `<div class="hist-compact-bar">
+          <div class="hist-meta">
+            <b>全景分叉星图 · 主干 ${allEvents.length} 节 · ${branches.length} 条分支全展开</b>
+            ${act("pano-fit", ui.panoFit ? "当前：一屏看全树（点此放大细看）" : "当前：放大滑动（点此一屏看全树）", "eye", "", "btn primary")}
+            ${act("pano-canon", ui.panoAllCanon ? "浓缩古史里程碑" : "展开全部18条原典", "book", "", "btn")}
+          </div>
+          <span class="inline">
+            ${act("if","新建 IF 分支","fork","","link")}
+            ${act("future","推演未来","hour","","link")}
+            ${act("record","补记","add","","link")}
+          </span>
+        </div>
+        <div class="pano-legend">
+          <span><i style="background:#d6b77c"></i>原典史/奇点</span>
+          <span><i style="background:#8fcdbb"></i>亲历正史</span>
+          <span><i style="background:#b69be4"></i>平行 IF 支线</span>
+          <span><i style="background:#6eb8f5"></i>未来推演线</span>
+          <span><i style="background:#e8be6b"></i>异界 AU 独立百年史</span>
+          <span><i style="background:#e26d6b"></i>时空逆流来敌</span>
+          <span>（点任意节点读该幕详史，点末端「+ 续写」实时长出后续历史）</span>
+        </div>`;
+        const panoSvg = V.renderChroniclePanoramaSvg(w, { fit: ui.panoFit, showAllCanon: ui.panoAllCanon });
+        return viewTabs + scopeRow + panoBar + `<div class="pano-wrap ${ui.panoFit ? "fit" : "zoom"}">${panoSvg}</div>`;
+      }
 
       const compactBar = `<div class="hist-compact-bar">
         <div class="hist-meta">
@@ -11791,8 +12106,13 @@ const AETHER_UI_MODULE = (() => {
           ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON（已放开字数限制，合理保护至 12 万字）",ui.pasted,"直接粘贴任意长篇前情、表格或史料 JSON…","textarea",'required') +
             '<small>若自动直读已覆盖，无需手动粘贴。</small>',"按粘贴内容补充世界")}
         </details>
-        ${heading("反哺正文方式","book","","h3")}
-        ${radios("promptMode","注入方式",[["worldbook","角色主世界书动态条目（推荐 · 蓝灯概况 + 绿灯按需触发）"],["inject","纯内存零痕注入（不写世界书，删脚本即 0 痕）"]],settings.promptMode)}
+        ${heading("反哺正文方式与独立世界书防误启动","book","","h3")}
+        ${(() => {
+          const ded = bridge.findDedicatedBook?.() || "";
+          return `<div class="focus-bar">${ded ? `已绑定独立联动世界书《${esc(ded)}》，原角色卡主世界书保持 0 修改！` : `尚未绑定独立世界书《${esc(bridge.DEDICATED_BOOK || "【虚海纪年仪】动态现世书")}》。推荐导入配套独立世界书并仅绑定给《命定之诗》作为附加世界书，彻底隔离原卡且绝不误启动其他卡。`}</div>`;
+        })()}
+        ${toggle("strict-book", settings.strictBookOnly ? "防误启动严格锁：仅绑定独立世界书的卡启动（已开启）" : "防误启动智能锁：绑定独立世界书或《命定之诗》启动，其他卡自动休眠", "shield", Boolean(settings.strictBookOnly))}
+        ${radios("promptMode","注入方式",[["worldbook","独立世界书 / 主书动态条目（推荐 · 蓝灯概况 + 绿灯按需触发）"],["inject","纯内存零痕注入（不写世界书，删脚本即 0 痕）"]],settings.promptMode)}
         <small>${sandbox() ? "沙盒只预演。切换反哺方式请先返回真实存档。" : settings.promptMode === "inject" ? "当前仅保留本地进度。不会创建世界书条目或楼层镜像。" : "主书仅保存模板，楼层保存独立镜像。缺少主书或 EJS 时自动改用内存反哺。切到纯内存会移除本聊天镜像和当前主书的专属条目。"}</small>
         ${settings.promptMode === "worldbook" ? `
         ${radios("polityTrigger","现存各国世界书条目触发方式",[["selective","绿灯·正文提到国名/城邦/领主才触发（省 Token 推荐）"],["constant","蓝灯·常驻"]],settings.polityTrigger)}
@@ -11830,7 +12150,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.0.1</b> · 编年史升级一屏紧凑树并支持直读平行/未来世界独立编年史；平行宇宙补全百年独立史，未来/IF 补全多阶段中间经过、人设因果校验与一键续写；新增防强行拉郎配护栏，严禁 AI 将素不相识的现有角色写成亲戚。</div>
+            <div><b>v5.1.0</b> · 新增一屏全景分支历史星图（主干 + 所有 IF/子分枝/未来/异界 AU 及每幕后续史同屏全览、一键一屏适配/放大细看、点节点直读详史与续写）；拆出独立联动世界书《【虚海纪年仪】动态现世书》并实装全局防串卡自动休眠守卫。</div>
+            <div><b>v5.0.1</b> · 编年史紧凑布局、平行宇宙百年独立史、未来多阶段中间经过与人设推理、分支续写及防强行攀亲硬护栏。</div>
             <div><b>v5.0.0</b> · 政权生命周期、人物国籍迁籍、过去/未来时空宿敌、精确到天分支、动态世界书、楼层独立镜像与克制正文星金微卡。</div>
             <div><b>v4.1.0</b> · 单次同步自动全托管，新增次元战争、位面时差与四阶段裂隙预警。可回溯历史或从未来逆传情报。</div>
             <div><b>v4.0.0</b> · 战略级史诗里程碑：① 编年史升级为「因果技能树（默认）| 详史长卷」双视图，18 条三万年原典真实因果分叉汇流至复兴488奇点，向下点亮你的亲历正史树并直挂 IF/未来分枝，点击任意节点弹开详史抽屉与上下游因果跳转；② 全量实装十国 42 座下辖城市/公国领/要塞/自治域与领主体系（含投资兴建、扩军设防、暗中渗透、册封易主换领主、AI 深挖世界书扩充城镇领主）；③ 总览新增「零点击落脚城市智能雷达」，自动感应你脚下所处城市与掌权领主，后台精准路由仅注入命中的 1 座城邦（其余 41 座占 0 Token）。</div>
@@ -11913,6 +12234,29 @@ const AETHER_UI_MODULE = (() => {
               ${(p.ambientFacets || []).map(t=>`<p>${esc(t)}</p>`).join("")}
               <p>辖地 · ${esc((p.locations || []).join("、") || "未录")}</p>
             </details>
+          </div>`];
+        }
+        case "branch-chapter": {
+          const [bid, idxStr] = String(id || "").split("|");
+          const br = byId(w.branches, bid);
+          const idx = Math.max(0, Number(idxStr) || 0);
+          const chEv = br?.events?.[idx];
+          if (!br || !chEv) break;
+          const total = (br.events || []).length;
+          return [`${br.name} · 第 ${idx + 1}/${total} 幕`, `<div class="stack">
+            <span class="rubric">${br.isAu ? "独立平行宇宙百年史" : br.kind === "future" ? "未来推演线" : "平行 IF 分支"} · ${esc(chEv.dateLabel || ("复兴 " + chEv.year + " 年"))}</span>
+            <h3>${esc(chEv.title)}</h3>
+            <p style="font:15.5px/1.85 var(--serif);color:var(--ink)">${esc(chEv.summary)}</p>
+            ${chEv.causalNote ? `<div class="aftermath-note"><b>人设与史实因果依据：</b>${esc(chEv.causalNote)}</div>` : ""}
+            <div class="toolbar">
+              ${idx > 0 ? act("branch-chapter", "‹ 上一幕", "book", `${br.id}|${idx - 1}`, "btn") : ""}
+              ${idx < total - 1 ? act("branch-chapter", "下一幕 ›", "next", `${br.id}|${idx + 1}`, "btn primary") : act("if-continue", "续写后续历史 (+5年)", "stars", `${br.id}|5`, "btn primary")}
+            </div>
+            <div class="toolbar">
+              ${act("if-fork-branch", "从此分支再分叉（枝上生枝）", "fork", br.id, "btn")}
+              ${act("jump-branch", "查看该分支国家/人物完整对比", "rift", br.id, "link")}
+              ${act("history-scope", "纵览本分支全部幕次", "quill", br.id, "link")}
+            </div>
           </div>`];
         }
         case "chronicle-node": {
@@ -12298,8 +12642,33 @@ const AETHER_UI_MODULE = (() => {
       const scroll = reset ? 0 : main?.scrollTop || 0;
       const pan = reset ? 0 : tree?.scrollLeft || 0;
       if (!ui.open) {
+        if (isDormantCard()) {
+          root.innerHTML = "";
+          renderStoryBar();
+          return;
+        }
         root.innerHTML = settings.showFloatingSeal || bridge.preview
           ? `<button class="launch" data-act="open" aria-label="打开虚海纪年仪" title="虚海纪年仪">${icon("stars",34)}</button>` : "";
+        renderStoryBar();
+        return;
+      }
+      if (isDormantCard()) {
+        const g = cardGate();
+        root.innerHTML = `<div class="shell ${settings.safeTopOffset ? "safe-top" : ""}" role="dialog" aria-modal="true" aria-label="虚海纪年仪休眠保护">
+          <header class="bar row">
+            <div class="brand">${icon("stars",41)}<div><div class="brand-title"><b>虚海纪年仪</b><span class="ver-pill">已休眠</span></div><span class="rubric">CARD GUARD · 防误启动保护</span></div></div>
+            <div class="bar-tools"><button type="button" class="close-pill" data-act="close">${icon("close",15)}<span>关闭</span></button></div>
+          </header>
+          <main style="grid-column:1 / -1"><div class="dormant-box">
+            <h3>当前角色卡已自动静默休眠（0 污染 · 0 注入）</h3>
+            <p>${esc(g.reason || "当前角色卡未绑定独立世界书，为防全局脚本串卡已暂停运行。")}</p>
+            <small>推荐做法：将配套独立世界书《${esc(bridge.DEDICATED_BOOK || "【虚海纪年仪】动态现世书")}》仅绑定到你需要启用的角色卡（附加世界书），切到其他卡即可永远自动休眠。</small>
+            <div class="toolbar">
+              ${act("enable-card", "允许在当前角色卡启用", "check", "", "btn primary")}
+              ${act("close", "保持休眠并关闭", "close", "", "btn")}
+            </div>
+          </div></main>
+        </div>`;
         renderStoryBar();
         return;
       }
@@ -13226,7 +13595,7 @@ const AETHER_UI_MODULE = (() => {
 
     // 后台写入串行执行。翻页、查阅档案和切换人物视角不打断托管。
     const browseActions = new Set(["close","dismiss","open","tab","settings","auto-sync","rift-sub","nations-sub","people-sub",
-      "history-filter","history-view","history-scope","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
+      "history-filter","history-view","history-scope","pano-fit","pano-canon","branch-chapter","toggle-history-order","chronicle-node","jump-branch","settlement","polity","person",
       "var-bridge","sync-logs","filter-set-polity","filter-story-polity","filter-rel-char","filter-dip-polity","kin-mode",
       "toggle-kin","jump-genealogy","select-branch","compare","flip","more"]);
     function onAction(el) {
@@ -13360,13 +13729,43 @@ const AETHER_UI_MODULE = (() => {
           if (q("main")) q("main").scrollTop = 0;
           return;
         case "history-view":
-          if (id === "compact") { ui.historyView = "tree"; ui.historyCompact = true; }
+          if (id === "pano") { ui.historyView = "pano"; }
+          else if (id === "compact") { ui.historyView = "tree"; ui.historyCompact = true; }
           else if (id === "tree") { ui.historyView = "tree"; ui.historyCompact = false; }
           else { ui.historyView = "list"; }
           render(true);
           if (q("main")) q("main").scrollTop = 0;
           sound("playPageTurn");
           return;
+        case "pano-fit":
+          ui.panoFit = !ui.panoFit;
+          return render();
+        case "pano-canon":
+          ui.panoAllCanon = !ui.panoAllCanon;
+          return render();
+        case "branch-chapter":
+          return showSheet("branch-chapter", id);
+        case "strict-book":
+          settings.strictBookOnly = !settings.strictBookOnly;
+          saveSettings();
+          if (isDormantCard()) {
+            bridge.suspendBook?.();
+            bridge.purgeAllPluginInjections?.();
+            ui.sheet = null;
+            render(true);
+            return toast("已开启严格独立世界书锁，当前卡未绑定独立世界书，已自动休眠。");
+          }
+          refreshPrompt(true);
+          renderSheet();
+          return;
+        case "enable-card":
+          if (settings.strictBookOnly) {
+            settings.strictBookOnly = false;
+            saveSettings();
+          }
+          bridge.allowCurrentCard?.(true);
+          loadWorld();
+          return toast("已允许在当前角色卡启用虚海纪年仪。");
         case "history-scope":
           ui.tab = "history";
           ui.historyScope = id || "main";
@@ -13946,13 +14345,13 @@ const AETHER_UI_MODULE = (() => {
         return loadWorld();
       },
       handleGenerationStart() {
-        if (disposed || sandbox()) return;
+        if (disposed || sandbox() || isDormantCard()) return;
         generation = { session, before: bridge.latestReplyKey?.() || "" };
         refreshPrompt(true);
         ui.cueInFlight = appliedPacket || bridge.bookActive() ? receipt.cueId : "";
       },
       handleGenerationEnded(completed) {
-        if (disposed || sandbox()) return;
+        if (disposed || sandbox() || isDormantCard()) return;
         const started = generation;
         generation = null;
         if (!started || started.session !== session) return;
@@ -14140,6 +14539,9 @@ const AETHER_UI_MODULE = (() => {
   }
   const clearMemory = () => { memory = null; };
   const BOOK_PREFIX = "[虚海纪年仪]";
+  const DEDICATED_BOOK = "【虚海纪年仪】动态现世书";
+  const ALLOWED_CARDS_KEY = "aether_chronicle_allowed_cards_v1";
+  const DESTINY_CARD_RE = /命定之诗|黄昏之歌|阿斯塔利亚|奥古斯提姆|卢森提亚|伯伦斯法环|索伦蒂斯|梵尼亚|白焰港|复兴纪元/;
   const messageOption = id => ({ type: "message", message_id: id });
   let disposed = false, busyDepth = 0, settling = false, settleTimer, cleaned = false;
   let activeBook = null, lastBookSignature = "", lastPrune = null;
@@ -14262,6 +14664,82 @@ const AETHER_UI_MODULE = (() => {
     try { return getThApi("getCharWorldbookNames")?.("current")?.primary || ""; }
     catch (_) { return ""; }
   }
+  function boundWorldbookNames() {
+    const out = [];
+    try {
+      const cb = getThApi("getCharWorldbookNames")?.("current");
+      if (cb?.primary) out.push(String(cb.primary));
+      if (Array.isArray(cb?.additional)) cb.additional.forEach(n => n && out.push(String(n)));
+    } catch (_) {}
+    try {
+      const chatBook = getThApi("getChatWorldbookName")?.("current");
+      if (chatBook) out.push(String(chatBook));
+    } catch (_) {}
+    try {
+      const ctx = getStContext();
+      const ch = ctx?.characters?.[ctx?.characterId];
+      if (ch?.data?.extensions?.world) out.push(String(ch.data.extensions.world));
+      const extra = ch?.data?.extensions?.extra_worlds;
+      if (Array.isArray(extra)) extra.forEach(n => n && out.push(String(n)));
+    } catch (_) {}
+    return Array.from(new Set(out.filter(Boolean)));
+  }
+  function findDedicatedBook() {
+    const bound = boundWorldbookNames();
+    return bound.find(n => n === DEDICATED_BOOK || /虚海纪年仪.*(?:动态现世书|联动)/.test(n)) || "";
+  }
+  function targetWorldbook(opts = {}) {
+    const dedicated = findDedicatedBook();
+    if (dedicated) return dedicated;
+    if (opts.strictBookOnly) return "";
+    return primaryBook();
+  }
+  function currentCardInfo() {
+    const ctx = getStContext();
+    const ch = ctx?.characters?.[ctx?.characterId];
+    const name = String(ch?.name || "").trim();
+    const key = String(ch?.avatar || name || "").trim();
+    return { name, key, ch };
+  }
+  function readAllowedCards() {
+    try {
+      const raw = hostWin.localStorage.getItem(ALLOWED_CARDS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  }
+  function allowCurrentCard(allow = true) {
+    const { key } = currentCardInfo();
+    if (!key) return false;
+    const set = new Set(readAllowedCards());
+    if (allow) set.add(key); else set.delete(key);
+    try { hostWin.localStorage.setItem(ALLOWED_CARDS_KEY, JSON.stringify([...set])); } catch (_) {}
+    return true;
+  }
+  function detectCardEligibility(opts = {}) {
+    if (hostWin.__aetherPreview === true) return { eligible: true, mode: "preview", dedicatedBook: "", cardKey: "", cardName: "离线预览" };
+    const dedicatedBook = findDedicatedBook();
+    const { name: cardName, key: cardKey, ch } = currentCardInfo();
+    if (dedicatedBook) return { eligible: true, mode: "dedicated_book", dedicatedBook, cardKey, cardName };
+    if (opts.strictBookOnly) {
+      return { eligible: false, mode: "strict_dormant", dedicatedBook: "", cardKey, cardName, reason: `已开启「仅独立世界书模式」，当前角色卡未绑定《${DEDICATED_BOOK}》，插件静默休眠。` };
+    }
+    if (cardKey && readAllowedCards().includes(cardKey)) {
+      return { eligible: true, mode: "manual_allowed", dedicatedBook: "", cardKey, cardName };
+    }
+    const chatId = getChatIdSafe();
+    let hasLocalSave = false;
+    try { hasLocalSave = Boolean(hostWin.localStorage.getItem(AETHER_ENGINE_MODULE.STORAGE_PREFIX + chatId)); } catch (_) {}
+    if (hasLocalSave) return { eligible: true, mode: "existing_save", dedicatedBook: "", cardKey, cardName };
+    const probe = [cardName, ...boundWorldbookNames(), String(ch?.description || "").slice(0, 260), bodyOf(readChat()[0]).slice(0, 260)].join(" ");
+    if (!cardName || DESTINY_CARD_RE.test(probe)) {
+      return { eligible: true, mode: "destiny_card", dedicatedBook: "", cardKey, cardName };
+    }
+    return {
+      eligible: false, mode: "dormant", dedicatedBook: "", cardKey, cardName,
+      reason: `当前角色卡「${cardName}」未绑定独立世界书《${DEDICATED_BOOK}》且非《命定之诗》卡，插件已自动静默休眠（0 写入 / 0 注入），防止误启动污染其他卡。`
+    };
+  }
   function supportsTemplates() {
     try {
       const ejs = getThApi("EjsTemplate"), features = ejs?.getFeatures?.();
@@ -14270,9 +14748,11 @@ const AETHER_UI_MODULE = (() => {
     } catch (_) { return false; }
   }
 
-  // 只在本实例仍运行、主书未换且宿主已确认保存时解读镜像。模板本身不含任何聊天史料。
+  // 只在本实例仍运行、目标世界书未换且宿主已确认保存时解读镜像。模板本身不含任何聊天史料。
   function readActivePrompt() {
-    if (!activeBook || disposed || cleaned || activeBook.chat !== getChatIdSafe() || activeBook.name !== primaryBook()) return null;
+    if (!activeBook || disposed || cleaned || activeBook.chat !== getChatIdSafe()) return null;
+    const currentTarget = activeBook.isDedicated ? findDedicatedBook() : primaryBook();
+    if (activeBook.name !== currentTarget) return null;
     const [id] = aiFloors(1);
     if (id == null) return null;
     const opt = messageOption(id);
@@ -14305,25 +14785,30 @@ const AETHER_UI_MODULE = (() => {
   async function purgeWorldbookEntries() {
     activeBook = null;
     lastBookSignature = "";
-    const name = primaryBook(), update = getThApi("updateWorldbookWith");
-    if (!name) return;
-    const get = getThApi("getWorldbook");
-    if (get) {
-      let book;
-      try { book = await get(name); } catch (_) { /* 仍可通过原子更新核对前缀。 */ }
-      if (Array.isArray(book) && !book.some(ownEntry)) return;
+    const targets = Array.from(new Set([findDedicatedBook(), primaryBook()].filter(Boolean)));
+    const update = getThApi("updateWorldbookWith"), get = getThApi("getWorldbook");
+    for (const name of targets) {
+      if (get) {
+        let book;
+        try { book = await get(name); } catch (_) { /* 仍可通过原子更新核对前缀。 */ }
+        if (Array.isArray(book) && !book.some(ownEntry)) continue;
+      }
+      if (!update) throw new Error("宿主缺少世界书更新接口");
+      if (disposed) throw new Error("实例已卸载");
+      const book = await update(name, entries => {
+        if (disposed) return entries;
+        return entries.filter(e => !ownEntry(e));
+      });
+      if (Array.isArray(book) && book.some(ownEntry)) throw new Error("世界书仍有纪年仪条目");
     }
-    if (!update) throw new Error("宿主缺少世界书更新接口");
-    if (disposed || name !== primaryBook()) throw new Error("主世界书已切换");
-    const book = await update(name, entries => {
-      if (disposed || name !== primaryBook()) throw new Error("主世界书已切换");
-      return entries.filter(e => !ownEntry(e));
-    });
-    if (Array.isArray(book) && book.some(ownEntry)) throw new Error("主世界书仍有纪年仪条目");
   }
   async function syncWorldbookEntries(bundle, opts, current = () => true) {
-    const name = primaryBook(), chat = getChatIdSafe();
-    const valid = () => current() && !disposed && !cleaned && !isMvuBusy() && chat === getChatIdSafe() && name === primaryBook();
+    const dedicated = findDedicatedBook();
+    const name = dedicated || (!opts.strictBookOnly ? primaryBook() : "");
+    const isDedicated = Boolean(dedicated);
+    const chat = getChatIdSafe();
+    const currentTarget = () => isDedicated ? findDedicatedBook() : primaryBook();
+    const valid = () => current() && !disposed && !cleaned && !isMvuBusy() && chat === getChatIdSafe() && name === currentTarget();
     if (!name || !valid() || opts.promptMode !== "worldbook") return false;
     if (!supportsTemplates()) {
       // 曾经启用的 EJS 停用后，不让原始模板出现在下一次提示中。
@@ -14347,17 +14832,20 @@ const AETHER_UI_MODULE = (() => {
         actual.some(e => e.name === row.name && e.enabled && e.content === row.content))) return false;
       lastBookSignature = signature;
     }
-    // 当前角色的主书本身就是绑定来源，聊天专属书与全局书可同时激活。
     if (!valid() || !supportsTemplates()) return false;
-    activeBook = { name, chat };
+    activeBook = { name, chat, isDedicated };
     if (!readActivePrompt()?.prompt?.overview) { activeBook = null; return false; }
     tavernBridge.uninjectPrompts([AETHER_ENGINE_MODULE.PROMPT_ID]);
     return true;
   }
 
   const tavernBridge = {
+    DEDICATED_BOOK, findDedicatedBook, targetWorldbook, detectCardEligibility, allowCurrentCard,
     readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, isMvuBusy, floorToken,
-    bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() && activeBook.name === primaryBook() && supportsTemplates(),
+    bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() &&
+      activeBook.name === (activeBook.isDedicated ? findDedicatedBook() : primaryBook()) && supportsTemplates(),
+    activeBookName: () => activeBook?.name || "",
+    activeBookIsDedicated: () => Boolean(activeBook?.isDedicated),
     suspendBook() { activeBook = null; },
     stopMirroring() { cleaned = true; activeBook = null; cancelOwnCalls(); },
     preview: hostWin.__aetherPreview === true,

@@ -5,13 +5,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "5.0.1";
+const VERSION = "5.1.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
 // 每次发版自动清理旧版本号文件名，防止用户误选旧文件！
 for (const f of fs.readdirSync(dir)) {
-  if (/^(?:酒馆助手脚本-虚海纪年仪-(?:v[\d.]+|离线完整包-v[\d.]+|云端热更新外壳-v[\d.]+|自动热更新外壳)\.json|aether-chronicle-v[\d.]+\.js)$/.test(f)) {
+  if (/^(?:酒馆助手脚本-虚海纪年仪-(?:v[\d.]+|离线完整包-v[\d.]+|云端热更新外壳-v[\d.]+|自动热更新外壳)\.json|世界书-虚海纪年仪-动态联动书-v[\d.]+\.json|aether-chronicle-v[\d.]+\.js)$/.test(f)) {
     try { fs.unlinkSync(path.join(dir, f)); } catch (_) {}
   }
 }
@@ -261,6 +261,48 @@ const loaderJson = {
 };
 fs.writeFileSync(path.join(dir, loaderFileName), JSON.stringify(loaderJson, null, 2), "utf8");
 
+// 独立联动世界书（标准 SillyTavern World Info JSON）：导入后仅绑定给目标角色卡（附加世界书），原卡主世界书 0 修改、切其他卡绝不误启动！
+const worldbookFileName = `世界书-虚海纪年仪-动态联动书-${TAG}.json`;
+const standaloneWorldbook = {
+  name: "【虚海纪年仪】动态现世书",
+  entries: {
+    "0": {
+      uid: 0,
+      key: [],
+      keysecondary: [],
+      comment: "[虚海纪年仪]现世概况与法则",
+      content: `<%- (() => { try { const aether_chronicle = typeof window !== "undefined" && window.__aetherChronicleArchive?.(); const text = aether_chronicle?.prompt?.overview; return typeof text === "string" ? text : ""; } catch { return ""; } })() %>`,
+      constant: true,
+      vectorized: false,
+      selective: false,
+      selectiveLogic: 0,
+      addMemo: true,
+      order: 99700,
+      position: 1,
+      disable: false,
+      excludeRecursion: true,
+      preventRecursion: true,
+      delayUntilRecursion: false,
+      probability: 100,
+      useProbability: true,
+      depth: 4,
+      group: "",
+      groupOverride: false,
+      groupWeight: 100,
+      scanDepth: null,
+      caseSensitive: null,
+      matchWholeWords: null,
+      useGroupScoring: null,
+      automationId: "",
+      role: 0,
+      sticky: 0,
+      cooldown: 0,
+      delay: 0
+    }
+  }
+};
+fs.writeFileSync(path.join(dir, worldbookFileName), JSON.stringify(standaloneWorldbook, null, 2), "utf8");
+
 const previewHtml = `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -294,6 +336,7 @@ fs.writeFileSync(previewPath, previewHtml, "utf8");
 console.log(`BUILD ${TAG} OK:`, {
   offlineFile: offlineFileName,
   loaderFile: loaderFileName,
+  worldbookFile: worldbookFileName,
   jsonBytes: Buffer.byteLength(JSON.stringify(scriptJson, null, 2), "utf8"),
   jsChars: bundledJs.length
 });

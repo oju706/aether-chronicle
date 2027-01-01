@@ -1,8 +1,8 @@
 {
-  "version": "5.0.1",
-  "tag": "v5.0.1",
+  "version": "5.1.0",
+  "tag": "v5.1.0",
   "releasedAt": "2027-01-01",
-  "notes": "v5.0.1 · 支持改制、旧朝归档、城邦移交与复国。亲历国史自动补全，主书按需反哺，可切纯内存。楼层镜像支持回退和清理，建档格式错误纠正一次。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v5.0.1/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v5.0.1.json"
+  "notes": "v5.1.0 · 支持改制、旧朝归档、城邦移交与复国。亲历国史自动补全，主书按需反哺，可切纯内存。楼层镜像支持回退和清理，建档格式错误纠正一次。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v5.1.0/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v5.1.0.json"
 }
