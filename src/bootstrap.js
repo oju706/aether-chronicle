@@ -125,7 +125,8 @@
   function cancelOwnCalls() {
     for (const cancel of [...ownCalls.values()]) cancel();
   }
-  const clearMemory = () => { memory = null; };
+  const clearMemory = () => { memory = null; wbScanCache = null; };
+  let wbScanCache = null;
   const BOOK_PREFIX = "[虚海纪年仪]";
   const DEDICATED_BOOK = "【虚海纪年仪】动态现世书";
   const ALLOWED_CARDS_KEY = "aether_chronicle_allowed_cards_v1";
@@ -161,11 +162,12 @@
     const chat = readChat(), m = chat.at(-1);
     return JSON.stringify([getChatIdSafe(), chat.length, m?.swipe_id, AETHER_ENGINE_MODULE.fastHash(bodyOf(m))]);
   }
-  async function floorData(id) {
+  async function floorData(id, deep = true) {
     const opt = messageOption(id);
     let vars;
     try { vars = await getThApi("getVariables")?.(opt); } catch (_) {}
     if (vars?.aether_chronicle) return vars;
+    if (!deep) return vars || {};
     const mvu = getThApi("Mvu");
     let data;
     try { data = await mvu?.getMvuData?.(opt); } catch (_) {}
@@ -179,10 +181,11 @@
   }
   async function readFloorArchive() {
     const token = floorToken();
-    const floors = aiFloors(40);
-    for (const id of floors) {
+    const floors = aiFloors(24);
+    for (let i = 0; i < floors.length; i++) {
+      const id = floors[i];
       let archive;
-      try { archive = (await floorData(id)).aether_chronicle; } catch (_) { continue; }
+      try { archive = (await floorData(id, i < 4)).aether_chronicle; } catch (_) { continue; }
       if (disposed || token !== floorToken()) return null;
       if (archive?.world && (!archive.world.chatId || archive.world.chatId === getChatIdSafe())) {
         return { ...AETHER_ENGINE_MODULE.deepClone(archive), _floorId: id };
@@ -517,15 +520,31 @@
         if (Array.isArray(ctx?.worldInfo?.selected)) ctx.worldInfo.selected.forEach(n => n && names.add(n));
       } catch (_) {}
 
+      const bookList = Array.from(names).slice(0, 10);
+      const cacheKey = `${getChatIdSafe()}|${ch?.avatar || ch?.name || ""}|${bookList.slice().sort().join(",")}`;
+      if (wbScanCache && wbScanCache.key === cacheKey && (Date.now() - wbScanCache.at) < 60000) {
+        return wbScanCache.result;
+      }
+
       const getBook = getThApi("getWorldbook");
       const loadWi = ctx?.loadWorldInfo;
       const rawEntries = [];
       const seenKeys = new Set();
+      const plugins = { hasEnsemble: false, hasTaskBoard: false, hasGuoce: false, hasTeaHouse: false, names: [] };
+      const scanPluginTag = (t) => {
+        const s = String(t || "");
+        if (/群像助手/.test(s)) plugins.hasEnsemble = true;
+        if (/任务助手|任务情报板/.test(s)) plugins.hasTaskBoard = true;
+        if (/国策档案/.test(s)) plugins.hasGuoce = true;
+        if (/云端茶话会/.test(s)) plugins.hasTeaHouse = true;
+      };
       const pushItems = (bookName, items) => {
+        scanPluginTag(bookName);
         if (!Array.isArray(items)) return;
         for (const it of items) {
           if (!it || it.disable === true || it.enabled === false) continue;
           const title = String(it.name || it.comment || "").trim();
+          scanPluginTag(title);
           if (ownEntry(it) || /^(?:\[虚海纪年仪\]|\[mvu_plot\]|\[mvu_update\]|国策档案[-·]|(?:\[)?(?:ACU|TavernDB)[_\]·-]|(?:\[)?(?:任务助手|命定任务助手|群像助手|云端茶话会)[\]·-]?)/i.test(title)) continue;
           const content = String(it.content || "").trim();
           if (!content || content.length < 16) continue;
@@ -546,7 +565,7 @@
         }
       };
 
-      for (const bookName of Array.from(names).slice(0, 10)) {
+      for (const bookName of bookList) {
         let items = null;
         try {
           if (typeof getBook === "function") items = await getBook(bookName);
@@ -571,7 +590,13 @@
           }
         }
       } catch (_) {}
-      return { bookCount: names.size, entries: rawEntries };
+      if (plugins.hasEnsemble) plugins.names.push("群像助手");
+      if (plugins.hasTaskBoard) plugins.names.push("任务助手");
+      if (plugins.hasGuoce) plugins.names.push("国策档案");
+      if (plugins.hasTeaHouse) plugins.names.push("云端茶话会");
+      const result = { bookCount: names.size, entries: rawEntries, plugins };
+      wbScanCache = { key: cacheKey, at: Date.now(), result };
+      return result;
     },
     // 专供读取玩家的外部记忆/总结/数据库表格条目（与静态世界书原典分桶隔离，最高支持大上下文完整读入！）
     async readMemorySummaryEntries(charLimit = 180000) {
@@ -691,40 +716,10 @@
       const text = [...blocks, picked.text].filter(Boolean).join("\n\n");
       return { bookCount, ...picked, chars: text.length, text };
     },
-    // 只读探测当前启用世界书中并存的生态插件（群像助手 / 任务助手 / 国策档案 / 云端茶话会），0 写入
+    // 只读探测当前启用世界书中并存的生态插件（直接复用 60s 采集缓存，0 次额外扫描！）
     async detectBoundPluginEntries() {
-      const res = { hasEnsemble: false, hasTaskBoard: false, hasGuoce: false, hasTeaHouse: false, names: [] };
-      const names = new Set(boundWorldbookNames());
-      try {
-        const globalBooks = getThApi("getGlobalWorldbookNames")?.();
-        if (Array.isArray(globalBooks)) globalBooks.forEach(n => n && names.add(String(n)));
-      } catch (_) {}
-      const scanTitle = (t) => {
-        const s = String(t || "");
-        if (/群像助手/.test(s)) res.hasEnsemble = true;
-        if (/任务助手|任务情报板/.test(s)) res.hasTaskBoard = true;
-        if (/国策档案/.test(s)) res.hasGuoce = true;
-        if (/云端茶话会/.test(s)) res.hasTeaHouse = true;
-      };
-      const getBook = getThApi("getWorldbook"), loadWi = getStContext()?.loadWorldInfo;
-      for (const bn of Array.from(names).slice(0, 12)) {
-        scanTitle(bn);
-        let items = null;
-        try { if (typeof getBook === "function") items = await getBook(bn); } catch (_) {}
-        if (!items && typeof loadWi === "function") {
-          try { const ld = await loadWi(bn); items = ld?.entries ? Object.values(ld.entries) : null; } catch (_) {}
-        }
-        if (!Array.isArray(items)) continue;
-        for (const it of items) {
-          if (!it || it.disable === true || it.enabled === false) continue;
-          scanTitle(it.name || it.comment || "");
-        }
-      }
-      if (res.hasEnsemble) res.names.push("群像助手");
-      if (res.hasTaskBoard) res.names.push("任务助手");
-      if (res.hasGuoce) res.names.push("国策档案");
-      if (res.hasTeaHouse) res.names.push("云端茶话会");
-      return res;
+      const collected = await tavernBridge._collectActiveWorldbookEntries();
+      return collected?.plugins || { hasEnsemble: false, hasTaskBoard: false, hasGuoce: false, hasTeaHouse: false, names: [] };
     },
     async readActiveWorldbooks(charLimit = 22000, focusText = "") {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();

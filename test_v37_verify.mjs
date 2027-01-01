@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.10" && verJson.tag === "v5.1.10" && E.compareSemver("5.1.11", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.11" && verJson.tag === "v5.1.11" && E.compareSemver("5.1.12", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.10" && bundled.includes('CURRENT_VERSION = "5.1.10"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.11" && bundled.includes('CURRENT_VERSION = "5.1.11"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1473,4 +1473,54 @@ assert(ecoHost.storyBar()?.innerHTML?.includes("地方风声"), "在设置中关
 ecoHost.win.__aetherChronicleDispose();
 
 console.log("[PASS] 18. 多插件生态礼让与宏观优势协同适配（跳过外部 EJS、战斗/主线/终局礼让、群像宏观反哺与大事入史）");
-console.log("\nALL 18 v5.1.10 VERIFICATION SUITES PASSED!");
+
+// ===== 19. API 调用与「本楼已记载」实时提示 + 打开秒开性能优化验收 =====
+// 19A. 云端热更新外壳已升级为本地缓存 0ms 秒开 + Promise.any 并行竞速（不再被死节点阻塞 9 秒！）
+assert(loaderPkg.content.includes("Promise.any") && !loaderPkg.content.includes("Promise.allSettled") &&
+  loaderPkg.content.includes("bootedFromCache"), "云端热更新外壳实现本地缓存 0ms 秒开与并行竞速，彻底消除死节点阻塞");
+
+// 19B. 调用 API 与「本楼已记载」实时提示胶囊（面板关闭也清晰可见，关闭开关后立刻静默）
+const hudHistory = [];
+const hudCreated = [];
+const hudTestHost = mockTavern({ autoCheckUpdate: false, promptMode: "inject", showApiNotices: true }, true, () => {}, ({ win }) => {
+  const origCreate = win.document.createElement;
+  win.document.createElement = tag => {
+    const el = origCreate(tag);
+    let _html = "";
+    Object.defineProperty(el, "innerHTML", {
+      get: () => _html,
+      set: v => {
+        _html = String(v || "");
+        if (el.id === "aether-chronicle-api-hud") hudHistory.push(_html);
+      },
+      configurable: true
+    });
+    hudCreated.push(el);
+    return el;
+  };
+});
+await hudTestHost.flush();
+hudTestHost.click("open");
+hudTestHost.click("sync");
+await hudTestHost.flush();
+const hudEl = hudCreated.find(x => x.id === "aether-chronicle-api-hud");
+assert(hudEl, "Shadow DOM 成功挂载独立常驻 API 提示层 #aether-chronicle-api-hud");
+assert(hudHistory.some(h => h.includes("正在调用") && h.includes("api-pill loading")),
+  "发起 API 调用时立刻弹出「正在调用」脉动悬浮提示胶囊");
+assert(hudHistory.some(h => h.includes("本楼已记载") && h.includes("api-pill ok")),
+  "本楼记载成功后立刻弹出翡翠绿「本楼已记载」回执胶囊");
+assert(!hudEl.innerHTML, "自动定时结束后胶囊干净淡出清空，不长期挡屏");
+// 验证设置开关：关闭 api-notices 后再次触发不再弹出新提示胶囊
+hudTestHost.click("settings");
+hudTestHost.click("api-notices");
+await hudTestHost.flush();
+const countBeforeOff = hudHistory.filter(h => h.includes("api-pill")).length;
+hudTestHost.turn("新的一楼日常剧情。");
+await hudTestHost.flush();
+assert(hudHistory.filter(h => h.includes("api-pill")).length === countBeforeOff,
+  "在设置中关闭 API 实时提示后不再弹出胶囊");
+assert(hudTestHost.saved().chronicle.length > 0, "本楼同步后正常写入编年史");
+hudTestHost.win.__aetherChronicleDispose();
+
+console.log("[PASS] 19. API 调用与本楼已记载实时提示胶囊 + 热更新 0ms 秒开与全链路性能优化验收通过");
+console.log("\nALL 19 v5.1.11 VERIFICATION SUITES PASSED!");

@@ -567,6 +567,7 @@ const AETHER_ENGINE_MODULE = (() => {
       directorCues: [],
       showFloatingSeal: true,
       showStoryBar: true,
+      showApiNotices: true, // 调用 API 与本楼记载完成时在顶部显示轻量实时提示胶囊
       theme: "celestial",
       soundEnabled: false, // 手机端默认静音更省心，可一键开启
       autoRealtimeSync: true, // 自动全托管，仅在新正文完成时计数

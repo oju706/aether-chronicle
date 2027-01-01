@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "5.1.10";
+const VERSION = "5.1.11";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 多插件生态礼让与宏观优势协同（0 写入 stat_data）：自动跳过群像/任务助手 EJS 词条，战斗/主线/任务终局静默礼让，并与群像助手/任务助手分工联动反哺现世格局、自动将大变局升格入史。`,
+  notes: `${TAG} · API 调用与本楼记载实时悬浮提示 + 全链路打开秒开与性能优化（热更新外壳缓存秒开+并行竞速、世界书 60s 采集缓存、轻量化楼层快照环）。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
@@ -166,31 +166,46 @@ const loaderCode = `// 【命定之诗】虚海纪年仪 · 云端自动热更�
   async function resolveLatestRef() {
     const probes = [
       async () => {
-        const d = JSON.parse(await fetchText(\`https://data.jsdelivr.net/v1/packages/gh/\${REPO}\`, 4500));
+        const d = JSON.parse(await fetchText(\`https://data.jsdelivr.net/v1/packages/gh/\${REPO}\`, 3800));
         const vers = (d?.versions || []).map(v => String(v?.version || "").replace(/^v/i, "")).filter(Boolean).sort((a, b) => cmp(b, a));
         if (!vers.length) throw new Error("empty");
         return "v" + vers[0];
       },
       async () => {
-        const d = JSON.parse(await fetchText(\`https://gcore.jsdelivr.net/gh/\${REPO}@main/version.json\`, 4500));
+        const d = JSON.parse(await fetchText(\`https://gcore.jsdelivr.net/gh/\${REPO}@main/version.json\`, 3800));
         if (!d?.tag && !d?.version) throw new Error("empty");
         return String(d.tag || ("v" + d.version)).trim();
       },
       async () => {
-        const d = JSON.parse(await fetchText(\`https://cdn.jsdelivr.net/gh/\${REPO}@main/version.json\`, 4500));
+        const d = JSON.parse(await fetchText(\`https://cdn.jsdelivr.net/gh/\${REPO}@main/version.json\`, 3800));
         if (!d?.tag && !d?.version) throw new Error("empty");
         return String(d.tag || ("v" + d.version)).trim();
       },
       async () => {
-        const d = JSON.parse(await fetchText(\`https://raw.githubusercontent.com/\${REPO}/main/version.json\`, 4500));
+        const d = JSON.parse(await fetchText(\`https://raw.githubusercontent.com/\${REPO}/main/version.json\`, 3800));
         if (!d?.tag && !d?.version) throw new Error("empty");
         return String(d.tag || ("v" + d.version)).trim();
       }
     ];
-    const res = await Promise.allSettled(probes.map(fn => fn()));
-    const refs = res.filter(r => r.status === "fulfilled" && r.value).map(r => r.value).sort((a, b) => cmp(b, a));
-    const best = refs[0] || "${TAG}";
-    return cmp(best, "${TAG}") >= 0 ? best : "${TAG}";
+    try {
+      // 最快节点返回即止，绝不傻等死节点超时拖慢启动！
+      const fast = await Promise.any(probes.map(fn => fn()));
+      return cmp(fast, "${TAG}") >= 0 ? fast : "${TAG}";
+    } catch (_) {
+      return "${TAG}";
+    }
+  }
+  async function fetchCodeFast(ref) {
+    try {
+      const code = await Promise.any(CDNS.map(async mk => {
+        const txt = await fetchText(mk(ref), 5500);
+        if (!txt || !txt.includes("AETHER_UI_MODULE")) throw new Error("invalid");
+        return txt;
+      }));
+      return code;
+    } catch (_) {
+      return "";
+    }
   }
   (async () => {
     // 清理旧版可能残留的死锁版本链接，避免卡在旧版不升级
@@ -207,30 +222,39 @@ const loaderCode = `// 【命定之诗】虚海纪年仪 · 云端自动热更�
         }
       } catch (_) {}
     }
-    // 1. 并行测速拿最新真实 Tag（jsDelivr 实时 API + 多 CDN，0 缓存延迟！）
-    const ref = await resolveLatestRef();
+    // 1. 极速秒开（Stale-While-Revalidate）：有本地缓存 0ms 立即启动，再后台静默追更！
     const cached = hostWin.localStorage.getItem(CACHE_KEY);
-    const cachedVer = hostWin.localStorage.getItem(VER_KEY);
-    if (cached && ref !== "main" && cachedVer === ref && runCode(cached)) {
-      console.info("[虚海纪年仪·热更新] 已秒开本地最新缓存:", ref);
-      return;
-    }
-    // 2. 通道 A：四节点容灾 fetch + 脚本作用域执行 + 写入离线缓存
-    for (const mk of CDNS) {
-      const url = mk(ref);
-      try {
-        const code = await fetchText(url, 6500);
-        if (runCode(code)) {
+    const cachedVer = hostWin.localStorage.getItem(VER_KEY) || "";
+    const bootedFromCache = Boolean(cached && cmp(cachedVer, "${TAG}") >= 0 && runCode(cached));
+    if (bootedFromCache) {
+      console.info("[虚海纪年仪·热更新] 已 0ms 秒开本地缓存:", cachedVer);
+      setTimeout(async () => {
+        try {
+          const ref = await resolveLatestRef();
+          if (!ref || cmp(ref, cachedVer) <= 0) return;
+          const code = await fetchCodeFast(ref);
+          if (!code) return;
           try {
             hostWin.localStorage.setItem(CACHE_KEY, code);
             hostWin.localStorage.setItem(VER_KEY, ref);
           } catch (_) {}
-          console.info("[虚海纪年仪·热更新] 已自动升级至:", ref, url);
-          return;
-        }
-      } catch (_) {}
+          console.info("[虚海纪年仪·热更新] 后台已静默下载最新版:", ref, "（下次刷新自动生效）");
+        } catch (_) {}
+      }, 1500);
+      return;
     }
-    // 3. 通道 B（终极抗 CORS / CSP 兜底）：原生 <script src> 标签直载（与任务助手同级稳定！）
+    // 2. 首次安装或升级壳版本：并行竞速获取最新 Tag 与多节点并行直拉！
+    const ref = await resolveLatestRef();
+    const fastCode = await fetchCodeFast(ref);
+    if (fastCode && runCode(fastCode)) {
+      try {
+        hostWin.localStorage.setItem(CACHE_KEY, fastCode);
+        hostWin.localStorage.setItem(VER_KEY, ref);
+      } catch (_) {}
+      console.info("[虚海纪年仪·热更新] 已并行竞速加载:", ref);
+      return;
+    }
+    // 3. 通道 B（终极抗 CORS / CSP 兜底）：原生 <script src> 标签直载
     for (const mk of CDNS.slice(0, 3)) {
       try {
         await loadViaScriptTag(mk(ref), 8500);
