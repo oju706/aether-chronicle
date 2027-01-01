@@ -718,7 +718,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.2";
+    const CURRENT_VERSION = "5.1.3";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -1918,12 +1918,9 @@ const AETHER_UI_MODULE = (() => {
       const renderCard = a => {
         const isPast = a.origin !== "future";
         return `<article class="adv-card ${isPast ? "past" : "future"}">
-          <div class="row">
-            <div>
-              <span class="rubric">${isPast ? "来自过去的逆行强敌" : "来自未来的逆流强敌"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
-              <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
-            </div>
-            ${a.characterId && w.characters?.[a.characterId] ? act("person", "人物档案 ›", "eye", a.characterId, "link") : ""}
+          <div>
+            <span class="rubric">${isPast ? "来自过去的逆行强敌" : "来自未来的逆流强敌"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
+            <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
           </div>
           <div class="adv-dates">
             <span>${isPast ? "原史关键日" : "所属未来日"}：${esc(a.originDateLabel)}</span>
@@ -1936,6 +1933,7 @@ const AETHER_UI_MODULE = (() => {
           </div>
           <p style="margin:0;font-size:13.5px"><b>执念目的：</b>${esc(a.obsession)}<br><b>现世威胁：</b>${esc(a.threat)}<br><b>破局线索：</b>${esc(a.weakness)}</p>
           <div class="toolbar">
+            ${a.characterId && w.characters?.[a.characterId] ? act("person", "查看人物档案", "eye", a.characterId, "btn") : ""}
             ${act("adv-fill", "填入正面交锋", "swords", `${a.id}|fight`, "btn danger")}
             ${act("adv-fill", "填入谈判对质", "echo", `${a.id}|parley`, "btn primary")}
             ${!w.dimensionalWar?.active ? act("adv-escalate", "升级为次元战局", "rift", a.id, "btn") : ""}
@@ -1955,7 +1953,7 @@ const AETHER_UI_MODULE = (() => {
     function renderRift(w) {
       const branches = altLines(w).reverse();
       const sub = ui.riftSub || "war";
-      const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["adversaries","过去与未来来敌"],["planes","位面与裂隙"],["branches","平行 IF 与未来"]].map(([id,title]) =>
+      const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["adversaries","时空来敌"],["planes","位面裂隙"],["branches","平行未来"]].map(([id,title]) =>
         `<button class="sub-tab ${sub === id ? "active" : ""}" data-act="rift-sub" data-id="${id}">${title}</button>`).join("")}</nav>`;
       if (sub === "war") return nav + warPanel(w);
       if (sub === "adversaries") return nav + adversariesPanel(w);
@@ -2352,7 +2350,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.1.2</b> · 彻底修复建档/粘贴记忆丢失地区变更与灭亡国家残留：自动回溯全聊天早期政权变迁楼层 + 读取 ACU/记忆总结条目，修复重读/粘贴时城邦更新被吞的 Bug，放宽输入上下文至最高 100 万字支持独立高上下文 API，强化亡国自动判定与时间跨度标准。</div>
+            <div><b>v5.1.3</b> · 彻底解除世界书 4.2 万字隐形封顶（真实放开至 100 万字满载），打通全库未触发绿灯角色词条的自动直读与原典角色缓存（防未出场/未触发角色 OOC），并升级人物绿灯世界书多别名自动触发词。</div>
+            <div><b>v5.1.2</b> · 彻底修复建档/粘贴记忆丢失地区变更与灭亡国家残留，放宽上下文并统一时间跨度标准。</div>
             <div><b>v5.1.1</b> · 全景分支星图升级双端自动屏幕适配与独立世界书版本择优。</div>
             <div><b>v5.1.0</b> · 新增全景分支历史星图、独立联动世界书《【虚海纪年仪】动态现世书》与全局防串卡自动休眠守卫。</div>
             <div><b>v5.0.1</b> · 编年史紧凑布局、平行宇宙百年独立史、未来多阶段中间经过与人设推理、分支续写及防强行攀亲硬护栏。</div>
@@ -2746,10 +2745,12 @@ const AETHER_UI_MODULE = (() => {
           const futBranches = altLines(w).filter(b => b.kind === "future");
           return [isPast ? "引出「来自过去的变异强敌」" : "引出「来自未来的逆流强敌」", form("spawn-adv",
             `<input type="hidden" name="origin" value="${isPast ? "past" : "future"}">` +
-            `<p>${isPast ? "选定一段过去的历史节点（可自定义变异原因），系统会清晰交代「正常历史走向 × 历史变异原因 × 精确到天日期」，并自动建档进人物与动态世界书。" : "选定一条未来分支或自动推演，引出从未来逆流而来干涉现世的强敌。"}</p>` +
+            `<p>${isPast ? "选定一段过去的历史节点（可自定义变异原因），系统会清晰交代「正常历史走向 × 历史变异原因 × 精确到天日期」，并自动建档进人物与动态世界书。" : "指定这位敌人来自「哪一年、哪一月哪一天」的未来（或锚定已有未来分支），清晰交代所属未来走向与逆流原因。"}</p>` +
             (isPast
               ? select("eventId", "锚定过去历史节点", pastEvents.map(e => [e.id, `${e.dateLabel} · ${e.title}`]), pastEvents.find(e => e.id === "era_inv2")?.id || pastEvents[0]?.id || "")
-              : select("branchId", "锚定未来分支（留空则即时生成）", [["", "自动构想一条崩坏未来线"], ...futBranches.map(b => [b.id, `${b.name}（${b.targetDateLabel || "复兴" + b.targetYear + "年"}）`])], futBranches[0]?.id || "")) +
+              : select("branchId", "锚定已有未来分支（可选）", [["", "按下方指定未来时间独立生成"], ...futBranches.map(b => [b.id, `${b.name}（${b.targetDateLabel || "复兴" + b.targetYear + "年"}）`])], futBranches[0]?.id || "") +
+                `<div class="two">${field("futureYear", "来自哪一年的未来（复兴纪元年份）", String((w.currentYear || 488) + 15), "如 508 / 588 / 988", "number", `min="${(w.currentYear || 488) + 1}" max="99999"`)}${field("futureMonth", "未来月份（1-12，选填）", "", "如 11", "number", 'min="1" max="12"')}</div>` +
+                field("futureDay", "未来日期（1-31，选填）", "", "如 9（留空自动锚定精确到天）", "number", 'min="1" max="31"')) +
             select("polityId", "降临目标现存政权", living(w).map(x => [x.id, x.name]), living(w)[0]?.id || "") +
             field("advName", "敌人姓名（选填，留空自动生成）", "", isPast ? "例如：苍穹裁定官·卡萨里昂" : "例如：终末猎杀者·西尔维斯特") +
             field("customNormal", isPast ? "正常历史走向（选填，留空自动生成）" : "所属未来走向（选填，留空自动生成）", "", "说明未偏离的正常历史中此人原本的结局", "textarea") +
@@ -2991,12 +2992,17 @@ const AETHER_UI_MODULE = (() => {
       if (sandbox() || !bridge.readActiveWorldbooks) return { bookCount:0, entryCount:0, scannedCount:0, polityCount:0, matchedCount:0, chars:0, text:"" };
       const w = world();
       const baseBudget = Number(settings.worldbookBudget) || 22000;
-      const limit = E.clamp(Math.round(baseBudget * scale), 8000, 120000);
-      const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 4000 }) : "";
-      const activeNames = Object.values(w.characters || {}).filter(c => c && c.present).slice(0, 8).map(c => c.name).join(" ");
-      const focusText = [w.currentLocation || "", activeNames, recentTxt.slice(-900), extraFocus || ""].filter(Boolean).join(" ");
-      const wb = await bridge.readActiveWorldbooks(limit, focusText);
+      const limit = E.clamp(Math.round(baseBudget * scale), 8000, 1000000);
+      const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 6000 }) : "";
+      // 把全部已知角色（含未在场角色！）+ 各国现任领导人都送入匹配池，确保未触发绿灯角色设定 100% 能被抓出来防 OOC！
+      const knownCharNames = Object.values(w.characters || {}).filter(c => c && c.id !== "player" && c.name).slice(0, 60).map(c => c.name);
+      const leaderNames = living(w).flatMap(p => (p.leaders || []).map(l => l.name)).filter(Boolean);
+      const focusText = [w.currentLocation || "", ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""].filter(Boolean).join(" ");
+      const wb = bridge.readCharacterWorldbookCore
+        ? await bridge.readCharacterWorldbookCore([w.currentLocation || "", ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""], limit)
+        : await bridge.readActiveWorldbooks(limit, focusText);
       if (wb) {
+        if (wb.text && E.extractCharacterWorldbookProfiles) E.extractCharacterWorldbookProfiles(w, wb.text);
         ui.worldbook = {
           bookCount: wb.bookCount || 0,
           entryCount: wb.entryCount || 0,
@@ -3684,6 +3690,9 @@ const AETHER_UI_MODULE = (() => {
           const opts = {
             eventId: val("eventId"),
             branchId: val("branchId"),
+            futureYear: val("futureYear") ? Number(val("futureYear")) : undefined,
+            futureMonth: val("futureMonth") ? Number(val("futureMonth")) : undefined,
+            futureDay: val("futureDay") ? Number(val("futureDay")) : undefined,
             polityId: val("polityId"),
             name: val("advName"),
             customNormal: val("customNormal"),
@@ -3696,7 +3705,8 @@ const AETHER_UI_MODULE = (() => {
           if (!useAi) return saveChange(`已生成${origin === "past" ? "过去变异" : "未来逆流"}强敌「${adv.name}」并同步世界书`);
           return run(`正在请 AI 深度编修「${adv.name}」的历史走向与变异因果…`, async active => {
             try {
-              const prompts = E.buildTemporalAdversaryPrompts(w, origin, opts, recentStory());
+              const wb = await readSmartWorldbook(`${adv.name} ${opts.customCause || ""}`, 0.85);
+              const prompts = E.buildTemporalAdversaryPrompts(w, origin, opts, recentStory(), wb?.text || "");
               const raw = await E.callChroniclerAI({...settings}, prompts.systemPrompt, prompts.userPrompt, bridge);
               const parsed = E.repairAndParseJson(raw);
               if (!active()) return;

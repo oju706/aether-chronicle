@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.2" && verJson.tag === "v5.1.2" && E.compareSemver("5.1.3", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.3" && verJson.tag === "v5.1.3" && E.compareSemver("5.1.4", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.2" && bundled.includes('CURRENT_VERSION = "5.1.2"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.3" && bundled.includes('CURRENT_VERSION = "5.1.3"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1050,12 +1050,12 @@ const dedicatedHost = mockTavern({ autoCheckUpdate: false }, true, () => {}, ({ 
     Mvu: { getMvuData: stat, events: { VARIABLE_UPDATE_STARTED: "mvu_start", VARIABLE_UPDATE_ENDED: "mvu_end" }, isDuringExtraAnalysis: () => false },
     getVariables: stat,
     updateVariablesWith: (fn, opt) => { const next = fn(stat(opt)); floors.set(opt.message_id, next); return next; },
-    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.2"] }),
+    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.3"] }),
     getChatWorldbookName: () => "",
     getGlobalWorldbookNames: () => [],
-    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.2" ? dedicatedEntries : primaryOrig,
+    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.3" ? dedicatedEntries : primaryOrig,
     updateWorldbookWith: async (name, fn) => {
-      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.2", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
+      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.3", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
       dedicatedEntries = await fn(dedicatedEntries);
       return dedicatedEntries;
     },
@@ -1156,4 +1156,38 @@ assert(memHost.saved().polities.find(p => p.id === "lusentia").lifecycle === "fa
 memHost.win.__aetherChronicleDispose();
 
 console.log("[PASS] 14. 记忆摘要与早期楼层回溯、粘贴/重读地区变更生效、自然语境亡国自动归档与跨度标准");
-console.log("\nALL 14 v5.1.2 VERIFICATION SUITES PASSED!");
+
+// ===== 15. 未触发绿灯角色词条全量直读（解除 4.2 万暗限、防角色 OOC）+ 多别名绿灯键 + 未来敌人自定义来源时间 =====
+const bigEntries = [
+  { bookName: "命定主书", title: "塞蕾娜·韦尔", keys: ["塞蕾娜"], constant: false, content: "姓名：塞蕾娜·韦尔\n种族：人类\n生命层级：三阶\n性格：冷峻务实、极度重契约与账目平衡，绝不因情绪冲动做亏本买卖。\n背景设定：索伦蒂斯韦尔本家长房掌权女家主，深蓝议会席位代理，人称海渊算盘。" },
+  { bookName: "命定主书", title: "长篇原典地理志", keys: ["地理"], constant: true, content: "地理原典考据。".repeat(4000) }
+];
+const picked15 = E.selectWorldbookBuckets(bigEntries, { mode: "balanced", charLimit: 300000, focusText: "" });
+assert(picked15.text.includes("塞蕾娜·韦尔") && picked15.text.includes("冷峻务实"), "即使正文未提及、未触发绿灯、标题无[角色]标签，也能凭借内容字段识别并直读角色原典设定防 OOC");
+assert(picked15.chars > 10000, "selectWorldbookBuckets 不再被旧版 42,000 字暗限截断");
+const w15 = world41();
+w15.characters.serena = { id: "serena", name: "塞蕾娜·韦尔", race: "人类", tier: "三阶", polityId: "solentis", present: false, initialSetting: "女家主", currentHistoricalTitle: "深蓝议会席位代理" };
+const matchedProf = E.extractCharacterWorldbookProfiles(w15, picked15.text);
+assert(matchedProf === 1 && w15.characters.serena.worldbookProfile.includes("冷峻务实"), "extractCharacterWorldbookProfiles 自动把未在场角色的世界书设定缓存到角色档案");
+const dos15 = E.buildCharacterLoreDossier(w15, ["serena"], picked15.text);
+assert(dos15.dossier.includes("世界书原典角色设定(严禁OOC)") && dos15.dossier.includes("海渊算盘"), "人物卷宗直接携带世界书原典角色设定，杜绝未来/IF/剧情推演 OOC");
+const wbBundle15 = E.compileWorldbookPromptBundle(w15);
+assert(wbBundle15.characters.serena.keys.includes("塞蕾娜·韦尔") && wbBundle15.characters.serena.keys.includes("塞蕾娜"), "人物绿灯世界书自动生成多别名触发词（简称也能精准触发）");
+
+const customFutAdv = E.spawnTemporalAdversary(w15, "future", { futureYear: 620, futureMonth: 11, futureDay: 9, polityId: "solentis" });
+assert(customFutAdv.originDateLabel === "复兴纪元 620 年 · 11月9日" && customFutAdv.futureYearsAhead === 132 &&
+  customFutAdv.title.includes("复兴620年") && customFutAdv.normalHistory.includes("复兴纪元 620 年 · 11月9日") &&
+  w15.characters[customFutAdv.characterId].originPolityName.includes("复兴纪元 620 年 · 11月9日"),
+  "未来敌人支持精确指定来自哪一年哪一月哪一天的未来，并贯通人物档案与动态世界书");
+assert(E.compileWorldbookPromptBundle(w15).temporal.includes("复兴纪元 620 年 · 11月9日"), "动态时空世界书准确写明未来敌人来自的具体未来时间");
+// 15B. 验证 AI 返回日期倒挂（如 620年11月12日 -> 620年8月5日）时引擎自动修正为次年，绝不出现时间倒流！
+E.applyTemporalAdversaryAiPatch(w15, customFutAdv, {
+  originMonth: 11, originDay: 12, divMonth: 8, divDay: 5,
+  normalHistory: "在复兴620年11月12日的未来变局中，该反派野心受挫。",
+  divergenceCause: "次年8月5日，他私下启动禁忌星锚逆行回现世准备先下手为强。"
+});
+assert(customFutAdv.originDateLabel === "复兴纪元 620 年 · 11月12日" && customFutAdv.divergenceDateLabel === "复兴纪元 621 年 · 8月5日",
+  "AI 输出逆流触发日早于所属未来日时，引擎自动推延至次年杜绝日期倒挂，实测=" + customFutAdv.divergenceDateLabel);
+
+console.log("[PASS] 15. 未触发角色原典直读防 OOC、100万字世界书解限、多别名绿灯触发与未来敌人精确来源时间/防倒挂");
+console.log("\nALL 15 v5.1.3 VERIFICATION SUITES PASSED!");

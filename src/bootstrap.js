@@ -646,8 +646,27 @@
     async readPolityWorldbookCore() {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
       if (!entries.length) return { bookCount, entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
-      const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 64000 });
+      const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 120000 });
       return { bookCount, ...picked };
+    },
+    // 专供「直读角色卡设定 + 全库未触发角色绿灯词条」（防世界书已有设定的角色 OOC！）
+    async readCharacterWorldbookCore(targetNames = [], charLimit = 240000) {
+      const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
+      const blocks = [];
+      try {
+        const ctx = getStContext();
+        const ch = ctx?.characters?.[ctx?.characterId];
+        const cardDesc = AETHER_ENGINE_MODULE.cleanStory([ch?.description, ch?.personality, ch?.scenario].filter(Boolean).join("\n"));
+        if (cardDesc && cardDesc.length >= 20) {
+          blocks.push(`[世界书·角色卡本体 / ${ch?.name || "角色设定"}]\n${cardDesc.slice(0, 12000)}`);
+        }
+      } catch (_) {}
+      const focusText = Array.isArray(targetNames) ? targetNames.filter(Boolean).join(" ") : String(targetNames || "");
+      const picked = entries.length
+        ? AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "balanced", charLimit: Math.max(24000, charLimit), focusText })
+        : { entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
+      const text = [...blocks, picked.text].filter(Boolean).join("\n\n");
+      return { bookCount, ...picked, chars: text.length, text };
     },
     async readActiveWorldbooks(charLimit = 22000, focusText = "") {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();

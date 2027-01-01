@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.1.2
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.1.3
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -4318,7 +4318,7 @@ const AETHER_ENGINE_MODULE = (() => {
       const edges = (world.lineageEdges || []).filter(e => (!e.branchId || e.branchId === "main") &&
         [e.fromId,e.toId].includes(c.id) && (e.aToB || e.bToA || e.secret));
       const news = (world.npcUndercurrents || []).filter(u => !u.exposed && u.charIds?.includes(c.id));
-      const profile = c.objectiveProfile || c.historicalSummary || c.mvuBio || c.mvuTraits || c.mvuImpression || c.familyHistory?.summary;
+      const profile = c.objectiveProfile || c.worldbookProfile || c.historicalSummary || c.mvuBio || c.mvuTraits || c.mvuImpression || c.familyHistory?.summary;
       const leads = p => p.leaders?.some(l => l.characterId === c.id || l.name === c.name);
       const ruler = active.find(leads);
       const oldCourt = world.polities.find(p => p.lifecycle === "fallen" && leads(p));
@@ -4348,7 +4348,9 @@ const AETHER_ENGINE_MODULE = (() => {
         }),
         news[0] && "幕后（仅限知情者）" + clipClean(news[0].detail || news[0].title, 180)
       ].filter(Boolean).join("\n");
-      characters[c.id] = { id: c.id, name: c.name, keys: [c.name], text };
+      const nameParts = String(c.name || "").split(/[·・\s（）()「」『』]/).map(s => s.trim()).filter(s => s.length >= 2);
+      const charKeys = Array.from(new Set([c.name, ...nameParts]));
+      characters[c.id] = { id: c.id, name: c.name, keys: charKeys, text };
     }
     const corpus = [world.currentLocation, runtimeCtx.recentUserText, runtimeCtx.recentText].filter(Boolean).join("\n");
     const matches = x => x.keys.some(k => corpus.includes(k));
@@ -4367,16 +4369,26 @@ const AETHER_ENGINE_MODULE = (() => {
     "3. 若同时提供了世界书原典人物设定，以原典底色 + 现世已发生的真实经历共同作为推演前提。"
   ].join("\n");
 
-  function extractCharacterWorldbookLore(worldbookText, charNames = [], limit = 9000) {
+  function extractCharacterWorldbookLore(worldbookText, charNames = [], limit = 60000) {
     const wb = String(worldbookText || "").trim();
     if (!wb) return "";
     const blocks = wb.split(/(?=\[世界书·)/).map(s => s.trim()).filter(Boolean);
+    const expandedNames = [];
+    for (const raw of (charNames || [])) {
+      const nm = String(raw || "").trim();
+      if (!nm) continue;
+      expandedNames.push(nm);
+      for (const part of nm.split(/[·・\s（）()「」『』]/).map(s => s.trim()).filter(s => s.length >= 2)) {
+        if (!expandedNames.includes(part)) expandedNames.push(part);
+      }
+    }
     const scored = [];
     for (const blk of blocks) {
       const firstLine = blk.split("\n")[0] || "";
       let score = 0;
-      if (charNames.some(nm => nm && (blk.includes(nm) || (nm.includes("·") && blk.includes(nm.split("·")[0]))))) score += 100;
-      if (/\[角色\]|\[人物\]|\[势力\]势力概览|\[世界设定\]|\[组织\]/.test(firstLine)) score += 45;
+      if (expandedNames.some(nm => nm && blk.includes(nm))) score += 100;
+      if (/\[角色\]|\[人物\]|\[NPC\]|人物志|角色档案|\[势力\]势力概览|\[世界设定\]|\[组织\]/.test(firstLine)) score += 45;
+      if (/(?:姓名|性格|生命层级|外貌|背景设定)\s*[:：]/.test(blk.slice(0, 420))) score += 55;
       if (/\[势力\]\[/.test(firstLine)) score += 30;
       if (score > 0) scored.push({ blk, score });
     }
@@ -4384,7 +4396,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const hits = [];
     let used = 0;
     for (const { blk } of scored) {
-      const piece = blk.slice(0, 1050);
+      const piece = blk.slice(0, 3200);
       if (used + piece.length > limit) break;
       hits.push(piece);
       used += piece.length + 2;
@@ -4392,14 +4404,39 @@ const AETHER_ENGINE_MODULE = (() => {
     return hits.join("\n\n");
   }
 
-  function buildCharacterLoreDossier(world, focusCharIds = [], worldbookText = "", maxChars = 14) {
+  function extractCharacterWorldbookProfiles(world, worldbookText = "") {
+    const wb = String(worldbookText || "").trim();
+    if (!wb || !world?.characters) return 0;
+    const blocks = wb.split(/(?=\[世界书·)/).map(s => s.trim()).filter(Boolean);
+    if (!blocks.length) return 0;
+    let matched = 0;
+    for (const c of Object.values(world.characters)) {
+      if (!c || c.id === "player" || !c.name) continue;
+      const parts = [c.name, ...String(c.name).split(/[·・\s（）()「」『』]/).map(s => s.trim()).filter(s => s.length >= 2)];
+      const hit = blocks.find(blk => {
+        const head = blk.split("\n")[0] || "";
+        return parts.some(p => head.includes(p)) || (parts[0].length >= 2 && blk.slice(0, 260).includes(parts[0]) && /(?:姓名|性格|外貌|种族|生命层级|背景|身份)\s*[:：]/.test(blk.slice(0, 500)));
+      });
+      if (!hit) continue;
+      const body = hit.split("\n").slice(1).join("\n").trim();
+      if (!body || body.length < 24) continue;
+      const nextProf = clipClean(body, 1800);
+      if (c.worldbookProfile !== nextProf) {
+        c.worldbookProfile = nextProf;
+        matched++;
+      }
+    }
+    return matched;
+  }
+
+  function buildCharacterLoreDossier(world, focusCharIds = [], worldbookText = "", maxChars = 18) {
     const focusSet = new Set((focusCharIds || []).filter(Boolean));
     const edges = (world.lineageEdges || []).filter(e => e.branchId === "main");
     const list = Object.values(world.characters || {})
       .filter(c => c && c.id !== "player")
       .sort((a, b) => (focusSet.has(b.id) ? 100 : 0) - (focusSet.has(a.id) ? 100 : 0) + (b.present ? 20 : 0) - (a.present ? 20 : 0))
       .slice(0, maxChars);
-    if (!list.length) return { dossier: "（暂无已录人物）", wbLore: "" };
+    if (!list.length) return { dossier: "（暂无已录人物）", wbLore: extractCharacterWorldbookLore(worldbookText, [], 60000) };
     const lines = list.map(c => {
       const pol = c.polityId ? activePolities(world).find(p => p.id === c.polityId)?.name : "";
       const tierInfo = [c.race, c.tier, c.level ? `Lv.${c.level}` : ""].filter(Boolean).join("/");
@@ -4422,11 +4459,12 @@ const AETHER_ENGINE_MODULE = (() => {
         c.mvuAbilities && `核心能力:${clipClean(c.mvuAbilities, 60)}`,
         ties && `人际网:${ties}`,
         c.objectiveProfile && `客观人设与底线:${c.objectiveProfile}`,
+        c.worldbookProfile && `世界书原典角色设定(严禁OOC):${clipClean(c.worldbookProfile, 420)}`,
         c.historicalSummary && `已发生生平:${clipClean(c.historicalSummary, 100)}`
       ].filter(Boolean);
       return "- " + parts.join("｜");
     });
-    const wbLore = extractCharacterWorldbookLore(worldbookText, list.map(c => c.name), 9000);
+    const wbLore = extractCharacterWorldbookLore(worldbookText, list.map(c => c.name), 60000);
     return { dossier: lines.join("\n"), wbLore };
   }
 
@@ -6962,11 +7000,11 @@ const AETHER_ENGINE_MODULE = (() => {
       return { entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
     }
     const mode = opts.mode || "balanced"; // "polity_only" | "balanced"
-    const charLimit = clamp(Number(opts.charLimit) || 22000, 4000, 42000);
+    const charLimit = clamp(Number(opts.charLimit) || 22000, 4000, 1000000);
     const focusText = String(opts.focusText || "");
 
     const isAcu = e => /TavernDB-ACU|ACU-CustomExport/i.test(e.title);
-    const isGiantCosmicOrSys = e => /\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表|\[本体\]\[变量\]|\[本体\]\[命定系统\]|\[本体\]\[控制\]|\[本体\]\[快捷功能\]/.test(e.title || "") || (e.content.length > 15000 && !/\[势力\]/.test(e.title || ""));
+    const isGiantCosmicOrSys = e => /\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表|\[本体\]\[变量\]|\[本体\]\[命定系统\]|\[本体\]\[控制\]|\[本体\]\[快捷功能\]/.test(e.title || "") || (charLimit < 250000 && e.content.length > 15000 && !/\[势力\]|\[角色\]|\[人物\]/.test(e.title || ""));
     const acuNum = e => {
       const m = String(e.title || "").match(/(\d+)\s*$/);
       return m ? parseInt(m[1], 10) : 0;
@@ -6991,10 +7029,18 @@ const AETHER_ENGINE_MODULE = (() => {
       if (/\[世界设定\]/.test(t) && !/世界规则|开始$|结束$/.test(t)) return true;
       if (/\[组织\]/.test(t) && !/开始$|结束$/.test(t)) return true;
       if (/\[本体\]\[事件\]/.test(t) && !/开始$|结束$/.test(t)) return true;
-      if (e.constant && !isAcu(e) && e.content.length <= 4500) return true;
+      const constMax = charLimit >= 200000 ? 60000 : charLimit >= 60000 ? 15000 : 4500;
+      if (e.constant && !isAcu(e) && e.content.length <= constMax) return true;
       return false;
     };
-    const isCharOrHouse = e => /\[角色\]|\[人物\]|\[家族\]|\[NPC\]/i.test(e.title || "") && !/开始$|结束$/.test(e.title || "") && !isGiantCosmicOrSys(e);
+    const isCharOrHouse = e => {
+      const t = String(e.title || "");
+      if (/开始$|结束$/.test(t) || isGiantCosmicOrSys(e)) return false;
+      if (/\[角色\]|\[人物\]|\[家族\]|\[NPC\]|人物志|角色档案|列传|伙伴|英雄|统帅|领主|女王|女皇|皇帝|贤者|巨舟/i.test(t)) return true;
+      const head = String(e.content || "").slice(0, 520);
+      const fieldHits = (head.match(/(?:姓名|全名|称呼|外貌|性格|生命层级|种族|阵营|背景设定|身份|能力|武器)\s*[:：]/g) || []).length;
+      return fieldHits >= 2;
+    };
     const focusMatchScore = e => {
       if (!focusText || isAcu(e)) return 0;
       let sc = 0;
@@ -7005,7 +7051,10 @@ const AETHER_ENGINE_MODULE = (() => {
       }
       const cleanT = String(e.title || "").replace(/\[[^\]]+\]/g, "").replace(/[（(][^）)]*[）)]/g, "").trim();
       if (cleanT.length >= 2 && focusText.includes(cleanT)) sc += 60;
-      // 对超长 10万字宇宙文档仅在精确命中触发词时给低分并限长摘取
+      for (const part of cleanT.split(/[·・\s\/、\-_]/).map(s => s.trim()).filter(s => s.length >= 2)) {
+        if (focusText.includes(part)) sc += 32;
+      }
+      // 对超长宇宙文档仅在精确命中触发词或高上下文模式下纳入
       if (isGiantCosmicOrSys(e)) return sc >= 45 ? 10 : 0;
       return sc;
     };
@@ -7065,18 +7114,21 @@ const AETHER_ENGINE_MODULE = (() => {
       return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount: 0, chars: used, text: out.join("\n\n") };
     }
 
-    // 黄金五桶配额（总计严控在 charLimit，默认 22,000 字 ≈ 1.4 万 Token，绝不炸 30-50 万！）：
-    // ① 10 大势力核心全覆盖（44%） ② 全库 797 条正文/人物/地点关键词精准狙击（26%） ③ 世界主设定与跨国组织（14%） ④ 预设角色（8%） ⑤ 最新 ACU 纪要（8%）
-    takeBucket(polityCore, Math.floor(charLimit * 0.44), 950, "polity");
-    takeBucket(localMatched, Math.floor(charLimit * 0.26), 900, "match");
-    takeBucket(worldCore, Math.floor(charLimit * 0.14), 900);
-    takeBucket(charEntries, Math.floor(charLimit * 0.08), 800);
-    takeBucket(acuEntries, Math.floor(charLimit * 0.08), 800);
-    // 若某桶条目较少未用满，把剩余余额再回补给精准命中细条与组织/角色，绝不浪费配额！
-    if (used < charLimit - 600) {
+    // 自适应五桶配额（支持 12K 省流档直至 100 万字满载档，绝不漏读未触发的角色设定！）
+    const perPol = charLimit >= 200000 ? 6000 : charLimit >= 60000 ? 2800 : 1200;
+    const perMatch = charLimit >= 200000 ? 5000 : charLimit >= 60000 ? 2600 : 1100;
+    const perChar = charLimit >= 200000 ? 5000 : charLimit >= 60000 ? 2600 : 1100;
+    const perWorld = charLimit >= 200000 ? 16000 : charLimit >= 60000 ? 4500 : 1200;
+    takeBucket(polityCore, Math.floor(charLimit * 0.34), perPol, "polity");
+    takeBucket(localMatched, Math.floor(charLimit * 0.28), perMatch, "match");
+    takeBucket(charEntries, Math.floor(charLimit * 0.22), perChar, "match");
+    takeBucket(worldCore, Math.floor(charLimit * 0.12), perWorld);
+    takeBucket(acuEntries, Math.floor(charLimit * 0.04), 1200);
+    // 若某桶条目较少未用满（或处于高上下文 120K-100万档），将全部剩余未触发角色/世界设定/细条全部回补读全！
+    if (used < charLimit - 400) {
       const pickedSet = new Set(out.map(x => x.split("\n")[0]));
-      const rest = [...localMatched, ...worldCore, ...charEntries].filter(e => !pickedSet.has(`[世界书·${e.bookName}${e.title ? " / " + e.title : ""}]`));
-      takeBucket(rest, charLimit - used, 850);
+      const rest = [...charEntries, ...localMatched, ...worldCore, ...polityCore].filter(e => !pickedSet.has(`[世界书·${e.bookName}${e.title ? " / " + e.title : ""}]`));
+      takeBucket(rest, charLimit - used, perChar);
     }
     return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount, chars: used, text: out.join("\n\n") };
   }
@@ -8745,11 +8797,15 @@ const AETHER_ENGINE_MODULE = (() => {
         day: opts.originDay ?? tpl?.originDay ?? ev?.day,
         dateLabel: ev?.dateLabel || ""
       }, `past:orig:${ev?.id || baseYear}`);
-      const divExact = resolveExactDate(world, {
-        year: baseYear,
+      const divBaseYear = opts.divMonth ? baseYear : (originExact.month >= 12 ? baseYear + 1 : baseYear);
+      const divExactRaw = resolveExactDate(world, {
+        year: divBaseYear,
         month: opts.divMonth ?? tpl?.divMonth ?? ((originExact.month % 12) + 1),
         day: opts.divDay ?? tpl?.divDay ?? clamp(originExact.day + 12, 1, 28)
       }, `past:div:${ev?.id || baseYear}:${opts.customCause || ""}`);
+      const divExact = divExactRaw.dayTotal < originExact.dayTotal
+        ? resolveExactDate(world, { year: originExact.year + 1, month: divExactRaw.month, day: divExactRaw.day }, `past:div2:${ev?.id || baseYear}`)
+        : divExactRaw;
       const customName = shortText(opts.name, 28);
       const customCause = shortText(opts.customCause, 240);
       const customNormal = shortText(opts.customNormal, 240);
@@ -8783,44 +8839,49 @@ const AETHER_ENGINE_MODULE = (() => {
       };
     } else {
       const branch = (world.branches || []).find(b => b.id === opts.branchId && b.kind === "future")
-        || (world.branches || []).find(b => b.kind === "future");
-      const futYear = branch?.targetYear || ((world.currentYear || 488) + 12);
+        || (!Number.isFinite(Number(opts.futureYear)) && (world.branches || []).find(b => b.kind === "future"));
+      const parsedFutYear = Number.isFinite(Number(opts.futureYear)) && Number(opts.futureYear) > (world.currentYear || 488)
+        ? Math.trunc(Number(opts.futureYear))
+        : null;
+      const futYear = parsedFutYear || branch?.targetYear || ((world.currentYear || 488) + 12);
+      const yearsFromNow = Math.max(1, futYear - (world.currentYear || 488));
       const originExact = resolveExactDate(world, {
         year: futYear,
-        month: branch?.targetMonth,
-        day: branch?.targetDay,
-        dateLabel: branch?.targetDateLabel || ""
-      }, `fut:orig:${branch?.id || futYear}`);
+        month: Number.isFinite(Number(opts.futureMonth)) ? Number(opts.futureMonth) : branch?.targetMonth,
+        day: Number.isFinite(Number(opts.futureDay)) ? Number(opts.futureDay) : branch?.targetDay,
+        dateLabel: parsedFutYear ? "" : (branch?.targetDateLabel || "")
+      }, `fut:orig:${branch?.id || futYear}:${opts.futureMonth || ""}:${opts.futureDay || ""}`);
       const divExact = resolveExactDate(world, {
-        year: futYear,
+        year: originExact.month >= 12 ? futYear + 1 : futYear,
         month: ((originExact.month % 12) + 1),
         day: clamp(originExact.day + 5, 1, 28)
       }, `fut:div:${branch?.id || futYear}`);
       const customName = shortText(opts.name, 28);
-      const name = customName || `终末猎杀者·西尔维斯特（${futYear}年线）`;
+      const name = customName || `终末猎杀者·西尔维斯特（复兴${futYear}年线）`;
       const normalHistory = shortText(opts.customNormal, 240)
-        || (branch
-          ? `在原本走向的未来线「${branch.name}」（${originExact.dateLabel}）中：${clipClean(branch.summary, 150)}。他正是那场未来剧变的幸存执行者。`
-          : `在一条未加干预的未来走向（${originExact.dateLabel}）中，现世「${targetPol?.name || "新兴政权"}」的扩张最终引爆了剧烈的魔导灾变与位面崩塌，整个大陆陷入漫长寒冬。`);
+        || (branch && !parsedFutYear
+          ? `在原本走向的未来线「${branch.name}」（${originExact.dateLabel}，距今 +${yearsFromNow} 年）中：${clipClean(branch.summary, 150)}。他正是那场未来动荡里崛起并谋求更大野心的危险人物。`
+          : `在来自「${originExact.dateLabel}」（距今 +${yearsFromNow} 年）的未来时间线中，他在诸国混战与魔导权柄争夺中失势（或野心受挫），盯上了复兴${world.currentYear || 488}年尚未防备的现世大陆与珍稀遗物。`);
       const divergenceCause = shortText(opts.customCause, 240)
-        || `${divExact.dateLabel}，为阻止该未来结局彻底锁死，此人强行激活禁忌的「逆流星锚」，以折损半数军团为代价逆行返回${arrivalExact.dateLabel}，企图提前清除引发未来剧变的关键人物与城邦。`;
+        || `${divExact.dateLabel}，为在历史尚未定型前抢夺先机、复仇或改写自己的败局，此人强行启动禁忌的「逆流星锚」，跨越 ${yearsFromNow} 年时光逆行闯入${arrivalExact.dateLabel}，直接针对现世城邦与关键势力掀起风波。`;
       adv = {
         id: uid("tadv"),
         origin: "future",
         name,
-        title: shortText(opts.title, 36) || `复兴${futYear}年 · 逆流猎杀官`,
-        faction: shortText(opts.faction, 32) || (branch?.eraName ? `${branch.eraName}清算庭` : "终末修正特遣队"),
-        race: shortText(opts.race, 20) || "未来改造魔导使",
-        tier: shortText(opts.tier, 24) || "五阶 · 逆时追猎者",
+        title: shortText(opts.title, 36) || `复兴${futYear}年（+${yearsFromNow}年后）· 逆流强敌`,
+        faction: shortText(opts.faction, 32) || (branch?.eraName && !parsedFutYear ? `${branch.eraName}逆流派` : `复兴${futYear}年跨时掠夺团`),
+        race: shortText(opts.race, 20) || "未来魔导战团使",
+        tier: shortText(opts.tier, 24) || "四阶巅峰 · 逆时闯入者",
         sourceEventId: branch?.forkEventId || "era_488",
-        sourceBranchId: branch?.id || "",
+        sourceBranchId: !parsedFutYear && branch ? branch.id : "",
+        futureYearsAhead: yearsFromNow,
         originDateLabel: originExact.dateLabel,
         divergenceDateLabel: divExact.dateLabel,
         arrivalDateLabel: arrivalExact.dateLabel,
         normalHistory,
         divergenceCause,
-        obsession: shortText(opts.obsession, 160) || `坚信唯有在${arrivalExact.dateLabel}提前摧毁${targetPol?.name || "现世核心势力"}或迫使主角妥协，才能改写自己所属未来的毁灭命运。`,
-        threat: shortText(opts.threat, 160) || `已悄然潜入「${targetPol?.name || "现世"} · ${targetCity}」，掌握着部分现世防务情报，准备对关键设施与核心人物发动精准打击。`,
+        obsession: shortText(opts.obsession, 160) || `并非什么心怀大义的救世主，而是趁${arrivalExact.dateLabel}现世尚未防备，直奔${targetPol?.name || "核心政权"}的权柄、资源或旧怨而来搞事夺利。`,
+        threat: shortText(opts.threat, 160) || `已自 ${originExact.dateLabel} 潜入「${targetPol?.name || "现世"} · ${targetCity}」，利用信息差策动地方动荡、抢夺魔导资源并刺探各国防务漏洞。`,
         weakness: shortText(opts.weakness, 160) || "他所持有的只是「单一未来分支」的情报——一旦现世做出超出其预案的联合或变局，其逆流坐标与战术预判将迅速失效。",
         targetPolityId: targetPol?.id || "",
         targetCityName: targetCity,
@@ -8870,23 +8931,32 @@ const AETHER_ENGINE_MODULE = (() => {
     return adv;
   }
 
-  function buildTemporalAdversaryPrompts(world, origin = "past", opts = {}, recentText = "") {
+  function buildTemporalAdversaryPrompts(world, origin = "past", opts = {}, recentText = "", worldbookText = "") {
     const isPast = origin !== "future";
     const ev = (world.chronicle || []).find(e => e.id === opts.eventId);
     const branch = (world.branches || []).find(b => b.id === opts.branchId);
+    const { dossier, wbLore } = buildCharacterLoreDossier(world, [], worldbookText, 16);
     const systemPrompt = [
       `你是《命定之诗与黄昏之歌》的西幻史诗时空编剧。请构想一名「${isPast ? "从过去历史变异后逆流来到现世的强敌" : "从未来时间线逆流来到现世的强敌"}」。`,
       "【文风铁律】严格采用西幻魔导史诗语境（城邦、议会、王庭、星海、魔导兵器、时空裂隙），严禁使用中式古风或武侠词。",
-      "【核心必填】必须清晰交代：① 正常的历史走向（或原本所属未来）；② 导致过去历史发生变异（或促使其逆流回现世）的具体原因；③ 精确到某月某日的原史/变异日期。",
+      "【反强行洗白、反前后打架与战力上限铁律（极其重要！）】",
+      "1. 严禁强行洗白成「为了消除未来祸根的苦衷好人」：反派就是堂堂正正来搞事情、谋取霸权/复仇/掠夺/挑拨离间的真反派！动机、手段与背景必须首尾完全自洽，绝不允许嘴上喊着“善意/消除未来祸根/拯救世界”手上却干着残暴毁灭的勾当导致逻辑前后打架！",
+      "2. 严格遵守生命层级与实力上限：严禁把既有角色吹成随手“冰封两大帝国/同化全大陆”的离谱灭世神明！其行动手段必须匹配真实阶位（如挑起城邦动乱、策动政变、抢夺具体遗物、刺杀关键人物、截断商路或封锁某座要塞）。",
+      "3. 忠实于原典角色设定：若涉及世界书已有角色或其黑化/异化版本，必须先读清下方人物卷宗与世界书原典设定，确保其性格底色、能力体系与私欲逻辑完全吻合，绝不 OOC 乱编分身或莫名其妙的设定。",
+      "4. 【核心必填与时间先后铁律】必须清晰交代：① 正常的历史走向（或明确到具体年份日期的原本所属未来）；② 导致过去历史变异（或促使未来敌人逆流回来）的合乎逻辑的具体原因；③ 精确到某月某日的日期，且「变异/逆流触发日（divYear/divMonth/divDay）」必须在时间上晚于或等于「原史关键日/所属未来日（originMonth/originDay）」，严禁把现世日期直接套进未来年份导致“先逆流、几个月后才发生变故”的日期倒挂！",
       POLITY_LEADER_GUARD,
+      OBJECTIVE_LORE_GUARD,
       "只输出严格合法纯 JSON（以 { 开头以 } 结尾）：",
-      '{"name":"西幻姓名与称号","title":"≤24字头衔","faction":"≤20字所属古代或未来势力","race":"种族","tier":"生命层级如四阶巅峰","originMonth":6,"originDay":14,"divMonth":8,"divDay":3,"normalHistory":"100-220字：在未偏离的正常历史走向中此事件与人物本该迎来的结局","divergenceCause":"100-220字：究竟是什么具体原因导致过去历史发生变异（或促使未来敌人逆流回来）","obsession":"≤100字降临现世的目的与执念","threat":"≤100字对当前现存政权/城邦构成的直接威胁","weakness":"≤100字合乎世界观逻辑的破局线索与弱点"}'
+      '{"name":"西幻姓名与称号","title":"≤24字头衔","faction":"≤20字所属古代或未来势力","race":"种族","tier":"真实生命层级如四阶巅峰","originMonth":6,"originDay":14,"divYear":null,"divMonth":8,"divDay":3,"normalHistory":"100-220字：在未偏离的正常历史走向中此事件与人物本该迎来的结局","divergenceCause":"100-220字：合乎逻辑的具体原因，说明何种具体变故导致了过去变异或促使未来敌人逆流（严禁无脑灭世口号）","obsession":"≤100字克制、贴合人设的真实目的与执念","threat":"≤100字符合其实力层级的具体现世威胁（针对某城邦/人物/条约，禁止夸张毁灭多国）","weakness":"≤100字合乎世界观逻辑的破局线索与弱点"}'
     ].join("\n");
     const userPrompt = [
       buildLivingTruthContext(world, recentText),
       buildPolityLoreDossier(world, { detailed: false }),
+      "--- 客观人物设定与世界书原典卷宗（严禁角色 OOC 或无脑黑化！）---\n" + dossier,
+      wbLore ? "--- 世界书原典角色细条参考 ---\n" + wbLore : "",
       isPast && ev ? `锚定古代历史节点：${ev.dateLabel}《${ev.title}》— ${clipClean(ev.summary || ev.views?.official, 300)}` : "",
       !isPast && branch ? `锚定未来分支：${branch.name}（${branch.targetDateLabel || "复兴" + branch.targetYear + "年"}）— ${clipClean(branch.summary, 240)}` : "",
+      !isPast && Number.isFinite(Number(opts.futureYear)) ? `玩家指定来自的未来时间：复兴纪元 ${opts.futureYear} 年${opts.futureMonth ? ` · ${opts.futureMonth}月${opts.futureDay || ""}日` : ""}（必须围绕该具体未来年代构想其来历与时代背景！）` : "",
       opts.customCause ? `玩家指定的变异/逆流灵感：${opts.customCause}` : "",
       "直接以 { 开头以 } 结尾输出纯 JSON。"
     ].filter(Boolean).join("\n\n");
@@ -8900,18 +8970,38 @@ const AETHER_ENGINE_MODULE = (() => {
     for (const k of ["name", "title", "faction", "race", "tier", "normalHistory", "divergenceCause", "obsession", "threat", "weakness"]) {
       if (typeof parsed[k] === "string" && parsed[k].trim()) adv[k] = parsed[k].trim().slice(0, 280);
     }
-    const baseYear = resolveChronicleDateMeta({ dateLabel: adv.originDateLabel }, isPast ? -230 : (world.currentYear + 10)).year;
+    const origMeta = resolveChronicleDateMeta({ dateLabel: adv.originDateLabel }, isPast ? -230 : (world.currentYear + 10));
+    const baseYear = origMeta.year;
+    let origExact = resolveExactDate(world, {
+      year: baseYear,
+      month: Number.isFinite(Number(parsed.originMonth)) ? parsed.originMonth : origMeta.month,
+      day: Number.isFinite(Number(parsed.originDay)) ? parsed.originDay : origMeta.day
+    }, adv.id + ":o");
     if (Number.isFinite(Number(parsed.originMonth)) || Number.isFinite(Number(parsed.originDay))) {
-      adv.originDateLabel = resolveExactDate(world, { year: baseYear, month: parsed.originMonth, day: parsed.originDay }, adv.id + ":o").dateLabel;
+      adv.originDateLabel = origExact.dateLabel;
     }
-    if (Number.isFinite(Number(parsed.divMonth)) || Number.isFinite(Number(parsed.divDay))) {
-      adv.divergenceDateLabel = resolveExactDate(world, { year: baseYear, month: parsed.divMonth, day: parsed.divDay }, adv.id + ":d").dateLabel;
+    const rawDivYear = Number.isFinite(Number(parsed.divYear)) ? Math.trunc(Number(parsed.divYear)) : origExact.year;
+    const divMeta = resolveChronicleDateMeta({ dateLabel: adv.divergenceDateLabel }, rawDivYear);
+    let divExact = resolveExactDate(world, {
+      year: rawDivYear,
+      month: Number.isFinite(Number(parsed.divMonth)) ? parsed.divMonth : divMeta.month,
+      day: Number.isFinite(Number(parsed.divDay)) ? parsed.divDay : divMeta.day
+    }, adv.id + ":d");
+    // 时间先后铁律兜底：变异/逆流触发日严禁早于所属未来日或原史关键日（避免如 500年11月12日 -> 500年8月5日 日期倒挂）
+    if (divExact.dayTotal < origExact.dayTotal) {
+      divExact = resolveExactDate(world, {
+        year: origExact.year + 1,
+        month: divExact.month,
+        day: divExact.day
+      }, adv.id + ":d_fix");
     }
+    adv.divergenceDateLabel = divExact.dateLabel;
     const ch = (adv.characterId && world.characters?.[adv.characterId]) || Object.values(world.characters || {}).find(c => c.name === oldName);
     if (ch) {
       ch.name = adv.name;
       ch.race = adv.race;
       ch.tier = adv.tier;
+      ch.originPolityName = isPast ? `过去时间线（${adv.originDateLabel}）` : `未来时间线（${adv.originDateLabel}）`;
       ch.currentHistoricalTitle = `${adv.title} · ${adv.faction}`;
       ch.objectiveProfile = `${adv.obsession} 弱点：${adv.weakness}`;
       ch.historicalSummary = `${isPast ? "正常历史走向" : "所属未来"}：${adv.normalHistory}｜${isPast ? "变异原因" : "逆流原因"}：${adv.divergenceCause}`;
@@ -9182,6 +9272,7 @@ const AETHER_ENGINE_MODULE = (() => {
     convergeBranchPolity,
     OBJECTIVE_LORE_GUARD,
     extractCharacterWorldbookLore,
+    extractCharacterWorldbookProfiles,
     buildCharacterLoreDossier,
     WORLD_QUEST_SKELETONS,
     WORLD_QUEST_MICROS,
@@ -10722,7 +10813,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.2";
+    const CURRENT_VERSION = "5.1.3";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -11922,12 +12013,9 @@ const AETHER_UI_MODULE = (() => {
       const renderCard = a => {
         const isPast = a.origin !== "future";
         return `<article class="adv-card ${isPast ? "past" : "future"}">
-          <div class="row">
-            <div>
-              <span class="rubric">${isPast ? "来自过去的逆行强敌" : "来自未来的逆流强敌"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
-              <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
-            </div>
-            ${a.characterId && w.characters?.[a.characterId] ? act("person", "人物档案 ›", "eye", a.characterId, "link") : ""}
+          <div>
+            <span class="rubric">${isPast ? "来自过去的逆行强敌" : "来自未来的逆流强敌"} · ${esc(a.faction)} · ${esc(a.race)} / ${esc(a.tier)}</span>
+            <h3 style="margin-top:3px">${esc(a.name)}（${esc(a.title)}）</h3>
           </div>
           <div class="adv-dates">
             <span>${isPast ? "原史关键日" : "所属未来日"}：${esc(a.originDateLabel)}</span>
@@ -11940,6 +12028,7 @@ const AETHER_UI_MODULE = (() => {
           </div>
           <p style="margin:0;font-size:13.5px"><b>执念目的：</b>${esc(a.obsession)}<br><b>现世威胁：</b>${esc(a.threat)}<br><b>破局线索：</b>${esc(a.weakness)}</p>
           <div class="toolbar">
+            ${a.characterId && w.characters?.[a.characterId] ? act("person", "查看人物档案", "eye", a.characterId, "btn") : ""}
             ${act("adv-fill", "填入正面交锋", "swords", `${a.id}|fight`, "btn danger")}
             ${act("adv-fill", "填入谈判对质", "echo", `${a.id}|parley`, "btn primary")}
             ${!w.dimensionalWar?.active ? act("adv-escalate", "升级为次元战局", "rift", a.id, "btn") : ""}
@@ -11959,7 +12048,7 @@ const AETHER_UI_MODULE = (() => {
     function renderRift(w) {
       const branches = altLines(w).reverse();
       const sub = ui.riftSub || "war";
-      const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["adversaries","过去与未来来敌"],["planes","位面与裂隙"],["branches","平行 IF 与未来"]].map(([id,title]) =>
+      const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["adversaries","时空来敌"],["planes","位面裂隙"],["branches","平行未来"]].map(([id,title]) =>
         `<button class="sub-tab ${sub === id ? "active" : ""}" data-act="rift-sub" data-id="${id}">${title}</button>`).join("")}</nav>`;
       if (sub === "war") return nav + warPanel(w);
       if (sub === "adversaries") return nav + adversariesPanel(w);
@@ -12356,7 +12445,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.1.2</b> · 彻底修复建档/粘贴记忆丢失地区变更与灭亡国家残留：自动回溯全聊天早期政权变迁楼层 + 读取 ACU/记忆总结条目，修复重读/粘贴时城邦更新被吞的 Bug，放宽输入上下文至最高 100 万字支持独立高上下文 API，强化亡国自动判定与时间跨度标准。</div>
+            <div><b>v5.1.3</b> · 彻底解除世界书 4.2 万字隐形封顶（真实放开至 100 万字满载），打通全库未触发绿灯角色词条的自动直读与原典角色缓存（防未出场/未触发角色 OOC），并升级人物绿灯世界书多别名自动触发词。</div>
+            <div><b>v5.1.2</b> · 彻底修复建档/粘贴记忆丢失地区变更与灭亡国家残留，放宽上下文并统一时间跨度标准。</div>
             <div><b>v5.1.1</b> · 全景分支星图升级双端自动屏幕适配与独立世界书版本择优。</div>
             <div><b>v5.1.0</b> · 新增全景分支历史星图、独立联动世界书《【虚海纪年仪】动态现世书》与全局防串卡自动休眠守卫。</div>
             <div><b>v5.0.1</b> · 编年史紧凑布局、平行宇宙百年独立史、未来多阶段中间经过与人设推理、分支续写及防强行攀亲硬护栏。</div>
@@ -12750,10 +12840,12 @@ const AETHER_UI_MODULE = (() => {
           const futBranches = altLines(w).filter(b => b.kind === "future");
           return [isPast ? "引出「来自过去的变异强敌」" : "引出「来自未来的逆流强敌」", form("spawn-adv",
             `<input type="hidden" name="origin" value="${isPast ? "past" : "future"}">` +
-            `<p>${isPast ? "选定一段过去的历史节点（可自定义变异原因），系统会清晰交代「正常历史走向 × 历史变异原因 × 精确到天日期」，并自动建档进人物与动态世界书。" : "选定一条未来分支或自动推演，引出从未来逆流而来干涉现世的强敌。"}</p>` +
+            `<p>${isPast ? "选定一段过去的历史节点（可自定义变异原因），系统会清晰交代「正常历史走向 × 历史变异原因 × 精确到天日期」，并自动建档进人物与动态世界书。" : "指定这位敌人来自「哪一年、哪一月哪一天」的未来（或锚定已有未来分支），清晰交代所属未来走向与逆流原因。"}</p>` +
             (isPast
               ? select("eventId", "锚定过去历史节点", pastEvents.map(e => [e.id, `${e.dateLabel} · ${e.title}`]), pastEvents.find(e => e.id === "era_inv2")?.id || pastEvents[0]?.id || "")
-              : select("branchId", "锚定未来分支（留空则即时生成）", [["", "自动构想一条崩坏未来线"], ...futBranches.map(b => [b.id, `${b.name}（${b.targetDateLabel || "复兴" + b.targetYear + "年"}）`])], futBranches[0]?.id || "")) +
+              : select("branchId", "锚定已有未来分支（可选）", [["", "按下方指定未来时间独立生成"], ...futBranches.map(b => [b.id, `${b.name}（${b.targetDateLabel || "复兴" + b.targetYear + "年"}）`])], futBranches[0]?.id || "") +
+                `<div class="two">${field("futureYear", "来自哪一年的未来（复兴纪元年份）", String((w.currentYear || 488) + 15), "如 508 / 588 / 988", "number", `min="${(w.currentYear || 488) + 1}" max="99999"`)}${field("futureMonth", "未来月份（1-12，选填）", "", "如 11", "number", 'min="1" max="12"')}</div>` +
+                field("futureDay", "未来日期（1-31，选填）", "", "如 9（留空自动锚定精确到天）", "number", 'min="1" max="31"')) +
             select("polityId", "降临目标现存政权", living(w).map(x => [x.id, x.name]), living(w)[0]?.id || "") +
             field("advName", "敌人姓名（选填，留空自动生成）", "", isPast ? "例如：苍穹裁定官·卡萨里昂" : "例如：终末猎杀者·西尔维斯特") +
             field("customNormal", isPast ? "正常历史走向（选填，留空自动生成）" : "所属未来走向（选填，留空自动生成）", "", "说明未偏离的正常历史中此人原本的结局", "textarea") +
@@ -12995,12 +13087,17 @@ const AETHER_UI_MODULE = (() => {
       if (sandbox() || !bridge.readActiveWorldbooks) return { bookCount:0, entryCount:0, scannedCount:0, polityCount:0, matchedCount:0, chars:0, text:"" };
       const w = world();
       const baseBudget = Number(settings.worldbookBudget) || 22000;
-      const limit = E.clamp(Math.round(baseBudget * scale), 8000, 120000);
-      const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 4000 }) : "";
-      const activeNames = Object.values(w.characters || {}).filter(c => c && c.present).slice(0, 8).map(c => c.name).join(" ");
-      const focusText = [w.currentLocation || "", activeNames, recentTxt.slice(-900), extraFocus || ""].filter(Boolean).join(" ");
-      const wb = await bridge.readActiveWorldbooks(limit, focusText);
+      const limit = E.clamp(Math.round(baseBudget * scale), 8000, 1000000);
+      const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 6000 }) : "";
+      // 把全部已知角色（含未在场角色！）+ 各国现任领导人都送入匹配池，确保未触发绿灯角色设定 100% 能被抓出来防 OOC！
+      const knownCharNames = Object.values(w.characters || {}).filter(c => c && c.id !== "player" && c.name).slice(0, 60).map(c => c.name);
+      const leaderNames = living(w).flatMap(p => (p.leaders || []).map(l => l.name)).filter(Boolean);
+      const focusText = [w.currentLocation || "", ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""].filter(Boolean).join(" ");
+      const wb = bridge.readCharacterWorldbookCore
+        ? await bridge.readCharacterWorldbookCore([w.currentLocation || "", ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""], limit)
+        : await bridge.readActiveWorldbooks(limit, focusText);
       if (wb) {
+        if (wb.text && E.extractCharacterWorldbookProfiles) E.extractCharacterWorldbookProfiles(w, wb.text);
         ui.worldbook = {
           bookCount: wb.bookCount || 0,
           entryCount: wb.entryCount || 0,
@@ -13688,6 +13785,9 @@ const AETHER_UI_MODULE = (() => {
           const opts = {
             eventId: val("eventId"),
             branchId: val("branchId"),
+            futureYear: val("futureYear") ? Number(val("futureYear")) : undefined,
+            futureMonth: val("futureMonth") ? Number(val("futureMonth")) : undefined,
+            futureDay: val("futureDay") ? Number(val("futureDay")) : undefined,
             polityId: val("polityId"),
             name: val("advName"),
             customNormal: val("customNormal"),
@@ -13700,7 +13800,8 @@ const AETHER_UI_MODULE = (() => {
           if (!useAi) return saveChange(`已生成${origin === "past" ? "过去变异" : "未来逆流"}强敌「${adv.name}」并同步世界书`);
           return run(`正在请 AI 深度编修「${adv.name}」的历史走向与变异因果…`, async active => {
             try {
-              const prompts = E.buildTemporalAdversaryPrompts(w, origin, opts, recentStory());
+              const wb = await readSmartWorldbook(`${adv.name} ${opts.customCause || ""}`, 0.85);
+              const prompts = E.buildTemporalAdversaryPrompts(w, origin, opts, recentStory(), wb?.text || "");
               const raw = await E.callChroniclerAI({...settings}, prompts.systemPrompt, prompts.userPrompt, bridge);
               const parsed = E.repairAndParseJson(raw);
               if (!active()) return;
@@ -15280,8 +15381,27 @@ const AETHER_UI_MODULE = (() => {
     async readPolityWorldbookCore() {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
       if (!entries.length) return { bookCount, entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
-      const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 64000 });
+      const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 120000 });
       return { bookCount, ...picked };
+    },
+    // 专供「直读角色卡设定 + 全库未触发角色绿灯词条」（防世界书已有设定的角色 OOC！）
+    async readCharacterWorldbookCore(targetNames = [], charLimit = 240000) {
+      const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
+      const blocks = [];
+      try {
+        const ctx = getStContext();
+        const ch = ctx?.characters?.[ctx?.characterId];
+        const cardDesc = AETHER_ENGINE_MODULE.cleanStory([ch?.description, ch?.personality, ch?.scenario].filter(Boolean).join("\n"));
+        if (cardDesc && cardDesc.length >= 20) {
+          blocks.push(`[世界书·角色卡本体 / ${ch?.name || "角色设定"}]\n${cardDesc.slice(0, 12000)}`);
+        }
+      } catch (_) {}
+      const focusText = Array.isArray(targetNames) ? targetNames.filter(Boolean).join(" ") : String(targetNames || "");
+      const picked = entries.length
+        ? AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "balanced", charLimit: Math.max(24000, charLimit), focusText })
+        : { entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
+      const text = [...blocks, picked.text].filter(Boolean).join("\n\n");
+      return { bookCount, ...picked, chars: text.length, text };
     },
     async readActiveWorldbooks(charLimit = 22000, focusText = "") {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
