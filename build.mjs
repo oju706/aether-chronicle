@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "4.1.0";
+const VERSION = "4.1.1";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 默认全托管，每批新回复最多一次生成。新增四类次元战争、跨界援军与三种终局，支持过去双模式改写、未来逆流、位面时差及四阶段裂隙预警。`,
+  notes: `${TAG} · 编年史同一年排序全面精确到天（年→原典序章→月→日→同日序号）；大幅放宽事件详史（280–600字，保留上限1200字）及国史/关系/扩写输出篇幅，不再把精彩长文拦腰砍断。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

@@ -592,7 +592,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "4.1.0";
+    const CURRENT_VERSION = "4.1.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"tree", settlementPolityFilter:"__all__",
@@ -1543,7 +1543,7 @@ const AETHER_UI_MODULE = (() => {
     // ===== 5. 自动编年（默认「因果技能树」双视图切换 + 节点详史抽屉 + 单条 AI 扩写详史）=====
     function renderHistory(w) {
       const asc = ui.historyOrder !== "desc";
-      const allEvents = w.chronicle.slice().sort((a, b) => asc ? (a.year - b.year) : (b.year - a.year));
+      const allEvents = w.chronicle.slice().sort((a, b) => E.compareChronicleEvents(a, b, asc ? "asc" : "desc"));
       const playerCount = allEvents.filter(e => !e.isCanonicalSeed).length;
       const canonCount = allEvents.length - playerCount;
       const events = ui.historyFilter === "player" ? allEvents.filter(e => !e.isCanonicalSeed)
@@ -1590,7 +1590,7 @@ const AETHER_UI_MODULE = (() => {
             <div class="st-tier-row ${single ? "single" : ""}">${t.nodes.map(nd => {
               const ev = nd.event;
               const parentTitles = nd.parentIds.map(pid => tree.nodeMap.get(pid)?.event?.title).filter(Boolean).map(s => s.slice(0, 12));
-              const snippet = String(ev.summary || ev.views?.official || "").slice(0, 62);
+              const snippet = String(ev.summary || ev.views?.official || "").slice(0, 110);
               return `<div class="st-node-wrap">
                 <button type="button" class="st-node track-${esc(nd.track)} status-${esc(nd.status)}" data-act="chronicle-node" data-id="${esc(ev.id)}">
                   <div class="st-node-top">
@@ -1599,7 +1599,7 @@ const AETHER_UI_MODULE = (() => {
                   </div>
                   <h4>${esc(ev.title)}</h4>
                   ${parentTitles.length ? `<div class="st-parents">承自因果：${esc(parentTitles.join(" + "))}</div>` : ""}
-                  <p>${esc(snippet)}${String(ev.summary || ev.views?.official || "").length > 62 ? "…" : ""}</p>
+                  <p>${esc(snippet)}${String(ev.summary || ev.views?.official || "").length > 110 ? "…" : ""}</p>
                   ${nd.polityNames.length ? `<div class="fig-chips">${nd.polityNames.slice(0,3).map(n => `<span class="fig-chip">${esc(n.slice(0,6))}</span>`).join("")}${nd.polityNames.length > 3 ? `<span class="fig-chip">+${nd.polityNames.length - 3}</span>` : ""}</div>` : ""}
                 </button>
                 ${nd.forks.length ? `<div class="st-twigs">${nd.forks.map(b => `<button type="button" class="st-twig ${b.kind === "future" ? "future" : ""}" data-act="jump-branch" data-id="${esc(b.id)}">
@@ -1985,12 +1985,16 @@ const AETHER_UI_MODULE = (() => {
           field("theme", "你想创造什么世界剧情主线？", "", "例如：围绕阿斯塔利亚与奥古斯提姆的暗海走私危机展开一场多方博弈…", "textarea", 'required') +
           select("syncQa", "是否同步挂载到《命定任务助手》（qa_event_hooks）", [["yes","是 · 双向联动任务助手与正文驱动（推荐）"],["no","否 · 仅通过本插件正文提示词驱动"]], "yes"),
           "生成并开启这条世界任务线")];
-        case "record": return ["手动补记一条历史",form("record",
-          `<p>平时全自动编年史会自动记录剧情；这里用于补充你想手动刻入时间轴的大事。</p>` +
-          field("title","事件标题","","给这段历史起个名字","text",req)
-          +field("year","复兴纪元年份",w.currentYear,"","number",'required min="-99999" max="99999"')
-          +field("official","发生了什么？（清晰一段话）","","简要写下经过与结果，无需再区分正史野史","textarea",'required')
-          +field("folklore","造成的格局余波（选填）","","例如：街巷开始流传新政权传闻、边境商路改道等"),"记入历史编年轴")];
+        case "record": {
+          const curDm = E.resolveChronicleDateMeta({ year: w.currentYear, dateLabel: w.currentDateLabel, dayTotal: w.currentDayTotal }, w.currentYear);
+          return ["手动补记一条历史",form("record",
+            `<p>平时全自动编年史会自动记录剧情；这里用于补充你想手动刻入时间轴的大事（支持精确到月与日）。</p>` +
+            field("title","事件标题","","给这段历史起个名字","text",req)
+            +`<div class="two">${field("year","复兴纪元年份",w.currentYear,"","number",'required min="-99999" max="99999"')}${field("month","月份（1-12，选填）",curDm.hasMonth ? curDm.month : "","如 6","number",'min="1" max="12"')}</div>`
+            +field("day","日期（1-31，选填）",curDm.hasDay ? curDm.day : "","如 14","number",'min="1" max="31"')
+            +field("official","发生了什么？（清晰一段话）","","简要写下经过与结果，无需再区分正史野史","textarea",'required')
+            +field("folklore","造成的格局余波（选填）","","例如：街巷开始流传新政权传闻、边境商路改道等"),"记入历史编年轴")];
+        }
         case "person": {
           if (!c) break;
           const ties = w.lineageEdges.filter(e => e.branchId === "main" && (e.fromId === id || e.toId === id));
@@ -2714,10 +2718,10 @@ const AETHER_UI_MODULE = (() => {
         if (!active()) return;
         const parsed = E.repairAndParseJson(raw);
         if (!parsed || !parsed.summary) throw new Error("未解析出扩写详史 JSON，请稍后重试。");
-        ev.summary = String(parsed.summary).trim().slice(0, 700);
-        if (parsed.loreAnchor) ev.loreAnchor = String(parsed.loreAnchor).trim().slice(0, 260);
-        if (parsed.aftermath) ev.aftermath = String(parsed.aftermath).trim().slice(0, 320);
-        if (parsed.counterfactualHint) ev.counterfactualHint = String(parsed.counterfactualHint).trim().slice(0, 140);
+        ev.summary = String(parsed.summary).trim().slice(0, 1600);
+        if (parsed.loreAnchor) ev.loreAnchor = String(parsed.loreAnchor).trim().slice(0, 480);
+        if (parsed.aftermath) ev.aftermath = String(parsed.aftermath).trim().slice(0, 560);
+        if (parsed.counterfactualHint) ev.counterfactualHint = String(parsed.counterfactualHint).trim().slice(0, 260);
         ev.views = { ...(ev.views || {}), official: ev.summary };
         ev.userExpanded = true;
         saveChange(`太史官已将《${ev.title.slice(0, 14)}》扩写为长篇详史！`);
@@ -2935,12 +2939,15 @@ const AETHER_UI_MODULE = (() => {
         }
         case "record": {
           if (!val("title") || !val("official")) return toast("请填写事件标题和发生了什么。");
-          const result = E.applyChroniclerExtract(w,{
-            title:val("title"), summary:val("official"), aftermath:val("folklore"), officialView:val("official"), folkloreView:val("folklore"), divergenceDelta:0
+          const yNum = Number(val("year"));
+          const mNum = val("month") ? E.clamp(Number(val("month")), 1, 12) : undefined;
+          const dNum = val("day") ? E.clamp(Number(val("day")), 1, 31) : undefined;
+          const dateLabel = E.formatChronicleDateLabel(yNum, mNum, dNum);
+          E.applyChroniclerExtract(w,{
+            title:val("title"), year:yNum, month:mNum, day:dNum, dateLabel,
+            summary:val("official"), aftermath:val("folklore"), officialView:val("official"), folkloreView:val("folklore"), divergenceDelta:0
           },"手动补记");
-          result.event.year = Number(val("year"));
-          result.event.dateLabel = `复兴纪元 ${result.event.year} 年`;
-          return saveChange("已记入历史编年轴");
+          return saveChange(`已按「${dateLabel}」精准记入历史编年轴`);
         }
         case "kin": {
           if (!w.characters.player) w.characters.player = { id:"player",name:"主角",initialSetting:"旅者",currentHistoricalTitle:"旅者",relationToPlayer:"本人",present:true };

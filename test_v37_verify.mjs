@@ -124,7 +124,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "4.1.0" && verJson.tag === "v4.1.0" && E.compareSemver("4.1.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "4.1.1" && verJson.tag === "v4.1.1" && E.compareSemver("4.1.2", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -208,8 +208,8 @@ assert(stTree.tiers.length >= 10 && stTree.edges.length >= 18 && stTree.unlocked
 assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="关闭虚海纪年仪"'), "顶栏包含醒目实体「关闭」按钮");
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
-// 9. v4.1.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v4.1.0" && bundled.includes('CURRENT_VERSION = "4.1.0"'), "运行时、安装包、清单版本一致");
+// 9. v4.1.1：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
+assert(curTag === "v4.1.1" && bundled.includes('CURRENT_VERSION = "4.1.1"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -302,10 +302,10 @@ host.turn(newLordProof);await host.flush();
 assert(host.calls.length===1,"两轮后仅一次静默生成，主连接自身事件和重复结束不递归");
 const conf=host.calls[0];
 assert(conf.generation_id.startsWith("ac_gen_") && conf.should_silence && !conf.should_stream && conf.max_chat_history===0,"酒馆静默主连接配置");
-assert(["settlementUpdates","parentIds","warProgress","temporalProgress","questProgress","aToB","bToA","180-340"].every(k=>conf.ordered_prompts[0].content.includes(k)), "单次全链路协议");
+assert(["settlementUpdates","parentIds","warProgress","temporalProgress","questProgress","aToB","bToA","280-600"].every(k=>conf.ordered_prompts[0].content.includes(k)), "单次全链路协议");
 assert([pearl,"港务官接到旧账",newLordProof].every(k=>conf.ordered_prompts[1].content.includes(k)),"完整两轮正文与活动城邦上下文");
 const synced=host.saved(), added=synced.chronicle.find(e=>e.title==="潮汐换旗");
-assert(synced.archiveInitialized && added && added.summary.length>=180 && added.summary.length<=340 && added.parentIds.join()==="era_solentis_rise,era_488","自动建档与多父因果去重");
+assert(synced.archiveInitialized && added && added.summary.length>=180 && added.summary.length<=1200 && added.parentIds.join()==="era_solentis_rise,era_488","自动建档与多父因果去重");
 assert(synced.polities.find(p=>p.id==="solentis").historyChain.some(x=>x.includes("重订海运关税")) && lookupCity(synced,pearl).lord==="洛汐" && lookupCity(synced,pearl).rumor.includes("出逃"),"国史、地方暗流及易主同轮生效");
 const tied=E.getCharacterPerspectiveRelations(synced,"player").find(e=>e.otherName==="洛汐");
 assert(tied?.myView.includes("三天自证") && tied.theirView.includes("公开旧账"),"已有 MVU 关系反向写入后视角正确");
@@ -548,5 +548,21 @@ const bigSrc = E.archiveSources({}, "正文内容".repeat(12000), "", "粘贴记
 assert(bigSrc.recent.length > 40000 && bigSrc.pasted.length > 50000 && bigSrc.worldbook.length > 60000, "合理放宽输入限制，大段正文/粘贴/世界书不再被 2万/3.2万 硬截断");
 const bigPrompt = E.buildArchivePrompts(world41(), bigSrc, { fullRebuild: true });
 assert(bigPrompt.userPrompt.indexOf("核心主源 · 近期完整 AI 正文") < bigPrompt.userPrompt.indexOf("背景设定校准参考 · 世界书"), "首次建档将玩家亲历正文置于世界书校准参考之前，杜绝输入输出跑偏");
-console.log("[PASS] 9. v4.1.0 全托管真实事件链、单次生成、四大战局、42城战区、三终局、时空双向干涉、P0、位面时差、建档拆包与合理输入上限全通过");
-console.log("\nALL 9 v4.1.0 VERIFICATION SUITES PASSED!");
+// 验证 v4.1.1 精确到天的同一年编年史排序 + 长篇详史不截断！
+const dayW = world41();
+const richSummary = "复兴488年夏末，珍珠湾深蓝拍卖会夜宴中，各方势力围绕古精灵星冕密钥展开激烈交锋。".repeat(12); // ~480字
+E.applyMidgameRebuild(dayW, {
+  events: [
+    { year: 488, month: 8, day: 20, dateLabel: "复兴纪元 488 年 · 8月20日", title: "八月雾潮夜战", summary: richSummary },
+    { year: 488, month: 3, day: 5, dateLabel: "复兴纪元 488 年 · 3月5日", title: "三月珍珠湾初遇", summary: richSummary },
+    { year: 488, dateLabel: "复兴纪元 488 年 · 6月14日", title: "六月深蓝拍卖会", summary: richSummary },
+    { year: 488, month: 6, day: 2, dateLabel: "复兴纪元 488 年 · 6月2日", title: "六月初二暗桩现形", summary: richSummary }
+  ]
+}, "同一年精确到天测试", false, { ai: true });
+const y488 = dayW.chronicle.filter(e => e.year === 488).map(e => e.title);
+assert(y488[0].includes("旧英雄谢幕") && y488[1] === "三月珍珠湾初遇" && y488[2] === "六月初二暗桩现形" && y488[3] === "六月深蓝拍卖会" && y488[4] === "八月雾潮夜战", `同一年事件必须按原典序章→月→日严格排序，实测=${y488.join(" -> ")}`);
+assert(dayW.chronicle.find(e => e.title === "八月雾潮夜战").summary.length >= 450, "模型输出的 480 字详史必须完整保留不被 340 字砍断");
+const desc488 = dayW.chronicle.slice().sort((a, b) => E.compareChronicleEvents(a, b, "desc")).filter(e => e.year === 488).map(e => e.title);
+assert(desc488[0] === "八月雾潮夜战" && desc488.at(-1).includes("旧英雄谢幕"), "倒序（最新在前）同样精确按天翻转，原典序章排在同年最末");
+console.log("[PASS] 9. v4.1.1 全托管、次元战争、时空双向干涉、建档拆包、精确到天排序与充裕详史篇幅全通过");
+console.log("\nALL 9 v4.1.1 VERIFICATION SUITES PASSED!");
