@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "5.2.1";
+const VERSION = "5.2.2";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 跨时代友军/中立/敌对改为「概率随机数门控 + 随剧情自然引出」（0 额外 API 调用、绝不每轮乱刷），敌对危机发酵时自动按权重概率抽中跨时代友军或中立观察者隔空呼应；手动定制退居折叠导演工具且默认 0 API 秒出。`,
+  notes: `${TAG} · 新增正文主动写出跨时代人物/隔空信物的「原句实证识别通道」（0 冷却、不受随机数限制、防幻觉硬校验），自动升格为原卡 MVU 时空变量任务并点亮未来互动星轨图。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

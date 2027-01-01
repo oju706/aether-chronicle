@@ -815,7 +815,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.2.1";
+    const CURRENT_VERSION = "5.2.2";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -2223,7 +2223,7 @@ const AETHER_UI_MODULE = (() => {
       </details>`;
 
       return heading(`未来互动星轨图 · 原卡 MVU 时空任务 (${activeList.length} / ${E.MAX_ACTIVE_TEMPORAL_QUESTS || 2})`, "rift") +
-        `<p class="hint">与《任务助手》同款原卡 MVU 变量任务（隔离在 <code>stat_data.事件.虚海纪年任务</code>，最多 2 条并发，无任务 0 占用）。${autoOn ? "当前已开启「随剧情自然引出」：日常平稳保持静默，重大变局或敌对危机发酵时将顺着正文自然浮现隔空信物、跨时代友军或新动向（0 额外 API 调用）。" : "当前已关闭自动酝酿，可在设置重新开启或展开下方导演工具手动安排。"}</p>` +
+        `<p class="hint">与《任务助手》同款原卡 MVU 变量任务（隔离在 <code>stat_data.事件.虚海纪年任务</code>，最多 2 条并发，无任务 0 占用）。${autoOn ? "当前已开启「剧情实证识别 + 随剧情克制引出」：你在正文主动写出的过去/未来人物或隔空信物会自动实证入图，同时在大变局或危机中按克制概率自然浮现友军呼应（0 额外 API 调用）。" : "当前已关闭随机酝酿（正文主动写出的跨时代人物仍会自动识别入图），也可展开下方导演工具手动安排。"}</p>` +
         `<div class="pano-wrap fit" style="margin-bottom:14px">${orbitSvg}</div>` +
         (orderedActive.length ? orderedActive.map(renderCard).join("") : `<p class="empty">当前虚海平静（0 / 2 活跃任务）。正常游玩推进剧情即可在大变局或危机中自然触发跨时代风声与友军呼应，无需手动填表。</p>`) +
         directorDrawer +
@@ -2647,6 +2647,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v5.2.2</b> · 新增「正文主动写出的跨时代人物/隔空信物实证识别通道」（0 冷却、不受随机数门控限制）：凡正文里主动写出的过去/未来角色、穿越者或跨时代传讯，经原文证据句硬校验无幻觉后自动升格为原卡 MVU 时空变量任务并点亮未来互动星轨图（若重名则自动合并更新线索与形态，不重复建档）。</div>
             <div><b>v5.2.1</b> · 跨时代友军/中立/敌对全面升级为「随剧情自然引出（克制冷却，0 额外 API 调用）」：敌对危机发酵时顺着常规同步自然浮现跨时代友军或摇摆观察者的隔空信物/残图并自动建立彼岸牵制线，日常平稳保持静默绝不每轮乱刷；手动定制退居折叠「导演工具」且默认 0 API 秒出（按需勾选才调用 AI 润色）。</div>
             <div><b>v5.2.0</b> · ① 原卡 MVU 时空变量任务体系（与任务助手同款 [mvu_plot]+[mvu_update] JSON Patch，写入隔离键 stat_data.事件.虚海纪年任务，最多 2 条并发，无任务 0 占用）；② 跨时代人物升级为敌对/友军/中立动态阵营 + 观测/隔空/代理/降临 4 形态（人不必来现世即可隔空援助、现世断根基反噬与隔空瓦解）；③ 新增双端自适应「未来互动星轨图」SVG；④ 彻底修复 MVU 在场角色与正文 {角色名}(状态) 出场不同步。</div>
             <div><b>v5.1.11</b> · ① 新增「API 调用与本楼记载」顶部轻量实时提示胶囊（开始调用 API、本楼已记载摘要、无新变局与失败降级均即时透明提示，悬浮球同步脉动，设置中可一键开关）；② 全链路秒开与性能优化：云端热更新外壳升级为本地缓存 0ms 秒开 + 后台并行竞速追更、世界书 60 秒内存复用缓存、轻量化楼层快照环与视图节流，彻底解决打开加载慢与保存卡顿。</div>

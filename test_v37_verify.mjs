@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.2.1" && verJson.tag === "v5.2.1" && E.compareSemver("5.2.2", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.2.2" && verJson.tag === "v5.2.2" && E.compareSemver("5.2.3", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.2.1" && bundled.includes('CURRENT_VERSION = "5.2.1"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.2.2" && bundled.includes('CURRENT_VERSION = "5.2.2"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1683,5 +1683,46 @@ assert(activeAfterAuto.length === 2 && autoAlly && autoAlly.stance === "ally" &&
 assert(!E.rollOrganicTemporalEvent(wRoll, { autoWorldEvents: true, rng: () => 0.01 }).triggered,
   "达到 2 条并发上限后随机数门控自动闭闸，绝不突破上限");
 
-console.log("[PASS] 20. 原卡 MVU 时空变量任务（2条并发）+ 敌友中立与隔空4形态 + 随机数随剧情自然引出 + 未来互动星轨图 + MVU/正文出场即时同步全通过");
-console.log("\nALL 20 v5.2.1 VERIFICATION SUITES PASSED!");
+// 20I. 正文主动写出跨时代人物/隔空信物的「原句实证识别通道」（0 冷却、不受随机数限制 + 防伪造证据硬拦截 + 重名合并 + 与 organicRumor 互斥）
+const wStoryDet = world41();
+wStoryDet.archiveInitialized = true;
+wStoryDet.divergencePct = 5; // 偏离度很低且随机数未命中
+const pDet = E.buildArchivePrompts(wStoryDet, { recent: "白焰港夜雨中，一名自称来自复兴610年的银发信使莱雅推开酒馆门递来星铭残图。" }, { autoWorldEvents: true, rng: () => 0.99 });
+assert(pDet.systemPrompt.includes("storyTemporalTask") && !pDet.systemPrompt.includes("organicRumor"),
+  "即使未命中随机酝酿与偏离度门槛，正文主动识别槽 storyTemporalTask 依然常驻开放");
+// 伪造证据必须被硬拦截（绝不误报普通本土角色）
+E.applyMidgameRebuild(wStoryDet, {
+  hasMajorChange: true,
+  storyTemporalTask: { origin: "future", stance: "ally", presenceMode: "manifest", name: "伪造角色", evidence: "正文里根本不存在的一句话" }
+}, "自动同步", false, { recent: "大家在酒馆吃晚饭，风平浪静。", ai: true });
+assert((wStoryDet.temporalAdversaries || []).length === 0, "证据句未命中正文时 100% 硬拦截，绝不误报普通角色");
+// 真实正文证据精准识别建档，并自动跳过同轮 organicRumor
+const realStory20 = "白焰港夜雨中，一名自称来自复兴610年的银发信使莱雅推开酒馆门递来星铭残图。";
+const detRes = E.applyMidgameRebuild(wStoryDet, {
+  hasMajorChange: true,
+  storyTemporalTask: {
+    origin: "future", stance: "ally", presenceMode: "manifest", futureYear: 610, name: "银发信使·莱雅",
+    polityId: "solentis", race: "精灵", tier: "三阶",
+    evidence: "一名自称来自复兴610年的银发信使莱雅推开酒馆门递来星铭残图",
+    rumorHook: "白焰港酒馆夜雨中出现携带星铭残图的银发信使。",
+    characterSetting: "沉稳干练的未来信使。", subjectiveMemory: "在未来动荡中奔走传讯。", actionGoal: "将星铭残图交予主角。"
+  },
+  organicRumor: { origin: "past", stance: "hostile", name: "同轮应被跳过的冗余角色", polityId: "solentis" }
+}, "自动同步", false, { recent: realStory20, ai: true, autoWorldEvents: true });
+assert(detRes.applied && wStoryDet.temporalAdversaries.length === 1 &&
+  wStoryDet.temporalAdversaries[0].name === "银发信使·莱雅" &&
+  wStoryDet.temporalAdversaries[0].stance === "ally" &&
+  wStoryDet.temporalAdversaries[0].presenceMode === "manifest" &&
+  wStoryDet.temporalAdversaries[0].originDateLabel.includes("610"),
+  "正文主动写出的未来友军被准确识别建档为原卡 MVU 时空变量任务，且跳过同轮冗余 organicRumor");
+// 重名再次在正文出现时自动合并更新线索，不重复建档！
+E.applyMidgameRebuild(wStoryDet, {
+  hasMajorChange: true,
+  storyTemporalTask: { origin: "future", stance: "ally", presenceMode: "manifest", name: "莱雅", evidence: "莱雅亮出残图背面的灯塔坐标" }
+}, "自动同步", false, { recent: "莱雅亮出残图背面的灯塔坐标。", ai: true });
+assert(wStoryDet.temporalAdversaries.length === 1 &&
+  wStoryDet.temporalAdversaries[0].inWorldKnown.some(s => s.includes("灯塔坐标")),
+  "重名角色再次被识别时自动合并追加线索，绝不重复建档");
+
+console.log("[PASS] 20. 原卡 MVU 时空变量任务（2条并发）+ 敌友中立与隔空4形态 + 随机数随剧情自然引出 + 正文实证主动识别 + 未来互动星轨图 + MVU/正文出场即时同步全通过");
+console.log("\nALL 20 v5.2.2 VERIFICATION SUITES PASSED!");
