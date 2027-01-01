@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.9" && verJson.tag === "v5.1.9" && E.compareSemver("5.1.10", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.10" && verJson.tag === "v5.1.10" && E.compareSemver("5.1.11", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.9" && bundled.includes('CURRENT_VERSION = "5.1.9"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.10" && bundled.includes('CURRENT_VERSION = "5.1.10"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1342,4 +1342,135 @@ assert(trigRes.text.includes("艾莉希雅·温德米尔") && trigRes.text.inclu
   "triggered 精准模式完整触发正文提及的角色与地点，自动屏蔽战斗系统/状态栏规则与未提及无关词条");
 
 console.log("[PASS] 17. 删除楼层精准回滚到上一楼状态 + 按关键词精准触发与屏蔽战斗系统瘦身");
-console.log("\nALL 17 v5.1.9 VERIFICATION SUITES PASSED!");
+
+// ===== 18. 多插件生态礼让与宏观优势协同适配（群像助手 / 任务助手 / 战斗与主线终局礼让 · 0 写入 stat_data）=====
+// 18A. 自动跳过外部插件巨型 EJS 脚本词条（0 字节渗入 balanced 与 triggered 模式）
+const pluginEjsEntries = [
+  { bookName: "群像助手世界书", title: "[mvu_plot]群像助手-剧情引导v0.4.0", keys: ["白焰港"], constant: true, content: "<%_ const sd = getvar('stat_data'); const ens = sd?.事件?.群像助手; _%>".repeat(20) },
+  { bookName: "群像助手世界书", title: "[mvu_plot]群像助手-变量更新v0.4.0", keys: [], constant: true, content: "<%_ updateStatData('群像助手'); _%>" },
+  { bookName: "任务助手世界书", title: "[mvu_plot]任务助手-事件分发", keys: ["白焰港"], constant: true, content: "<%_ const tb = getvar('stat_data.事件.任务情报板'); _%>" },
+  { bookName: "自定义脚本书", title: "自定义动态脚本", keys: ["白焰港"], constant: true, content: "<%- const x = getvar('stat_data'); return x ? 'ok' : ''; %>" },
+  { bookName: "命定主书", title: "[角色]赛琳娜·星落", keys: ["赛琳娜"], constant: false, content: "姓名：赛琳娜·星落\n性格：精明果决的星海商盟特使。" }
+];
+const bal18 = E.selectWorldbookBuckets(pluginEjsEntries, { mode: "balanced", charLimit: 60000, focusText: "白焰港 赛琳娜" });
+const trg18 = E.selectWorldbookBuckets(pluginEjsEntries, { mode: "triggered", charLimit: 60000, focusText: "白焰港 赛琳娜" });
+assert(bal18.text.includes("赛琳娜·星落") && !bal18.text.includes("群像助手") && !bal18.text.includes("getvar") && !bal18.text.includes("任务助手"),
+  "balanced 模式 100% 跳过外部插件 EJS 逻辑词条且保留真实角色设定");
+assert(trg18.text.includes("赛琳娜·星落") && !trg18.text.includes("群像助手") && !trg18.text.includes("getvar"),
+  "triggered 模式 100% 跳过外部插件 EJS 逻辑词条");
+
+// 18B. archiveSources 过滤 stat_data.事件.群像助手
+const src18 = E.archiveSources({
+  主角: { 姓名: "莉普" },
+  事件: {
+    群像助手: { 版本: "0.4.0", 活跃: { 赛琳娜: { 地点: "白焰港" } } },
+    任务情报板: { 标题: "旧任务" },
+    白焰港议会: { 标题: "白焰港议会", 阶段: "通过法案", 开启: true }
+  }
+});
+assert(src18.stat.includes("白焰港议会") && !src18.stat.includes("群像助手") && !src18.stat.includes("任务情报板"),
+  "archiveSources 过滤群像助手与任务情报板节点，保留正常世界事件");
+
+// 18C. 只读探测：战斗态（状态效果 + 未结算战斗面板）、原卡主线、任务助手 100 档羁绊/终局/事件链礼让
+const yCombatEffect = E.detectEcosystemYield({ 主角: { 状态效果: [{ 名称: "冰甲", 剩余时间: "直至战斗结束" }] } });
+assert(yCombatEffect.inCombat && yCombatEffect.shouldQuietRumor && yCombatEffect.shouldQuietDrama, "通过角色状态效果精准识别战斗态并触发礼让");
+const yCombatPanel = E.detectEcosystemYield({}, "敌人扑来！\n{战况总览}\n第 2 回合进行中。");
+assert(yCombatPanel.inCombat && yCombatPanel.shouldQuietRumor, "通过未结算战斗面板精准识别战斗态");
+const yCombatDone = E.detectEcosystemYield({}, "{战况总览}\n激烈交锋。\n{战斗结算}\n战斗圆满结束，众人回到旅馆。");
+assert(!yCombatDone.inCombat && !yCombatDone.shouldQuietRumor, "出现 {战斗结算} 后自动解除战斗态礼让");
+const yMainEv = E.detectEcosystemYield({ 事件: { 开启: true, 结束: false, 标题: "银湾之夜" } });
+assert(yMainEv.mainEventActive && yMainEv.shouldQuietRumor, "原卡主线大事件进行中自动礼让");
+const yBond100 = E.detectEcosystemYield({ 事件: { 任务情报板: { 羁绊: { 进行中: { 角色: "艾莉希雅", 档位: 100 } } } } });
+assert(yBond100.questBond100 && yBond100.shouldQuietRumor && yBond100.taskBoardDetected, "任务助手 100 档终章羁绊自动礼让");
+const yClimax = E.detectEcosystemYield({ 事件: { 任务情报板: { 剧情: { 进行中: { 标题: "寒星终幕", 主角: "莉普", 阶段: "终局", 分道: false } } } } });
+assert(yClimax.questStoryClimax && yClimax.shouldQuietRumor, "任务助手剧情终局高潮自动礼让");
+const yHook = E.detectEcosystemYield({ 事件: { 任务情报板: { 事件链配置: { 开启: true, 结束: false, yieldMainBoard: true } } } });
+assert(yHook.questHookYield && yHook.shouldQuietRumor, "任务助手事件链显式礼让自动生效");
+
+// 18D. 宏观优势协同：群像助手活跃人物所在城邦已改制时，自动反哺宏观时代背景，并礼让微观暗流 + 指导大事升格入史
+const wEco = world41();
+wEco.archiveInitialized = true;
+wEco.divergencePct = 45;
+wEco.autoProgress = { turns: 8, lastReply: "" };
+// 改制卢森提亚为自由联邦
+E.applyChroniclerExtract(wEco, {
+  title: "自由联邦立宪",
+  polityChanges: [{ id: "lusentia", lifecycle: "reformed", newName: "阿斯塔利亚自由联邦", newRegime: "多族裔议会联邦", newStatus: "新政稳固" }]
+}, "改制");
+const ensStat = {
+  事件: {
+    群像助手: {
+      版本: "0.4.0",
+      活跃: {
+        "赛琳娜·星落": { 类型: "商贸筹备", 地点: "银湾", 阶段: "洽谈中", 目标: "签署海运合约" }
+      }
+    },
+    任务情报板: {
+      剧情: { 进行中: { 标题: "星海密约", 主角: "艾莉希雅", 阶段: "调查中" } }
+    }
+  }
+};
+const statBeforeSnap = JSON.stringify(ensStat);
+const ySynergy = E.detectEcosystemYield(ensStat, "", { hasEnsemble: true, hasTaskBoard: true }, wEco);
+assert(JSON.stringify(ensStat) === statBeforeSnap, "生态探测 100% 只读，绝不修改 stat_data 任意字段");
+assert(ySynergy.ensembleDetected && ySynergy.shouldQuietDrama && !ySynergy.shouldQuietRumor,
+  "探测到群像助手时：礼让微观暗流，但常态下不压制宏观世界书");
+assert(ySynergy.synergy.macroLine.includes("赛琳娜·星落") && ySynergy.synergy.macroLine.includes("阿斯塔利亚自由联邦"),
+  "发挥宏观优势：自动把玩家改写后的「阿斯塔利亚自由联邦」格局反哺锚定给群像活跃人物所在地");
+assert(ySynergy.synergy.archiveGuide.includes("群像助手负责微观个人生活线") && ySynergy.synergy.archiveGuide.includes("星海密约"),
+  "副 API 协同指令同时覆盖群像微观分工与任务线大事升格入史");
+
+// 验证 compileWorldbookPromptBundle 在常态协同 vs 高潮礼让下的精确表现
+const advEcoRumor = E.spawnTemporalAdversary(wEco, "past", { eventId: "era_inv2", polityId: "lusentia", name: "灰烬旧卫·莫尔" });
+const bundleSynergy = E.compileWorldbookPromptBundle(wEco, { ecosystemYield: ySynergy });
+assert(bundleSynergy.overview.includes("赛琳娜·星落") && bundleSynergy.overview.includes("阿斯塔利亚自由联邦") &&
+  bundleSynergy.overview.includes("地方风声"), "常态生态协同下同时保留现世宏观锚定与自然风声");
+const bundleQuiet = E.compileWorldbookPromptBundle(wEco, { ecosystemYield: yCombatEffect });
+assert(!bundleQuiet.overview.includes("地方风声") && !bundleQuiet.overview.includes("赛琳娜·星落"),
+  "战斗/终局高潮礼让期自动静默潜伏期风声与非紧急协同提示");
+// 已正面交锋的强敌在战斗期绝不被误删！
+E.setAdversaryStage(wEco, advEcoRumor.id, "engaged");
+const bundleQuietEngaged = E.compileWorldbookPromptBundle(wEco, { ecosystemYield: yCombatEffect });
+assert(bundleQuietEngaged.temporal.includes("灰烬旧卫·莫尔"), "已正面现身的强敌在战斗礼让期保持完整可见，不误伤正常决战");
+
+// 验证 buildArchivePrompts 与 applyMidgameRebuild 尊重礼让标志
+const pEco = E.buildArchivePrompts(wEco, { recent: "众人整顿港口。" }, { turnDrama: true, autoWorldEvents: true, yieldState: ySynergy });
+assert(pEco.systemPrompt.includes("本次不要新增幕后暗流") && pEco.systemPrompt.includes("生态分工与宏观协同"),
+  "群像助手协同态自动关闭重复微观暗流并注入宏观协同指引");
+const wEco2 = world41();
+wEco2.archiveInitialized = true;
+wEco2.divergencePct = 50;
+wEco2.autoProgress = { turns: 10, lastReply: "" };
+const pCombat = E.buildArchivePrompts(wEco2, { recent: "激战正酣。" }, { turnDrama: true, autoWorldEvents: true, yieldState: yCombatEffect });
+assert(!pCombat.systemPrompt.includes("organicRumor") && pCombat.systemPrompt.includes("本次不要新增幕后暗流"),
+  "战斗/高潮礼让期自动暂停 organicRumor 自发酝酿与幕后暗流");
+E.applyMidgameRebuild(wEco2, {
+  hasMajorChange: true,
+  undercurrent: { charNames: ["甲", "乙"], title: "私下闲聊", detail: "讨论晚饭。" },
+  organicRumor: { origin: "past", name: "误入客", polityId: "solentis", rumorHook: "风声" }
+}, "自动同步", false, { recent: "激战正酣。", ai: true, turnDrama: true, autoWorldEvents: true, yieldState: yCombatEffect });
+assert((wEco2.npcUndercurrents || []).length === 0 && (wEco2.temporalAdversaries || []).length === 0,
+  "礼让期底层 applyMidgameRebuild 双保险拦截多余暗流与自发风声");
+
+// 18E. UI 集成验证：战斗礼让期收起非紧急 Story Bar 微卡，关闭「生态礼让」开关后恢复显示
+const ecoSendForm = { parentNode: { insertBefore: () => {} } };
+const ecoHost = mockTavern({ autoCheckUpdate: false, promptMode: "inject", showStoryBar: true, ecosystemYield: true }, false, () => {}, ({ st, chat }) => {
+  chat.length = 0;
+  chat.push({ is_user: true, mes: "迎战强敌！" });
+  chat.push({ is_user: false, mes: "{战况总览}\n战斗正酣！", swipe_id: 0 });
+});
+const origEcoGet = ecoHost.win.document.getElementById;
+ecoHost.win.document.getElementById = id => id === "send_form" ? ecoSendForm : origEcoGet(id);
+await ecoHost.flush();
+ecoHost.click("open");
+ecoHost.submit("spawn-adv", { origin: "past", eventId: "era_inv2", polityId: "solentis", useAi: false });
+await ecoHost.flush();
+assert(!ecoHost.storyBar()?.innerHTML?.trim(), "战斗礼让期自动隐藏潜伏期来敌 Story Bar 微卡，绝不打扰战斗");
+ecoHost.click("settings");
+ecoHost.click("ecosystem-yield");
+await ecoHost.flush();
+assert(ecoHost.storyBar()?.innerHTML?.includes("地方风声"), "在设置中关闭生态礼让开关后立刻恢复常规微卡显示");
+ecoHost.win.__aetherChronicleDispose();
+
+console.log("[PASS] 18. 多插件生态礼让与宏观优势协同适配（跳过外部 EJS、战斗/主线/终局礼让、群像宏观反哺与大事入史）");
+console.log("\nALL 18 v5.1.10 VERIFICATION SUITES PASSED!");

@@ -696,6 +696,7 @@ const AETHER_UI_MODULE = (() => {
       s.tokenBudget = Math.trunc(E.clamp(s.tokenBudget, 0, E.MAX_TOKEN_BUDGET || 12000));
       s.autoRealtimeSync = s.autoRealtimeSync !== false;
       s.autoTurnDrama = s.autoTurnDrama !== false;
+      s.ecosystemYield = s.ecosystemYield !== false;
       s.showStoryBar = s.showStoryBar !== false;
       s.autoSyncEvery = Math.trunc(E.clamp(s.autoSyncEvery ?? 1, 1, 5));
       if (!Array.isArray(s.fetchedModels)) s.fetchedModels = [];
@@ -769,7 +770,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.9";
+    const CURRENT_VERSION = "5.1.10";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -780,8 +781,22 @@ const AETHER_UI_MODULE = (() => {
       genCharId:"player", genSpan:350, genHouseInput:"", genHintInput:"",
       updateInfo:null, updateChecked:false,
       worldbook:{ bookCount:0, entryCount:0 },
+      boundPlugins:{ hasEnsemble:false, hasTaskBoard:false, hasGuoce:false, hasTeaHouse:false, names:[] },
       storyBarExpanded:false, dismissedStoryKeys:new Set()
     };
+    function currentYield(w = world()) {
+      if (settings.ecosystemYield === false || typeof E.detectEcosystemYield !== "function") {
+        return {
+          enabled: false, inCombat: false, mainEventActive: false, questBond100: false, questStoryClimax: false,
+          questHookYield: false, questActive: false, ensembleDetected: false, ensembleActiveNames: [], ensembleActive: [],
+          taskBoardDetected: false, shouldQuietDrama: false, shouldQuietRumor: false, reasons: [], detectedPlugins: [],
+          synergy: { ensembleAnchors: [], questChronicleWatch: [], macroLine: "", archiveGuide: "" }
+        };
+      }
+      const recentTxt = w === live && !sandbox() && !bridge.preview && bridge.getRecentChatText
+        ? bridge.getRecentChatText(1, { maxTotal: 6000 }) : "";
+      return E.detectEcosystemYield(ui.recentStat, recentTxt, ui.boundPlugins, w);
+    }
     const route = () => E.archiveRoute(settings, sandbox() ? { preview: true } : bridge);
     const apiReady = () => route() !== "local";
     const routeLabel = () => ({ custom: "独立 API · " + settings.apiModel, tavern: "酒馆当前主连接", local: "本地正文与变量联动" })[route()];
@@ -904,16 +919,18 @@ const AETHER_UI_MODULE = (() => {
 
     function activeStoryCard(w) {
       if (!w || !settings.showStoryBar || cleaning || disposed || isDormantCard()) return null;
+      const y = currentYield(w);
       const war = w.dimensionalWar;
       if (war?.active) {
         const key = "war:" + war.id;
         if (!ui.dismissedStoryKeys.has(key)) return { kind: "war", key, war };
       }
-      const adv = (w.temporalAdversaries || []).find(a => a && a.status === "active");
+      const adv = (w.temporalAdversaries || []).find(a => a && a.status === "active" && (!y.shouldQuietRumor || a.encounterStage === "engaged"));
       if (adv) {
         const key = "adv:" + adv.id;
         if (!ui.dismissedStoryKeys.has(key)) return { kind: "adversary", key, adv };
       }
+      if (y.shouldQuietRumor) return null;
       const paradox = w.temporalParadox;
       if (paradox?.active) {
         const key = "paradox:" + paradox.id;
@@ -1165,7 +1182,8 @@ const AETHER_UI_MODULE = (() => {
     }
     function compile(w) {
       const context = { currentLocation: w.currentLocation, recentUserText: w === live ? bridge.getLatestUserInput() : "",
-        recentText: w === live ? bridge.getRecentChatText(1, { maxTotal: 1600 }) : "" };
+        recentText: w === live ? bridge.getRecentChatText(1, { maxTotal: 1600 }) : "",
+        ecosystemYield: currentYield(w) };
       const budget = Math.trunc(E.clamp(settings.tokenBudget, 0, E.MAX_TOKEN_BUDGET));
       const bundle = E.compileWorldbookPromptBundle(w, context);
       const packet = settings.enabled && budget >= 60 ? E.trimToTokenLimit(bundle.flatFallback, budget) : "";
@@ -2410,6 +2428,19 @@ const AETHER_UI_MODULE = (() => {
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
         ${toggle("auto-drama",settings.autoTurnDrama ? "同步演化幕后暗流 · 开" : "同步演化幕后暗流 · 关","eye",settings.autoTurnDrama)}
         ${toggle("auto-world-events",settings.autoWorldEvents !== false ? "大变局自动酝酿地方风声与绿灯来客 · 开" : "大变局自动酝酿地方风声 · 关（仅手动）","stars",settings.autoWorldEvents !== false)}
+        ${toggle("ecosystem-yield",settings.ecosystemYield !== false ? "多插件生态礼让与宏观协同（兼容群像助手 / 任务助手 / 战斗与终局礼让）· 开" : "多插件生态礼让与宏观协同 · 关","shield",settings.ecosystemYield !== false)}
+        ${(() => {
+          const y = currentYield(world());
+          const peers = y.detectedPlugins.length ? `已识别生态伙伴：${y.detectedPlugins.join(" · ")}` : "未探测到外部群像/任务插件（全功能独立运行）";
+          const modeTxt = !y.enabled
+            ? "已关闭生态礼让，按本插件标准规则运行"
+            : y.shouldQuietRumor
+              ? `高潮礼让中（${y.reasons.join(" / ")}）：已静默非紧急风声、自发酝酿与普通微卡，绝不抢戏`
+              : y.ensembleDetected || y.taskBoardDetected
+                ? "宏观分工协同中：微观生活→群像助手｜任务羁绊→任务助手｜宏观诸国/编年/时空→虚海纪年仪（大事件自动升格入史并反哺现世格局）"
+                : "常规运行（战斗 / 原卡大事件 / 任务终局时将自动静默礼让）";
+          return `<div class="focus-bar">${esc(peers)}\n${esc(modeTxt)}（全程只读 stat_data · 0 写入 · 自动跳过外部 EJS 脚本词条）</div>`;
+        })()}
         ${select("autoEvery","每几轮同步一次",[1,2,3,4,5].map(n => [String(n), "每 " + n + " 轮 AI 正文回复"]), String(settings.autoSyncEvery))}
         ${select("wbBudget", "世界书设定读取深度（默认 12 万字全读角色+诸国 · 最高支持 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 轻载档"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 全部角色与诸国全卷档（推荐）"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 120000))}
         <details><summary>高级操作 · 重建档案与手动补记${icon("down")}</summary>
@@ -2461,6 +2492,10 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v5.1.10</b> · 新增多插件生态礼让与宏观优势协同（0 写入 stat_data）：自动跳过群像助手/任务助手等外部 EJS 脚本词条，战斗/主线/100档羁绊与终局自动静默礼让；与群像助手/任务助手精准分工，并将已改写国政/领主格局反哺至活跃人物所在地，同时将群像与任务引发的大变局自动升格入编年正史。</div>
+            <div><b>v5.1.9</b> · 建档与追更精准瘦身：屏蔽战斗/数值规则词条，改用正文关键词触发模式并消除前情重复发送，角色 100% 依旧正常识别。</div>
+            <div><b>v5.1.8</b> · 彻底修复删除楼层 / 切 Swipe 回滚（40 层楼层镜像 + 10 层本机快照环 + 漏发事件漂移兜底）。</div>
+            <div><b>v5.1.7</b> · 原生绿灯自然触发引擎（风声潜伏→绿灯亮起→正面现身）、大变局自然酝酿与跨时代信息差铁律。</div>
             <div><b>v5.1.3</b> · 彻底解除世界书 4.2 万字隐形封顶（真实放开至 100 万字满载），打通全库未触发绿灯角色词条的自动直读与原典角色缓存（防未出场/未触发角色 OOC），并升级人物绿灯世界书多别名自动触发词。</div>
             <div><b>v5.1.2</b> · 彻底修复建档/粘贴记忆丢失地区变更与灭亡国家残留，放宽上下文并统一时间跨度标准。</div>
             <div><b>v5.1.1</b> · 全景分支星图升级双端自动屏幕适配与独立世界书版本择优。</div>
@@ -3144,12 +3179,14 @@ const AETHER_UI_MODULE = (() => {
       if (disposed || sandbox()) return;
       const version = session, target = live;
       try {
-        const [wb, polWb] = await Promise.all([
+        const [wb, polWb, boundPlg] = await Promise.all([
           readSmartWorldbook(live.currentLocation || "", 1),
-          bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, scannedCount:0, text:"" })
+          bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, scannedCount:0, text:"" }),
+          bridge.detectBoundPluginEntries ? bridge.detectBoundPluginEntries().catch(() => null) : Promise.resolve(null)
         ]);
         if (disposed || version !== session || live !== target || sandbox() || bridge.getChatId() !== target.chatId) return;
         const prevKey = ui.worldbook.entryCount;
+        if (boundPlg) ui.boundPlugins = boundPlg;
         ui.worldbook = {
           bookCount: Math.max(wb?.bookCount || 0, polWb?.bookCount || 0),
           entryCount: Math.max(wb?.entryCount || 0, polWb?.entryCount || 0),
@@ -3182,6 +3219,7 @@ const AETHER_UI_MODULE = (() => {
             const res = E.syncFromMvuStatData(w,ui.recentStat,snap.msgId,snap.fingerprint);
             if (res.changed) persist(w);
             refreshPrompt();
+            renderStoryBar();
             if (ui.open && !ui.sheet && res.changed) render();
             if (q("#receipt")) { q("#receipt").innerHTML = previewMarkup(); updateCost(); }
           } catch (_) { /* 主连接未就绪时，仍可用世界书或近期楼层。 */ }
@@ -3276,9 +3314,10 @@ const AETHER_UI_MODULE = (() => {
         const floor = w.floorChain.at(-1);
         const cooldown = silent && ui.cooldown > 0;
         if (cooldown) ui.cooldown--;
+        const yieldState = currentYield(w);
         const { parsed, route: usedRoute, reason, inputChars, outputChars } = await E.runAutopilotPass(w, sources, settings,
           sandbox() && !E.hasCustomApiConfigured(settings) ? { preview:true } : bridge,
-          { fullRebuild, turnDrama: settings.autoTurnDrama, autoWorldEvents: settings.autoWorldEvents !== false, cooldown, recentText: recentStory(),
+          { fullRebuild, turnDrama: settings.autoTurnDrama, autoWorldEvents: settings.autoWorldEvents !== false, yieldState, cooldown, recentText: recentStory(),
             canContinue: () => active() && (!silent || validReply(opts.reply)) && !waitingForMvu() });
         while (active() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
         if (!active() || (silent && !validReply(opts.reply)) || (reply && bridge.latestReplyKey?.() !== reply)) return;
@@ -3295,7 +3334,7 @@ const AETHER_UI_MODULE = (() => {
           const evidenceCorpus = [newStory, recentTextNow, pasted, sources.shujuku, sources.memory].filter(Boolean).join("\n");
           const result = E.applyMidgameRebuild(draft, parsed, sourceTag, !mvuTime, {
             recent: newStory, evidenceCorpus, allowRebuildSettlement: isInitial || Boolean(pasted),
-            ai: !offline, turnDrama: settings.autoTurnDrama, autoWorldEvents: settings.autoWorldEvents !== false
+            ai: !offline, turnDrama: settings.autoTurnDrama, autoWorldEvents: settings.autoWorldEvents !== false, yieldState
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
@@ -4309,6 +4348,7 @@ const AETHER_UI_MODULE = (() => {
         }
         case "auto-drama": settings.autoTurnDrama = !settings.autoTurnDrama; break;
         case "auto-world-events": settings.autoWorldEvents = settings.autoWorldEvents === false; break;
+        case "ecosystem-yield": settings.ecosystemYield = settings.ecosystemYield === false; renderStoryBar(); break;
         case "auto-update": settings.autoCheckUpdate = settings.autoCheckUpdate === false; break;
         case "check-update": {
           const url = val("updateUrl") || settings.updateManifestUrl || "";

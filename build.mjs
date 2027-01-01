@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "5.1.9";
+const VERSION = "5.1.10";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 支持改制、旧朝归档、城邦移交与复国。亲历国史自动补全，主书按需反哺，可切纯内存。楼层镜像支持回退和清理，建档格式错误纠正一次。`,
+  notes: `${TAG} · 多插件生态礼让与宏观优势协同（0 写入 stat_data）：自动跳过群像/任务助手 EJS 词条，战斗/主线/任务终局静默礼让，并与群像助手/任务助手分工联动反哺现世格局、自动将大变局升格入史。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

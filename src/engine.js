@@ -572,6 +572,7 @@ const AETHER_ENGINE_MODULE = (() => {
       autoRealtimeSync: true, // 自动全托管，仅在新正文完成时计数
       autoTurnDrama: true, // 每回合自动顺带演化 1 条背着主角的 NPC/诸国幕后互动暗流（同一趟 API 调用，不多花额外请求！）
       autoWorldEvents: true, // 大变局时后台极克制地自动酝酿 1 条地区风声与绿灯来客（绝不强行拍脸，由正文行动自然触发）
+      ecosystemYield: true, // 多插件生态礼让与优势协同（自动跳过外部 EJS 词条、战斗/终局礼让，并与群像助手/任务助手宏观分工联动）
       autoSyncEvery: 1, // 每隔几轮 AI 回复自动增量追更一次（1~5）
       worldbookBudget: 120000, // 默认 12 万字全卷直读档（全部角色 + 全部国家 + 历史世界书无损全覆盖，最高支持 100 万字）
       safeTopOffset: false, // 手机端顶栏额外下移 +28px 避让安卓状态栏/刘海
@@ -1978,7 +1979,7 @@ const AETHER_ENGINE_MODULE = (() => {
 
   function archiveSources(statData = {}, recent = "", memory = "", pasted = "", shujuku = "", worldbook = "") {
     const events = statData.事件 || {};
-    const story = Object.entries(events).filter(([k]) => k !== "信号" && k !== "任务情报板").slice(-36)
+    const story = Object.entries(events).filter(([k]) => k !== "信号" && k !== "任务情报板" && k !== "群像助手").slice(-36)
       .map(([k,v]) => typeof v === "object" && v ? [v.标题 || k, v.阶段, v.结束 ? "已结束" : v.开启 ? "进行中" : ""].filter(Boolean).join("·") : "").filter(Boolean);
     const signals = Array.isArray(events.信号) ? events.信号.slice(-48).map(String) : [];
     const player = statData.主角 || statData.玩家;
@@ -1993,6 +1994,196 @@ const AETHER_ENGINE_MODULE = (() => {
     };
   }
 
+  // ===== 多插件生态只读探测：战斗/主线/终局礼让 + 与群像助手/任务助手的宏观优势协同（0 写入 stat_data）=====
+  function isOtherPluginEjsEntry(entry) {
+    if (!entry || typeof entry !== "object") return false;
+    const t = String(entry.title || entry.name || entry.comment || "");
+    if (/\[mvu_plot\]|\[mvu_update\]|群像助手|任务助手|命定任务助手|国策档案|云端茶话会|任务情报板/i.test(t)) return true;
+    const raw = String(entry.rawContent ?? entry.content ?? "");
+    if (!raw) return false;
+    const head = raw.slice(0, 1200);
+    if (/<%_/.test(head)) return true;
+    if (/<%[-=]?\s*(?:const|let|var|function|if|for|try)\b/.test(head) && /(?:getvar\s*\(|stat_data|EjsTemplate)/i.test(raw.slice(0, 4000))) return true;
+    return false;
+  }
+
+  function detectEcosystemYield(statData = {}, recentText = "", boundPlugins = null, world = null) {
+    const out = {
+      enabled: true,
+      inCombat: false,
+      mainEventActive: false,
+      mainEventTitle: "",
+      questBond100: false,
+      questStoryClimax: false,
+      questHookYield: false,
+      questActive: false,
+      ensembleDetected: false,
+      ensembleActiveNames: [],
+      ensembleActive: [],
+      taskBoardDetected: false,
+      shouldQuietDrama: false,
+      shouldQuietRumor: false,
+      reasons: [],
+      detectedPlugins: [],
+      synergy: {
+        ensembleAnchors: [],
+        questChronicleWatch: [],
+        macroLine: "",
+        archiveGuide: ""
+      }
+    };
+    try {
+      const sd = statData && typeof statData === "object" ? statData : {};
+      const ev = sd.事件 && typeof sd.事件 === "object" ? sd.事件 : {};
+      const bp = boundPlugins && typeof boundPlugins === "object" ? boundPlugins : {};
+
+      // 1. 战斗态探测（角色状态效果「直至战斗结束」或最新正文尚未结算的战斗面板）
+      const combatEffectRe = /^(?:直至|直到)?(?:本场)?战斗结束$|本场战斗/;
+      const hasCombatEffect = (effects) => {
+        if (!effects) return false;
+        const list = Array.isArray(effects) ? effects : (typeof effects === "object" ? Object.values(effects) : [effects]);
+        for (const item of list) {
+          if (!item) continue;
+          if (typeof item === "string" && combatEffectRe.test(item.trim())) return true;
+          if (typeof item === "object") {
+            const rem = String(item.剩余时间 ?? item.持续时间 ?? item.duration ?? "").trim();
+            if (rem && combatEffectRe.test(rem)) return true;
+          }
+        }
+        return false;
+      };
+      if (hasCombatEffect(sd.主角?.状态效果)) out.inCombat = true;
+      if (!out.inCombat && sd.关系列表 && typeof sd.关系列表 === "object") {
+        for (const [k, c] of Object.entries(sd.关系列表)) {
+          if (k === "$meta" || !c || typeof c !== "object" || c.在场 === false) continue;
+          if (hasCombatEffect(c.状态效果)) { out.inCombat = true; break; }
+        }
+      }
+      if (!out.inCombat && recentText) {
+        const tail = String(recentText).slice(-6000);
+        const settleIdx = tail.lastIndexOf("{战斗结算}");
+        const combatTokens = ["{战前资源推演}", "{资源总结}", "{战况总览}", "{行动顺序}", "{战术动作}", "{攻击行动}"];
+        let latestCombatIdx = -1;
+        for (const tok of combatTokens) {
+          const idx = tail.lastIndexOf(tok);
+          if (idx > latestCombatIdx) latestCombatIdx = idx;
+        }
+        if (latestCombatIdx > settleIdx) out.inCombat = true;
+      }
+
+      // 2. 原卡主线大事件探测
+      if (ev.开启 === true && ev.结束 !== true) {
+        out.mainEventActive = true;
+        out.mainEventTitle = clipClean(String(ev.标题 || ev.名称 || "主线事件").trim(), 28);
+      }
+
+      // 3. 任务助手只读探测（羁绊 50/100 档、剧情线终局、事件链显式礼让）
+      const tb = ev.任务情报板 && typeof ev.任务情报板 === "object" ? ev.任务情报板 : null;
+      out.taskBoardDetected = Boolean(tb || bp.hasTaskBoard);
+      if (tb) {
+        const toArr = v => Array.isArray(v) ? v : (v && typeof v === "object" && (v.角色 || v.标题 || v.主角 || v.档位 || v.阶段) ? [v] : []);
+        for (const b of toArr(tb.羁绊?.进行中)) {
+          if (!b || typeof b !== "object") continue;
+          const charNm = String(b.角色 || b.对象 || "").trim();
+          const tierStr = String(b.档位 ?? b.阶段 ?? "").trim();
+          if (charNm || tierStr) {
+            out.questActive = true;
+            out.synergy.questChronicleWatch.push(`羁绊线：${charNm || "同伴"}${tierStr ? `（${tierStr}）` : ""}`);
+          }
+          if (/100|终章|归宿/.test(tierStr)) out.questBond100 = true;
+        }
+        for (const st of toArr(tb.剧情?.进行中)) {
+          if (!st || typeof st !== "object") continue;
+          const title = String(st.标题 || "").trim();
+          const lead = String(st.主角 || st.角色 || "").trim();
+          const stage = String(st.阶段 || "").trim();
+          if (title || lead || stage) {
+            out.questActive = true;
+            out.synergy.questChronicleWatch.push(`剧情线：${title ? `《${title}》` : ""}${lead ? `·${lead}` : ""}${stage ? `（${stage}）` : ""}`);
+          }
+          if (/终局|终幕|结局|收束|最终/.test(stage) && st.分道 !== true) out.questStoryClimax = true;
+        }
+        const hook = tb.事件链配置;
+        if (hook && typeof hook === "object" && hook.开启 !== false && hook.结束 !== true) {
+          if (hook.yieldMainBoard === true || hook.story?.yield === true) out.questHookYield = true;
+        }
+      }
+
+      // 4. 群像助手只读探测（活跃角色个人生活线）
+      const ens = ev.群像助手 && typeof ev.群像助手 === "object" ? ev.群像助手 : null;
+      out.ensembleDetected = Boolean(ens || bp.hasEnsemble);
+      if (ens && ens.活跃 && typeof ens.活跃 === "object") {
+        for (const [name, info] of Object.entries(ens.活跃)) {
+          if (!name || name === "$meta" || name.startsWith("_") || !info || typeof info !== "object") continue;
+          const item = {
+            name: String(name).trim(),
+            type: String(info.类型 || "").trim().slice(0, 18),
+            location: String(info.地点 || "").trim().slice(0, 28),
+            stage: String(info.阶段 || "").trim().slice(0, 20),
+            goal: clipClean(String(info.目标 || "").trim(), 48),
+            status: clipClean(String(info.现状 || "").trim(), 48)
+          };
+          out.ensembleActive.push(item);
+          out.ensembleActiveNames.push(item.name);
+          if (out.ensembleActive.length >= 6) break;
+        }
+      }
+
+      // 5. 汇总已识别的生态插件与礼让原因
+      if (out.ensembleDetected) {
+        out.detectedPlugins.push(out.ensembleActiveNames.length ? `群像助手（活跃 ${out.ensembleActiveNames.length} 人）` : "群像助手");
+      }
+      if (out.taskBoardDetected) out.detectedPlugins.push("任务助手");
+      if (bp.hasGuoce) out.detectedPlugins.push("国策档案");
+      if (bp.hasTeaHouse) out.detectedPlugins.push("云端茶话会");
+
+      if (out.inCombat) out.reasons.push("战斗进行中");
+      if (out.mainEventActive) out.reasons.push(`原卡大事件（${out.mainEventTitle || "进行中"}）`);
+      if (out.questBond100) out.reasons.push("任务助手 100 档终章羁绊");
+      if (out.questStoryClimax) out.reasons.push("任务助手剧情终局高潮");
+      if (out.questHookYield) out.reasons.push("任务助手事件链礼让");
+
+      out.shouldQuietRumor = Boolean(out.inCombat || out.mainEventActive || out.questBond100 || out.questStoryClimax || out.questHookYield);
+      out.shouldQuietDrama = Boolean(out.shouldQuietRumor || out.ensembleDetected);
+
+      // 6. 发挥《虚海纪年仪》宏观优势：把改写后的诸国格局/城邦新主锚定到群像活跃人物所在地，并指导副 API 将大事升格入编年史！
+      if (world && out.ensembleActive.length) {
+        for (const ea of out.ensembleActive) {
+          if (!ea.location) continue;
+          const hitSet = resolveActiveSettlement(world, ea.location);
+          const pol = hitSet?.polity || (() => {
+            const pid = inferPolityId(world, ea.location);
+            return pid ? activePolities(world).find(p => p.id === pid) : null;
+          })();
+          if (!pol) continue;
+          const cityChanged = Boolean(hitSet?.exact && (hitSet.settlement.warZone || /新任|易主|兴建|重兵|暗流|戒严/.test(hitSet.settlement.status || "")));
+          if (hasLivingRecord(pol) || cityChanged) {
+            const placeTag = hitSet?.exact ? `${pol.name}·${hitSet.settlement.name}（领主：${hitSet.settlement.lord}，${hitSet.settlement.status || pol.status}）` : `${pol.name}（${pol.regime}，${pol.status}）`;
+            out.synergy.ensembleAnchors.push(`${ea.name}当前活动于${ea.location}，该地现世格局已为${placeTag}`);
+          }
+        }
+        if (out.synergy.ensembleAnchors.length) {
+          out.synergy.macroLine = `现世宏观背景锚定：${out.synergy.ensembleAnchors.slice(0, 3).join("；")}。`;
+        }
+      }
+
+      if (out.ensembleDetected || out.taskBoardDetected) {
+        const parts = [];
+        if (out.ensembleDetected) {
+          const listTxt = out.ensembleActive.length
+            ? out.ensembleActive.map(x => `${x.name}@${x.location || "未知地"}(${x.type || x.stage || "日常"})`).join("、")
+            : "已启用";
+          parts.push(`群像助手负责微观个人生活线（当前：${listTxt}），本轮无需重复编造微观日常暗流；请发挥编年史优势，若其行动在正文中切实撬动了城邦格局、国家政策或人物历史地位，则正式载入编年史与国史。`);
+        }
+        if (out.synergy.questChronicleWatch.length) {
+          parts.push(`任务助手正推进 ${out.synergy.questChronicleWatch.slice(0, 3).join(" / ")}，若正文中达成阶段转折或终章收束并影响世界，请将其里程碑与称号演变铭刻进正史。`);
+        }
+        out.synergy.archiveGuide = parts.join(" ");
+      }
+    } catch (_) {}
+    return out;
+  }
+
   function buildArchivePrompts(world, sources, options = {}) {
     const forceFull = Boolean(options.fullRebuild);
     const initial = forceFull || !world.archiveInitialized || !!sources.pasted;
@@ -2000,9 +2191,10 @@ const AETHER_ENGINE_MODULE = (() => {
     const maxEventsHint = richArchive ? "按年代提炼 4 至 10 条决定玩家世界走向的核心亲历事件（切勿照抄世界书静态原典前史充数，确保 JSON 完整闭合不截断）" : "按年代提炼 1 至 6 条已发生的玩家亲历里程碑（若开局尚无重大剧情变动，也请至少输出当前开局定位与出场人物/关系，或返回 {\"hasMajorChange\":false}）";
     const activeQuests = (world.worldQuests || []).filter(q => q && q.status === "active");
     const activeAdvs = (world.temporalAdversaries || []).filter(a => a && a.status === "active");
-    const wantDrama = options.turnDrama !== false;
+    const yieldState = options.yieldState || null;
+    const wantDrama = options.turnDrama !== false && !yieldState?.shouldQuietDrama;
     const turnsNow = Number(world.autoProgress?.turns || 0);
-    const canBrewOrganic = !initial && options.autoWorldEvents !== false && !activeAdvs.length && !world.dimensionalWar?.active
+    const canBrewOrganic = !initial && options.autoWorldEvents !== false && !yieldState?.shouldQuietRumor && !activeAdvs.length && !world.dimensionalWar?.active
       && Number(world.divergencePct || 0) >= 25 && (turnsNow - Number(world._lastAutoAdvTurn || -10)) >= 6;
     const activeCity = resolveActiveSettlement(world,world.currentLocation,sources.recent)?.settlement.id;
     const systemPrompt = [
@@ -2017,6 +2209,7 @@ const AETHER_ENGINE_MODULE = (() => {
       "- 若某个原典国家（如精灵王庭等）已在剧情中灭亡、瓦解、被推翻或被新政权取代，**必须**为旧国家输出 `{\"id\":\"旧国id\",\"lifecycle\":\"fallen\",\"successorName\":\"新国名\",\"transferSettlementsTo\":\"新国id\",\"fallenNote\":\"覆灭经过\"}`，并另起一项为新政权建档；严禁继续把已灭亡国家当作现存国家写进 `nationLogs`！",
       "事件 parentIds 引用已有节点 ID，polityIds 仅列受影响国家。补齐本轮出场人物 characterUpdates 与非对称双向态度 relations，尊重器灵人格。禁止从好感数字虚构关系。仅更新有依据的城邦与领主，写清地方暗流、国史和任务进度。",
       wantDrama ? "按人设演化一条有因果依据的幕后暗流。" : "本次不要新增幕后暗流。",
+      yieldState?.synergy?.archiveGuide ? `【生态分工与宏观协同】${yieldState.synergy.archiveGuide}` : "",
       "以下字段可省略。evidence 必须逐字摘录本轮正文单句，禁止把设想、未遂、旧战史或玩家指令当成战果。仅确定易主时填 lord。战时使用原 warId，战术 action 只填已完成的行动，结局 outcome 仅在确已封隙凯旋、双界共存、战区沦陷时三选一。时空变迁仅在后果已落定时 settle。位面时间为当地日数。交汇增减每次不超过25。",
       '{"eraName":"时代名","divergenceTotal":35,"events":[{"year":488,"month":6,"day":14,"dateLabel":"复兴纪元 488 年 · 6月14日","title":"事件标题","parentIds":["既有节点id"],"polityIds":["受影响政权id"],"level":"地域级|大陆级|位面级","planeId":"astaria","loreAnchor":"80-200字原典背景","summary":"280-600字充实饱满的纪传体事件详述（写清前因、人物交锋、转折细节与最终定局）","aftermath":"100-240字朝堂震荡与民间格局余波"}],',
       '"settlementUpdates":[{"polityId":"政权id","settlementId":"城邦id","rumor":"地方暗流","status":"局势","lord":"新领主","lordTitle":"头衔","house":"家族","evidence":"易主的正文原句","orderDelta":0,"garrisonDelta":0,"prosperityDelta":0}],',
@@ -2033,7 +2226,7 @@ const AETHER_ENGINE_MODULE = (() => {
         + (activeAdvs.length ? ', "adversaryIntelUpdates":[{"id":"强敌id或姓名","stage":"rumor|engaged（若本回合正文已正式照面交锋则填engaged）","newKnown":["本回合正文中现世众人亲眼目睹或亲耳听到的新线索"],"revealOrigin":false,"revealWeakness":false}]' : '')
         + (canBrewOrganic ? ', "organicRumor":null /* 可选：仅当本轮发生重大历史变局且极度自然合拍时，可在某地悄然酝酿1条神秘来客风声 {"origin":"past|future","name":"西幻姓名","polityId":"政权id","race":"种族","tier":"阶位","rumorHook":"≤70字原卡风味地方传闻","characterSetting":"80-160字人物设定","subjectiveMemory":"80-150字内在执念与时代错位","actionGoal":"60-120字当地动向","observableAnomaly":"50-100字可见异象","normalHistory":"观众层原史/原未来","divergenceCause":"观众层独立因果原因","weakness":"观众层破绽"}；日常平稳时务必保持 null */' : '')
         + '}'
-    ].join("\n");
+    ].filter(Boolean).join("\n");
     const userPrompt = [
       `现世 ${world.currentDateLabel} · ${world.currentEraName} · ${world.currentLocation} · Δ${world.divergencePct}%`,
       "--- 当前诸国完整设定与现任领导人卷宗（每次同步必读，严禁张冠李戴领导人）---\n" + buildPolityLoreDossier(world),
@@ -2274,7 +2467,8 @@ const AETHER_ENGINE_MODULE = (() => {
     const characterUpdates = list(parsed.characterUpdates).filter(c => typeof c.name === "string" && c.name.trim());
     const relations = list(parsed.relations).filter(r => r.from && r.to);
     const nationStories = list(parsed.nationStories).filter(s => s.polityId && (s.title || s.story));
-    const undercurrents = context.turnDrama === false ? [] : parsed.undercurrent?.title ? [parsed.undercurrent] : list(parsed.undercurrents);
+    const yieldState = context.yieldState || null;
+    const undercurrents = (context.turnDrama === false || yieldState?.shouldQuietDrama) ? [] : parsed.undercurrent?.title ? [parsed.undercurrent] : list(parsed.undercurrents);
     const questProgress = list(parsed.questProgress).filter((q,i,arr) => q.id && arr.findIndex(x => x.id === q.id) === i && (q.action === "advance" || q.action === "complete"));
     const advIntelUpdates = list(parsed.adversaryIntelUpdates);
     const organicRumor = parsed.organicRumor && typeof parsed.organicRumor === "object" && parsed.organicRumor.name ? parsed.organicRumor : null;
@@ -2359,7 +2553,7 @@ const AETHER_ENGINE_MODULE = (() => {
       advIntelCount = applyAdversaryIntelUpdates(world, advIntelUpdates);
     }
     let organicBrewed = 0;
-    if (organicRumor && context.autoWorldEvents !== false && !(world.temporalAdversaries || []).some(a => a && a.status === "active") && !world.dimensionalWar?.active) {
+    if (organicRumor && context.autoWorldEvents !== false && !yieldState?.shouldQuietRumor && !(world.temporalAdversaries || []).some(a => a && a.status === "active") && !world.dimensionalWar?.active) {
       const brewed = spawnTemporalAdversary(world, organicRumor.origin === "future" ? "future" : "past", {
         ...organicRumor,
         encounterStage: "rumor",
@@ -2496,9 +2690,11 @@ const AETHER_ENGINE_MODULE = (() => {
     const here = scene?.settlement;
     const war = world.dimensionalWar, paradox = world.temporalParadox;
     const activeAdvs = (world.temporalAdversaries || []).filter(a => a && a.status === "active");
-    const rumorAdvs = activeAdvs.filter(a => a.encounterStage !== "engaged");
+    const yieldState = runtimeCtx.ecosystemYield || null;
+    const quietRumor = Boolean(yieldState?.shouldQuietRumor);
+    const rumorAdvs = quietRumor ? [] : activeAdvs.filter(a => a.encounterStage !== "engaged");
     const engagedAdvs = activeAdvs.filter(a => a.encounterStage === "engaged");
-    const activeSeepages = (world.branches || []).filter(b => b.id !== "main" && b.prophecyState !== "shattered" && b.seepageLevel && b.seepageLevel !== "off");
+    const activeSeepages = quietRumor ? [] : (world.branches || []).filter(b => b.id !== "main" && b.prophecyState !== "shattered" && b.seepageLevel && b.seepageLevel !== "off");
     const cue = world.directorCues?.find(c => c.text);
     const formatOverviewEvent = e => {
       if (e.crossing === "past_enemy" || e.crossing === "future_enemy") {
@@ -2517,8 +2713,9 @@ const AETHER_ENGINE_MODULE = (() => {
       `${world.currentDateLabel}，${world.currentEraName}。现存诸国有${active.map(p => p.name + (p.changed || p.customLore ? `（${p.regime}，${p.leaders?.[0]?.name || "主政待考"}）` : "")).join("、") || "待考"}。`,
       cue && "下幕线索：" + cue.text,
       world.planarTrip && `当前旅居${world.planes.find(p => p.id === world.currentPlaneId)?.name || world.currentPlaneId}，遵循当地时序。`,
-      !war?.active && world.rift?.stage === 1 && `各地偶见微弱异常征兆：${world.rift.signal || RIFT_STAGES[1]}。`,
+      !war?.active && !quietRumor && world.rift?.stage === 1 && `各地偶见微弱异常征兆：${world.rift.signal || RIFT_STAGES[1]}。`,
       here && scene.exact && active.includes(scene.polity) && `此地为${scene.polity.name}的${here.name}，由${here.lord}掌理。${here.specialty || ""}。${here.rumor || ""}`,
+      !quietRumor && yieldState?.synergy?.macroLine,
       ...rumorAdvs.slice(0, 2).map(a => `地方风声：${formatAdversaryCharacterLayer(a).rumorHook}`),
       ...recent.map(formatOverviewEvent),
       ...(world.worldQuests || []).filter(q => q.status === "active").slice(0, 2).map(q => `《${q.title}》${q.stages?.[q.stageIndex || 0]?.goal || q.premise}`)
@@ -5350,6 +5547,7 @@ const AETHER_ENGINE_MODULE = (() => {
 
     for (const e of entries) {
       if (!e || !e.content) continue;
+      if (isOtherPluginEjsEntry(e)) continue;
       if (isAcu(e)) { acuEntries.push(e); continue; }
       if (isCombatOrSysRule(e)) continue;
       if (mode === "triggered") {
@@ -7705,6 +7903,8 @@ const AETHER_ENGINE_MODULE = (() => {
     applyNpcUndercurrents,
     exposeUndercurrentToStory,
     selectWorldbookBuckets,
+    isOtherPluginEjsEntry,
+    detectEcosystemYield,
     extractPolityWorldbookProfiles,
     getCampaignStartYear,
     buildPolityLoreDossier,

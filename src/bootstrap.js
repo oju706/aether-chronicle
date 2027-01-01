@@ -526,11 +526,12 @@
         for (const it of items) {
           if (!it || it.disable === true || it.enabled === false) continue;
           const title = String(it.name || it.comment || "").trim();
-          if (ownEntry(it) || /^(?:\[虚海纪年仪\]|国策档案[-·]|(?:\[)?(?:ACU|TavernDB)[_\]·-]|(?:\[)?(?:任务助手|命定任务助手)[\]·-])/i.test(title)) continue;
+          if (ownEntry(it) || /^(?:\[虚海纪年仪\]|\[mvu_plot\]|\[mvu_update\]|国策档案[-·]|(?:\[)?(?:ACU|TavernDB)[_\]·-]|(?:\[)?(?:任务助手|命定任务助手|群像助手|云端茶话会)[\]·-]?)/i.test(title)) continue;
           const content = String(it.content || "").trim();
           if (!content || content.length < 16) continue;
-          // 排除本插件、纯样式/脚本/越狱、MVU变量日志、系统控制/快捷功能/工坊注册表等非世界观设定噪声
-          if (/aether_chronicle|虚海纪年仪|<style\b|<script\b|jailbreak|system_prompt|mvu变量修改日志|创意工坊项目注册表|mvu_update|\[本体\]\[变量\]|\[本体\]\[命定系统\]|\[本体\]\[控制\]|\[本体\]\[快捷功能\]|\[工坊|包裹-上|包裹-下|WrapperStart|WrapperEnd|ReadableDataTable|纪要索引/i.test(title + " " + content.slice(0, 140))) continue;
+          // 排除本插件、其他插件的 EJS 逻辑词条、纯样式/脚本/越狱、MVU变量日志、系统控制/快捷功能/工坊注册表等非世界观设定噪声
+          if (AETHER_ENGINE_MODULE.isOtherPluginEjsEntry?.({ title, rawContent: content, content })) continue;
+          if (/aether_chronicle|虚海纪年仪|<style\b|<script\b|jailbreak|system_prompt|mvu变量修改日志|创意工坊项目注册表|mvu_update|mvu_plot|\[本体\]\[变量\]|\[本体\]\[命定系统\]|\[本体\]\[控制\]|\[本体\]\[快捷功能\]|\[工坊|包裹-上|包裹-下|WrapperStart|WrapperEnd|ReadableDataTable|纪要索引/i.test(title + " " + content.slice(0, 140))) continue;
           const dedupKey = `${bookName}:${title}:${content.slice(0, 40)}`;
           if (seenKeys.has(dedupKey)) continue;
           seenKeys.add(dedupKey);
@@ -615,9 +616,9 @@
         for (const it of items) {
           if (!it || it.disable === true || it.enabled === false || ownEntry(it)) continue;
           const title = String(it.name || it.comment || "").trim();
-          if (!memRe.test(title) || /国策档案|任务助手|命定任务助手/.test(title)) continue;
+          if (!memRe.test(title) || /国策档案|任务助手|命定任务助手|群像助手|云端茶话会|\[mvu_plot\]|\[mvu_update\]/i.test(title)) continue;
           const raw = String(it.content || "").trim();
-          if (!raw || raw.length < 20 || noiseRe.test(title + " " + raw.slice(0, 140))) continue;
+          if (!raw || raw.length < 20 || AETHER_ENGINE_MODULE.isOtherPluginEjsEntry?.({ title, rawContent: raw, content: raw }) || noiseRe.test(title + " " + raw.slice(0, 140))) continue;
           const clean = AETHER_ENGINE_MODULE.cleanStory(raw);
           if (!clean || clean.length < 20) continue;
           const k = `${title}:${clean.slice(0, 48)}`;
@@ -689,6 +690,41 @@
         : { entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
       const text = [...blocks, picked.text].filter(Boolean).join("\n\n");
       return { bookCount, ...picked, chars: text.length, text };
+    },
+    // 只读探测当前启用世界书中并存的生态插件（群像助手 / 任务助手 / 国策档案 / 云端茶话会），0 写入
+    async detectBoundPluginEntries() {
+      const res = { hasEnsemble: false, hasTaskBoard: false, hasGuoce: false, hasTeaHouse: false, names: [] };
+      const names = new Set(boundWorldbookNames());
+      try {
+        const globalBooks = getThApi("getGlobalWorldbookNames")?.();
+        if (Array.isArray(globalBooks)) globalBooks.forEach(n => n && names.add(String(n)));
+      } catch (_) {}
+      const scanTitle = (t) => {
+        const s = String(t || "");
+        if (/群像助手/.test(s)) res.hasEnsemble = true;
+        if (/任务助手|任务情报板/.test(s)) res.hasTaskBoard = true;
+        if (/国策档案/.test(s)) res.hasGuoce = true;
+        if (/云端茶话会/.test(s)) res.hasTeaHouse = true;
+      };
+      const getBook = getThApi("getWorldbook"), loadWi = getStContext()?.loadWorldInfo;
+      for (const bn of Array.from(names).slice(0, 12)) {
+        scanTitle(bn);
+        let items = null;
+        try { if (typeof getBook === "function") items = await getBook(bn); } catch (_) {}
+        if (!items && typeof loadWi === "function") {
+          try { const ld = await loadWi(bn); items = ld?.entries ? Object.values(ld.entries) : null; } catch (_) {}
+        }
+        if (!Array.isArray(items)) continue;
+        for (const it of items) {
+          if (!it || it.disable === true || it.enabled === false) continue;
+          scanTitle(it.name || it.comment || "");
+        }
+      }
+      if (res.hasEnsemble) res.names.push("群像助手");
+      if (res.hasTaskBoard) res.names.push("任务助手");
+      if (res.hasGuoce) res.names.push("国策档案");
+      if (res.hasTeaHouse) res.names.push("云端茶话会");
+      return res;
     },
     async readActiveWorldbooks(charLimit = 22000, focusText = "") {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
