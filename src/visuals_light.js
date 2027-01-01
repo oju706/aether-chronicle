@@ -288,10 +288,10 @@ const AETHER_VISUALS_MODULE = (() => {
       }
     } else {
       const milestones = [
-        { ids: ["era_genesis", "era_dragon_well", "era_gods", "era_vampire_origin", "era_golden_age"], label: "太古至古纪元", date: "三万—三千年前" },
-        { ids: ["era_inv1", "era_elf_schism", "era_berens_founding"], label: "一战与精灵分裂", date: "复兴前1350–1000" },
-        { ids: ["era_inv2", "era_valentia_seal", "era_resurrection_1", "era_axiom_37"], label: "二战与复兴启历", date: "复兴前230–复兴37" },
-        { ids: ["era_solentis_rise", "era_norsgard_wall", "era_mistcrystal", "era_sahra_karash", "era_violetta_reign"], label: "多极霸权定型", date: "复兴145–465" }
+        { ids: ["era_genesis", "era_dragon_well", "era_gods", "era_vampire_origin", "era_golden_age"], label: "太古纪·万年尺", date: "3万—3千年前" },
+        { ids: ["era_inv1", "era_elf_schism", "era_berens_founding"], label: "古史纪·千年尺", date: "复兴前1350–1000" },
+        { ids: ["era_inv2", "era_valentia_seal", "era_resurrection_1", "era_axiom_37"], label: "启历纪·二百年尺", date: "复兴前230–复兴37" },
+        { ids: ["era_solentis_rise", "era_norsgard_wall", "era_mistcrystal", "era_sahra_karash", "era_violetta_reign"], label: "近代纪·百年尺", date: "复兴145–465" }
       ];
       const consumed = new Set();
       for (const m of milestones) {
@@ -415,7 +415,9 @@ const AETHER_VISUALS_MODULE = (() => {
           const cy2 = ty - Math.max(20, (ty - sy) * 0.45);
           curves.push({ d: `M${sx} ${sy} C${cx1} ${sy} ${tx} ${cy2} ${tx} ${ty}`, theme });
         }
-        colHeads.push({ x: laneX, y: Math.max(18, firstY - 10), theme, name: b.name, count: chapters.length, isAu: b.isAu });
+        const spanYrs = Math.max(0, (Number(chapters.at(-1)?.year) || 0) - (Number(chapters[0]?.year) || 0));
+        const spanLabel = b.isAu ? `${Math.max(100, spanYrs)}年史` : spanYrs > 0 ? `跨${spanYrs}年·${chapters.length}幕` : `${chapters.length}幕`;
+        colHeads.push({ x: laneX, y: Math.max(18, firstY - 10), theme, name: b.name, count: chapters.length, spanLabel, isAu: b.isAu });
         chapters.forEach((ev, idx) => {
           const row = startRow + idx;
           if (row > maxRow) maxRow = row;
@@ -473,8 +475,8 @@ const AETHER_VISUALS_MODULE = (() => {
         <g pointer-events="none" opacity=".25">
           ${series(Math.min(48, Math.round(H / 16)), i => `<circle cx="${(i * 137 + 19) % (W - 8)}" cy="${(i * i * 29 + 17 * i) % (H - 8)}" r="${i % 5 ? 0.8 : 1.4}" fill="#d6b77c"/>`)}
         </g>
-        <text x="${padX}" y="22" font-size="13" font-weight="700" fill="#d6b77c">主世界正史（${trunkNodes.length} 节）</text>
-        ${colHeads.map(c => `<text x="${c.x}" y="${c.y}" font-size="11.5" font-weight="700" fill="${strokeOf[c.theme]}">${esc(short(c.name, 11))}(${c.count}幕)</text>`).join("")}
+        <text x="${padX}" y="22" font-size="12.5" font-weight="700" fill="#d6b77c">主世界正史（古史万年→近代百年→亲历按日）</text>
+        ${colHeads.map(c => `<text x="${c.x}" y="${c.y}" font-size="11" font-weight="700" fill="${strokeOf[c.theme]}">${esc(short(c.name, 10))}(${c.spanLabel})</text>`).join("")}
         ${trunkNodes.slice(1).map((n, idx) => {
           const a = trunkPos.get(trunkNodes[idx].id), b = trunkPos.get(n.id);
           return `<line x1="${a.x + nodeW / 2}" y1="${a.y + nodeH}" x2="${b.x + nodeW / 2}" y2="${b.y}" stroke="${n.kind === "player" || n.kind === "rewritten" ? "#8fcdbb" : "#d6b77c"}" stroke-width="2.4" opacity=".85"/>`;
@@ -574,7 +576,9 @@ const AETHER_VISUALS_MODULE = (() => {
         curves.push({ d: `M${sx} ${sy} C${cx1} ${sy} ${cx2} ${ty} ${tx} ${ty}`, theme, label: b.name });
       }
 
-      laneRows.push({ y: laneY, theme, name: b.name, count: chapters.length, isAu: b.isAu, startX: firstX });
+      const spanYrs = Math.max(0, (Number(chapters.at(-1)?.year) || 0) - (Number(chapters[0]?.year) || 0));
+      const spanLabel = b.isAu ? `独立${Math.max(100, spanYrs)}年史` : spanYrs > 0 ? `跨度${spanYrs}年 · ${chapters.length}幕` : `${chapters.length}幕`;
+      laneRows.push({ y: laneY, theme, name: b.name, count: chapters.length, spanLabel, isAu: b.isAu, startX: firstX });
       chapters.forEach((ev, idx) => {
         const col = startCol + idx;
         if (col > maxCol) maxCol = col;
@@ -633,10 +637,10 @@ const AETHER_VISUALS_MODULE = (() => {
       <g pointer-events="none" opacity=".28">
         ${series(Math.min(70, Math.round(W / 24)), i => `<circle cx="${(i * 193 + 23) % (W - 10)}" cy="${(i * i * 31 + 19 * i) % (H - 10)}" r="${i % 5 ? 0.8 : 1.4}" fill="#d6b77c"/>`)}
       </g>
-      <text x="${padX}" y="${trunkY - 14}" font-size="12" font-weight="700" fill="#d6b77c" letter-spacing="1">主世界正史主干（共 ${trunkNodes.length} 节 · 点任意节点读详史）</text>
+      <text x="${padX}" y="${trunkY - 14}" font-size="12" font-weight="700" fill="#d6b77c" letter-spacing="1">主世界正史主干（尺度：万年太古 → 千年古史 → 百年近代 → 按日亲历 · 共 ${trunkNodes.length} 节）</text>
       ${laneRows.map(l => `<g pointer-events="none">
         <line x1="${padX}" y1="${l.y + nodeH / 2}" x2="${W - padX}" y2="${l.y + nodeH / 2}" stroke="${strokeOf[l.theme]}" stroke-opacity=".16" stroke-dasharray="${l.isAu ? "5 5" : "2 4"}"/>
-        <text x="${Math.max(padX, l.startX)}" y="${l.y - 8}" font-size="11.5" font-weight="700" fill="${strokeOf[l.theme]}">${esc(short(l.name, 22))}（${l.count} 幕${l.isAu ? " · 独立百年史" : ""}）</text>
+        <text x="${Math.max(padX, l.startX)}" y="${l.y - 8}" font-size="11.5" font-weight="700" fill="${strokeOf[l.theme]}">${esc(short(l.name, 22))}（${l.spanLabel}）</text>
       </g>`).join("")}
       ${trunkNodes.slice(1).map((n, idx) => {
         const a = trunkPos.get(trunkNodes[idx].id), b = trunkPos.get(n.id);

@@ -552,6 +552,96 @@
       } catch (_) {}
       return { bookCount: names.size, entries: rawEntries };
     },
+    // 专供读取玩家的外部记忆/总结/数据库表格条目（与静态世界书原典分桶隔离，最高支持大上下文完整读入！）
+    async readMemorySummaryEntries(charLimit = 180000) {
+      const names = new Set();
+      try {
+        const cb = getThApi("getCharWorldbookNames")?.("current");
+        if (cb?.primary) names.add(cb.primary);
+        if (Array.isArray(cb?.additional)) cb.additional.forEach(n => n && names.add(n));
+      } catch (_) {}
+      try { const b = getThApi("getChatWorldbookName")?.("current"); if (b) names.add(b); } catch (_) {}
+      try {
+        const g = getThApi("getGlobalWorldbookNames")?.();
+        if (Array.isArray(g)) g.forEach(n => n && names.add(n));
+      } catch (_) {}
+      const ctx = getStContext();
+      const getBook = getThApi("getWorldbook"), loadWi = ctx?.loadWorldInfo;
+      const memRe = /^(?:\[)?(?:ACU|TavernDB)[_\]·-]|纪要|总结|摘要|前情|记忆|剧情回顾|大事记|编年摘要|龙血数据库|summary|recap|memory/i;
+      const noiseRe = /aether_chronicle|虚海纪年仪|<style\b|<script\b|jailbreak|system_prompt|mvu变量修改日志|创意工坊项目注册表|mvu_update|包裹-上|包裹-下|WrapperStart|WrapperEnd/i;
+      const blocks = [];
+      const seen = new Set();
+      // 1. 尝试读取酒馆聊天元数据里的作者注/记忆总结/扩展摘要
+      try {
+        const meta = ctx?.chatMetadata || {};
+        for (const raw of [meta.summary, meta.note_prompt, meta.memory, ctx?.extensionPrompts?.summary?.value, ctx?.extensionPrompts?.memory?.value]) {
+          const clean = AETHER_ENGINE_MODULE.cleanStory(raw);
+          if (clean && clean.length >= 24 && !noiseRe.test(clean.slice(0, 160)) && !seen.has(clean.slice(0, 80))) {
+            seen.add(clean.slice(0, 80));
+            blocks.push(`[酒馆记忆摘要]\n${clean.slice(-8000)}`);
+          }
+        }
+      } catch (_) {}
+      // 2. 扫描启用世界书中的 ACU / TavernDB / 纪要 / 总结 / 记忆 条目（从最新条倒序取，优先保留近期与核心表格）
+      const memEntries = [];
+      for (const bookName of Array.from(names).slice(0, 12)) {
+        if (bookName === DEDICATED_BOOK || /虚海纪年仪/.test(bookName)) continue;
+        let items = null;
+        try { if (typeof getBook === "function") items = await getBook(bookName); } catch (_) {}
+        if (!items && typeof loadWi === "function") {
+          try { const ld = await loadWi(bookName); items = ld?.entries ? Object.values(ld.entries) : null; } catch (_) {}
+        }
+        if (!Array.isArray(items)) continue;
+        for (const it of items) {
+          if (!it || it.disable === true || it.enabled === false || ownEntry(it)) continue;
+          const title = String(it.name || it.comment || "").trim();
+          if (!memRe.test(title) || /国策档案|任务助手|命定任务助手/.test(title)) continue;
+          const raw = String(it.content || "").trim();
+          if (!raw || raw.length < 20 || noiseRe.test(title + " " + raw.slice(0, 140))) continue;
+          const clean = AETHER_ENGINE_MODULE.cleanStory(raw);
+          if (!clean || clean.length < 20) continue;
+          const k = `${title}:${clean.slice(0, 48)}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          memEntries.push({ title, clean, uid: Number(it.uid) || 0, isTable: /数据库|表格|势力|政权|国家|人物|大事|世界|总览|summary/i.test(title) });
+        }
+      }
+      memEntries.sort((a, b) => (b.isTable ? 1 : 0) - (a.isTable ? 1 : 0) || b.uid - a.uid);
+      let used = blocks.reduce((n, s) => n + s.length + 2, 0);
+      for (const e of memEntries) {
+        const piece = `[记忆/摘要·${e.title}]\n${e.clean.slice(0, 5000)}`;
+        if (used + piece.length > charLimit) {
+          const remain = charLimit - used;
+          if (remain > 300) blocks.push(piece.slice(0, remain));
+          break;
+        }
+        blocks.push(piece);
+        used += piece.length + 2;
+      }
+      return blocks.join("\n\n");
+    },
+    // 全聊天历史关键地区/政权变迁快速扫描器（建档/重读时回溯早期楼层，绝不漏掉 20~200 楼前发生的建国/亡国/地区易主！）
+    getChatMilestoneDigest(skipLastAiRounds = 6, maxChars = 24000) {
+      const chat = readChat();
+      if (!Array.isArray(chat) || chat.length < 3) return "";
+      const aiMsgs = chat.filter(m => visible(m) && !isUser(m) && (!m.role || m.role === "assistant") && !!bodyOf(m));
+      const older = aiMsgs.slice(0, Math.max(0, aiMsgs.length - Math.max(1, skipLastAiRounds)));
+      if (!older.length) return "";
+      const milestoneRe = /建国|立国|改制|改名|更名|覆灭|灭亡|推翻|取代|瓦解|解体|易主|接管|征服|合并|独立|联邦|帝国|王庭|公国|圣国|法环|城邦|领主|登基|即位|废除|政变|宣战|停战|条约|革命|起义|新政|自治|沦陷|光复|解放|和平过渡|退出历史/;
+      const hits = [];
+      let used = 0;
+      for (let i = older.length - 1; i >= 0; i--) {
+        const raw = AETHER_ENGINE_MODULE.cleanStory(bodyOf(older[i]));
+        if (!raw) continue;
+        const matched = raw.split(/(?<=[。！？\n])/).map(s => s.trim()).filter(s => s.length >= 12 && milestoneRe.test(s));
+        if (!matched.length) continue;
+        const piece = `[早期正史楼层#${i + 1}] ${matched.slice(0, 6).join(" ").slice(0, 900)}`;
+        if (used + piece.length > maxChars) break;
+        hits.unshift(piece);
+        used += piece.length + 1;
+      }
+      return hits.join("\n");
+    },
     // 专供「读取全部国家政权设定与真实领导人」：全量扫描所有条目（0 截断漏读！专抓 [势力] 概览、主体与政治社会）
     async readPolityWorldbookCore() {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();

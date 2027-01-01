@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.1.1
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.1.2
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -3785,7 +3785,7 @@ const AETHER_ENGINE_MODULE = (() => {
       .replace(/<[^>\n]{1,200}>/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   }
 
-  function collectPromptMemory(payload, limit = 6000) {
+  function collectPromptMemory(payload, limit = 120000) {
     const messages = Array.isArray(payload) ? payload : payload?.chat || payload?.messages || payload?.prompt;
     if (!Array.isArray(messages) || payload?.dryRun) return "";
     const memory = [], dialogue = [], seen = new Set();
@@ -3831,12 +3831,12 @@ const AETHER_ENGINE_MODULE = (() => {
     const player = statData.主角 || statData.玩家;
     const playerFact = player && [player.姓名, player.生命层级, player.登神长阶?.神国?.名称].filter(Boolean).join("·");
     return {
-      stat: [playerFact, story.join("，"), signals.join("，")].filter(Boolean).join("\n").slice(-6000),
-      worldbook: cleanStory(worldbook).slice(0, 120000),
-      shujuku: cleanStory(shujuku).slice(0, 60000),
-      recent: cleanStory(recent).slice(-80000),
-      memory: cleanStory(memory).slice(0, 30000),
-      pasted: cleanStory(pasted).slice(0, 120000)
+      stat: [playerFact, story.join("，"), signals.join("，")].filter(Boolean).join("\n").slice(-20000),
+      worldbook: cleanStory(worldbook).slice(0, 350000),
+      shujuku: cleanStory(shujuku).slice(0, 350000),
+      recent: cleanStory(recent).slice(-350000),
+      memory: cleanStory(memory).slice(0, 150000),
+      pasted: cleanStory(pasted).slice(0, 500000)
     };
   }
 
@@ -3855,7 +3855,10 @@ const AETHER_ENGINE_MODULE = (() => {
         ? `【首次全量建档阶段】请严格以「玩家亲历正文 / 记忆前情 / MVU / 手动补充」为唯一事实主源，以「世界书原典」为背景与人物设定校准，完整重建当前世界格局、编年史、国家动态、人物立体双向关系网与家国故事。${maxEventsHint}。`
         : "【每回合全自动追更】以本阶段完整 AI 正文为准，一次返回有依据的增量。日常没有变化可返回 {\"hasMajorChange\":false}。",
       "【详史写作要求】有充足史料时，summary 建议 280–600 字，交代起因、关键行动与结果。材料简短时保留原有篇幅，禁止为凑字数虚构对话、心理活动、领主或前史。尽量标出精确月日（dateLabel 如「复兴纪元 488 年 · 6月14日」，附 month 与 day 整数）。nationLogs 仅记录涉事国家确有依据的变动。只返回顶层纯 JSON 对象，缺项用空数组。",
-      "事件 parentIds 引用已有节点 ID，polityIds 仅列受影响国家。补齐本轮出场人物 characterUpdates 与非对称双向态度 relations，尊重器灵人格。禁止从好感数字虚构关系。仅更新在场城邦与领主，写清地方暗流、国史和任务进度。",
+      "【地区变迁与政权存亡必检铁律（重中之重）】请逐一核对【核心主源：近期正文 / 记忆摘要与数据库 / 早期楼层 / 玩家粘贴】中是否发生过地区易主、改制建国或原典国家覆灭：",
+      "- 若某个地区/城邦发生改名、易主、自治或格局大变，必须写入 `settlementUpdates` 与 `polityChanges`，严禁忽略玩家已改写的地区！",
+      "- 若某个原典国家（如精灵王庭等）已在剧情中灭亡、瓦解、被推翻或被新政权取代，**必须**为旧国家输出 `{\"id\":\"旧国id\",\"lifecycle\":\"fallen\",\"successorName\":\"新国名\",\"transferSettlementsTo\":\"新国id\",\"fallenNote\":\"覆灭经过\"}`，并另起一项为新政权建档；严禁继续把已灭亡国家当作现存国家写进 `nationLogs`！",
+      "事件 parentIds 引用已有节点 ID，polityIds 仅列受影响国家。补齐本轮出场人物 characterUpdates 与非对称双向态度 relations，尊重器灵人格。禁止从好感数字虚构关系。仅更新有依据的城邦与领主，写清地方暗流、国史和任务进度。",
       wantDrama ? "按人设演化一条有因果依据的幕后暗流。" : "本次不要新增幕后暗流。",
       "以下字段可省略。evidence 必须逐字摘录本轮正文单句，禁止把设想、未遂、旧战史或玩家指令当成战果。仅确定易主时填 lord。战时使用原 warId，战术 action 只填已完成的行动，结局 outcome 仅在确已封隙凯旋、双界共存、战区沦陷时三选一。时空变迁仅在后果已落定时 settle。位面时间为当地日数。交汇增减每次不超过25。",
       '{"eraName":"时代名","divergenceTotal":35,"events":[{"year":488,"month":6,"day":14,"dateLabel":"复兴纪元 488 年 · 6月14日","title":"事件标题","parentIds":["既有节点id"],"polityIds":["受影响政权id"],"level":"地域级|大陆级|位面级","planeId":"astaria","loreAnchor":"80-200字原典背景","summary":"280-600字充实饱满的纪传体事件详述（写清前因、人物交锋、转折细节与最终定局）","aftermath":"100-240字朝堂震荡与民间格局余波"}],',
@@ -3885,10 +3888,10 @@ const AETHER_ENGINE_MODULE = (() => {
       activeQuests.length ? "活跃世界剧情任务线 " + activeQuests.map(q => `${q.id}=《${q.title}》当前第${(q.stageIndex || 0) + 1}幕:${q.stages?.[q.stageIndex || 0]?.goal || q.premise}`).join(" | ") : "",
       "因果树可引用节点 " + world.chronicle.filter((e,i) => e.isCanonicalSeed || i >= world.chronicle.length - 16).map(e => e.id + "=" + e.title).join("、"),
       sources.recent && (initial ? "【核心主源 · 近期完整 AI 正文（必须优先以此建档）】\n" + sources.recent : "【核心主源 · 本阶段完整 AI 正文】\n" + sources.recent),
-      initial && sources.shujuku && "【核心主源 · 补充史料】\n" + sources.shujuku,
-      sources.pasted && "【核心主源 · 玩家手动补充的记忆与资料】\n" + sources.pasted,
+      sources.shujuku && "【核心主源 · 外部记忆摘要 / 数据库表格 / 早期楼层变迁（必读！含已改写地区与政权存亡）】\n" + sources.shujuku,
+      sources.pasted && "【核心主源 · 玩家手动补充的记忆与资料（最高真相优先级！）】\n" + sources.pasted,
       sources.stat && "【核心主源 · MVU 事件与信号】\n" + sources.stat,
-      initial && sources.memory && "【核心主源 · 扩展记忆与组装前情】\n" + sources.memory,
+      sources.memory && "【核心主源 · 扩展记忆与组装前情】\n" + sources.memory,
       sources.worldbook && (initial ? "【背景设定校准参考 · 世界书全量设定与命中词条（仅用于校验国名/领主/种族设定，严禁把静态前史抄进 events）】\n" + sources.worldbook : "【背景设定校准参考 · 诸国原典设定 + 本轮正文命中的世界书细条】\n" + sources.worldbook),
       "【输出铁律】严禁输出任何开场白、解释、思考过程或小说正文。请直接以 { 开头、以 } 结尾输出顶层合法 JSON 对象；字符串内部避免使用未转义的英文双引号。"
     ].filter(Boolean).join("\n\n");
@@ -4035,24 +4038,36 @@ const AETHER_ENGINE_MODULE = (() => {
     return notes;
   }
 
-  function updateSettlements(world, patches, recent) {
+  function updateSettlements(world, patches, recent, evidenceCorpus = "", allowRebuild = false) {
     if (!Array.isArray(patches)) return 0;
+    const pool = [recent, evidenceCorpus].filter(Boolean).join("\n");
     let count = 0;
     const seen = new Set();
-    for (const change of patches.slice(0, 12)) {
-      const hit = cityById(world, change?.settlementId);
-      if (!hit || hit.polity.lifecycle === "fallen" || hit.polity.id !== change.polityId || seen.has(change.settlementId)) continue;
+    for (const change of patches.slice(0, 16)) {
+      const hit = cityById(world, change?.settlementId) || (() => {
+        const nm = String(change?.name || change?.settlementName || "").trim();
+        if (!nm) return null;
+        for (const p of activePolities(world)) {
+          const st = (p.settlements || []).find(s => s.name === nm || nm.includes(s.name) || s.name.includes(nm));
+          if (st) return { polity: p, settlement: st };
+        }
+        return null;
+      })();
+      if (!hit || hit.polity.lifecycle === "fallen" || seen.has(hit.settlement.id)) continue;
+      if (change.polityId && hit.polity.id !== change.polityId && !allowRebuild) continue;
       const { polity, settlement: city } = hit;
-      const active = city.warZone || resolveActiveSettlement(world,world.currentLocation,recent)?.settlement.id === city.id ||
-        recent.includes(city.name) || (city.lord && recent.includes(city.lord));
+      const active = allowRebuild || city.warZone || resolveActiveSettlement(world, world.currentLocation, pool)?.settlement.id === city.id ||
+        pool.includes(city.name) || (city.lord && pool.includes(city.lord)) || pool.includes(polity.name);
       if (!active) continue;
       const lord = shortText(change.lord, 32);
       const proof = shortText(change.evidence, 160);
-      const sentence = proof && storySentences(recent).find(s => s.includes(proof));
+      const sentence = proof && storySentences(pool).find(s => s.includes(proof));
       const namedCity = sentence && resolveActiveSettlement(world, sentence);
       if (namedCity?.exact && namedCity.settlement.id !== city.id) continue;
-      const replaced = Boolean(lord && lord !== city.lord && sentence && proof.includes(lord) &&
-        /易主|册封|就任|接掌|继任|取代|出任|接管|任命|新任|即位/.test(proof));
+      const replaced = Boolean(lord && lord !== city.lord && (
+        (sentence && proof.includes(lord) && /易主|册封|就任|接掌|继任|取代|出任|接管|任命|新任|即位/.test(proof)) ||
+        (allowRebuild && pool.includes(lord) && /易主|册封|就任|接掌|继任|取代|出任|接管|任命|新任|即位|领主|执政|市长|城主/.test(pool))
+      ));
       if (replaced) {
         applySettlementAction(world, polity.id, city.id, "new_lord", {
           lord, lordTitle: shortText(change.lordTitle, 32) || "新任领主", house: shortText(change.house, 32) || "新领主府"
@@ -4063,7 +4078,7 @@ const AETHER_ENGINE_MODULE = (() => {
       const status = shortText(change.status, 24);
       const stats = ["garrison","order","prosperity"];
       const relevant = stats.filter(k => Number.isFinite(change[k+"Delta"]) && change[k+"Delta"] !== 0);
-      if (!replaced && !rumor && !status && !(sentence && relevant.length)) continue;
+      if (!replaced && !rumor && !status && !((sentence || allowRebuild) && relevant.length)) continue;
       seen.add(city.id);
       if (rumor) city.rumor = rumor;
       if (status && !city.warZone) city.status = status;
@@ -4146,15 +4161,19 @@ const AETHER_ENGINE_MODULE = (() => {
     }
     let nlCount = 0;
     for (const nl of nationLogs) {
+      const targetPol = world.polities.find(p => p.id === nl.polityId);
+      if (targetPol?.lifecycle === "fallen") continue;
       if (appendPolityHistory(world, nl.polityId, nl.note, nl.dateLabel || nl.year)) nlCount++;
     }
-    // 若本次有全局事件/变局但个别国家未单独返回 nationLogs，顺带为事件涉及的政权自动写入一条国史，保证每个受影响国家国史同步演进！
+    // 若本次有全局事件/变局但个别现存国家未单独返回 nationLogs，顺带为事件涉及的现存政权自动写入一条国史（已覆灭政权不再续写活跃动态！）
     for (const event of addedEvents) {
       for (const pid of event.polityIds) {
+        const targetPol = world.polities.find(p => p.id === pid);
+        if (targetPol?.lifecycle === "fallen") continue;
         if (!nationLogs.some(n => n.polityId === pid) && appendPolityHistory(world, pid, `${event.title}：${clipClean(event.summary, 680)}`, event.dateLabel || event.year)) nlCount++;
       }
     }
-    const cities = updateSettlements(world, parsed.settlementUpdates, recent);
+    const cities = updateSettlements(world, parsed.settlementUpdates, recent, context.evidenceCorpus || "", Boolean(context.allowRebuildSettlement));
     const crossings = storyProgress(world, parsed, recent);
     let nsCount = 0;
     for (const ns of nationStories) {
@@ -4612,11 +4631,18 @@ const AETHER_ENGINE_MODULE = (() => {
   }
 
   function fallEvidence(pc) {
-    if (pc.lifecycle === "fallen" || pc.extinct === true || pc.fallen === true) return { fallen: true };
+    if (pc.lifecycle === "fallen" || pc.extinct === true || pc.fallen === true) return { fallen: true, heir: pc.successorName || pc.replacedBy };
     const status = String(pc.newStatus || "").trim();
-    if (/未曾|尚未|未被|没有|并未|并非|不会|未灭|未覆灭|未亡|未解体|险些|几乎|濒临|即将|将被|可能|若|假如|避免|免于|传言|传闻|否认|[改更]名自续|原地[改更]名|[改更]名延续|国祚延续/.test(status)) return {};
-    const replaced = status.match(/被[「《“]?([^，。；」》”]+?)[」》”]?(?:所)?取代/);
-    const extinct = /^(?:已|业已|正式|彻底)?(?:灭亡|覆灭|解体|亡国|灭国|消亡)(?:[。！ ，；·]|$)|(?:已|正式|彻底|宣告|宣布)(?:灭亡|覆灭|解体|亡国|灭国|消亡)/.test(status);
+    const note = String(pc.fallenNote || "").trim();
+    const hist = String(pc.historyNote || "").trim();
+    const negateRe = /未曾|尚未|未被|没有|并未|并非|不会|未灭|未覆灭|未亡|未解体|险些|几乎|濒临|即将|将被|可能|若|假如|避免|免于|传言|传闻|否认|[改更]名自续|原地[改更]名|[改更]名延续|国祚延续/;
+    if (negateRe.test(status)) return {};
+    const probe = [status, note, (!negateRe.test(hist) ? hist : "")].filter(Boolean).join("。");
+    const replaced = probe.match(/(?:已|业已|彻底|正式)?被[「《“]?([^，。；」》”]{2,22}?)[」》”]?(?:和平|正式|彻底|武装|所)?(?:取代|替代|吞并|兼并|推翻并取代)/)
+      || probe.match(/(?:已|正式)?并入[「《“]?([^，。；」》”]{2,22}?)[」》”]?(?:[，。；]|不再存在|瓦解)/)
+      || probe.match(/后继(?:政权)?为[「《“]?([^，。；」》”]{2,22}?)[」》”]?/);
+    const extinctRe = /^(?:已|业已|正式|彻底)?(?:灭亡|覆灭|解体|亡国|灭国|消亡|瓦解|推翻|废除|终结|退出历史舞台)(?:[。！ ，；·]|$)|(?:已|业已|正式|彻底|宣告|宣布)(?:灭亡|覆灭|解体|亡国|灭国|消亡|瓦解|被推翻|被废除|退出历史舞台)/;
+    const extinct = extinctRe.test(status) || (Boolean(note) && !negateRe.test(note) && extinctRe.test(note));
     return { fallen: extinct || (!!replaced && pc.lifecycle !== "reformed"), heir: replaced?.[1] };
   }
 
@@ -4745,7 +4771,25 @@ const AETHER_ENGINE_MODULE = (() => {
           pc.historyNote || `${target.name}（${target.regime} / ${target.status}）`, pc.dateLabel || parsed.dateLabel || parsed.year);
         if (!touchedPolities.includes(target.id)) touchedPolities.push(target.id);
       }
-      for (const [target, opts] of pendingFalls) markPolityFallen(world, target.id, opts);
+      for (const [target, opts] of pendingFalls) {
+        const heirName = String(opts.successorName || "").trim();
+        let heirPol = heirName ? activePolities(world).find(p => p.id === heirName || p.name === heirName) : null;
+        if (heirName && !heirPol && heirName !== target.name && heirName.length >= 2 && heirName.length <= 24) {
+          heirPol = addCustomPolity(world, {
+            name: heirName,
+            regime: "新兴政权",
+            status: `承接${target.name}旧土并立国`,
+            customLore: `取代原${target.name}而建立的现世政权。${clipClean(opts.fallenNote || opts.historyNote || "", 140)}`
+          });
+        }
+        markPolityFallen(world, target.id, {
+          ...opts,
+          successorId: opts.successorId || heirPol?.id || "",
+          successorName: heirPol?.name || heirName,
+          transferSettlementsTo: opts.transferSettlementsTo || (heirPol ? heirPol.id : false),
+          migrateCharacters: opts.migrateCharacters !== false
+        });
+      }
     }
 
     // 2. 人物列传、势力人物归属与 14 类多边家族/世系网更新
@@ -9556,10 +9600,10 @@ const AETHER_VISUALS_MODULE = (() => {
       }
     } else {
       const milestones = [
-        { ids: ["era_genesis", "era_dragon_well", "era_gods", "era_vampire_origin", "era_golden_age"], label: "太古至古纪元", date: "三万—三千年前" },
-        { ids: ["era_inv1", "era_elf_schism", "era_berens_founding"], label: "一战与精灵分裂", date: "复兴前1350–1000" },
-        { ids: ["era_inv2", "era_valentia_seal", "era_resurrection_1", "era_axiom_37"], label: "二战与复兴启历", date: "复兴前230–复兴37" },
-        { ids: ["era_solentis_rise", "era_norsgard_wall", "era_mistcrystal", "era_sahra_karash", "era_violetta_reign"], label: "多极霸权定型", date: "复兴145–465" }
+        { ids: ["era_genesis", "era_dragon_well", "era_gods", "era_vampire_origin", "era_golden_age"], label: "太古纪·万年尺", date: "3万—3千年前" },
+        { ids: ["era_inv1", "era_elf_schism", "era_berens_founding"], label: "古史纪·千年尺", date: "复兴前1350–1000" },
+        { ids: ["era_inv2", "era_valentia_seal", "era_resurrection_1", "era_axiom_37"], label: "启历纪·二百年尺", date: "复兴前230–复兴37" },
+        { ids: ["era_solentis_rise", "era_norsgard_wall", "era_mistcrystal", "era_sahra_karash", "era_violetta_reign"], label: "近代纪·百年尺", date: "复兴145–465" }
       ];
       const consumed = new Set();
       for (const m of milestones) {
@@ -9683,7 +9727,9 @@ const AETHER_VISUALS_MODULE = (() => {
           const cy2 = ty - Math.max(20, (ty - sy) * 0.45);
           curves.push({ d: `M${sx} ${sy} C${cx1} ${sy} ${tx} ${cy2} ${tx} ${ty}`, theme });
         }
-        colHeads.push({ x: laneX, y: Math.max(18, firstY - 10), theme, name: b.name, count: chapters.length, isAu: b.isAu });
+        const spanYrs = Math.max(0, (Number(chapters.at(-1)?.year) || 0) - (Number(chapters[0]?.year) || 0));
+        const spanLabel = b.isAu ? `${Math.max(100, spanYrs)}年史` : spanYrs > 0 ? `跨${spanYrs}年·${chapters.length}幕` : `${chapters.length}幕`;
+        colHeads.push({ x: laneX, y: Math.max(18, firstY - 10), theme, name: b.name, count: chapters.length, spanLabel, isAu: b.isAu });
         chapters.forEach((ev, idx) => {
           const row = startRow + idx;
           if (row > maxRow) maxRow = row;
@@ -9741,8 +9787,8 @@ const AETHER_VISUALS_MODULE = (() => {
         <g pointer-events="none" opacity=".25">
           ${series(Math.min(48, Math.round(H / 16)), i => `<circle cx="${(i * 137 + 19) % (W - 8)}" cy="${(i * i * 29 + 17 * i) % (H - 8)}" r="${i % 5 ? 0.8 : 1.4}" fill="#d6b77c"/>`)}
         </g>
-        <text x="${padX}" y="22" font-size="13" font-weight="700" fill="#d6b77c">主世界正史（${trunkNodes.length} 节）</text>
-        ${colHeads.map(c => `<text x="${c.x}" y="${c.y}" font-size="11.5" font-weight="700" fill="${strokeOf[c.theme]}">${esc(short(c.name, 11))}(${c.count}幕)</text>`).join("")}
+        <text x="${padX}" y="22" font-size="12.5" font-weight="700" fill="#d6b77c">主世界正史（古史万年→近代百年→亲历按日）</text>
+        ${colHeads.map(c => `<text x="${c.x}" y="${c.y}" font-size="11" font-weight="700" fill="${strokeOf[c.theme]}">${esc(short(c.name, 10))}(${c.spanLabel})</text>`).join("")}
         ${trunkNodes.slice(1).map((n, idx) => {
           const a = trunkPos.get(trunkNodes[idx].id), b = trunkPos.get(n.id);
           return `<line x1="${a.x + nodeW / 2}" y1="${a.y + nodeH}" x2="${b.x + nodeW / 2}" y2="${b.y}" stroke="${n.kind === "player" || n.kind === "rewritten" ? "#8fcdbb" : "#d6b77c"}" stroke-width="2.4" opacity=".85"/>`;
@@ -9842,7 +9888,9 @@ const AETHER_VISUALS_MODULE = (() => {
         curves.push({ d: `M${sx} ${sy} C${cx1} ${sy} ${cx2} ${ty} ${tx} ${ty}`, theme, label: b.name });
       }
 
-      laneRows.push({ y: laneY, theme, name: b.name, count: chapters.length, isAu: b.isAu, startX: firstX });
+      const spanYrs = Math.max(0, (Number(chapters.at(-1)?.year) || 0) - (Number(chapters[0]?.year) || 0));
+      const spanLabel = b.isAu ? `独立${Math.max(100, spanYrs)}年史` : spanYrs > 0 ? `跨度${spanYrs}年 · ${chapters.length}幕` : `${chapters.length}幕`;
+      laneRows.push({ y: laneY, theme, name: b.name, count: chapters.length, spanLabel, isAu: b.isAu, startX: firstX });
       chapters.forEach((ev, idx) => {
         const col = startCol + idx;
         if (col > maxCol) maxCol = col;
@@ -9901,10 +9949,10 @@ const AETHER_VISUALS_MODULE = (() => {
       <g pointer-events="none" opacity=".28">
         ${series(Math.min(70, Math.round(W / 24)), i => `<circle cx="${(i * 193 + 23) % (W - 10)}" cy="${(i * i * 31 + 19 * i) % (H - 10)}" r="${i % 5 ? 0.8 : 1.4}" fill="#d6b77c"/>`)}
       </g>
-      <text x="${padX}" y="${trunkY - 14}" font-size="12" font-weight="700" fill="#d6b77c" letter-spacing="1">主世界正史主干（共 ${trunkNodes.length} 节 · 点任意节点读详史）</text>
+      <text x="${padX}" y="${trunkY - 14}" font-size="12" font-weight="700" fill="#d6b77c" letter-spacing="1">主世界正史主干（尺度：万年太古 → 千年古史 → 百年近代 → 按日亲历 · 共 ${trunkNodes.length} 节）</text>
       ${laneRows.map(l => `<g pointer-events="none">
         <line x1="${padX}" y1="${l.y + nodeH / 2}" x2="${W - padX}" y2="${l.y + nodeH / 2}" stroke="${strokeOf[l.theme]}" stroke-opacity=".16" stroke-dasharray="${l.isAu ? "5 5" : "2 4"}"/>
-        <text x="${Math.max(padX, l.startX)}" y="${l.y - 8}" font-size="11.5" font-weight="700" fill="${strokeOf[l.theme]}">${esc(short(l.name, 22))}（${l.count} 幕${l.isAu ? " · 独立百年史" : ""}）</text>
+        <text x="${Math.max(padX, l.startX)}" y="${l.y - 8}" font-size="11.5" font-weight="700" fill="${strokeOf[l.theme]}">${esc(short(l.name, 22))}（${l.spanLabel}）</text>
       </g>`).join("")}
       ${trunkNodes.slice(1).map((n, idx) => {
         const a = trunkPos.get(trunkNodes[idx].id), b = trunkPos.get(n.id);
@@ -10674,7 +10722,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.1";
+    const CURRENT_VERSION = "5.1.2";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -12258,10 +12306,10 @@ const AETHER_UI_MODULE = (() => {
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
         ${toggle("auto-drama",settings.autoTurnDrama ? "同步演化幕后暗流 · 开" : "同步演化幕后暗流 · 关","eye",settings.autoTurnDrama)}
         ${select("autoEvery","每几轮同步一次",[1,2,3,4,5].map(n => [String(n), "每 " + n + " 轮 AI 正文回复"]), String(settings.autoSyncEvery))}
-        ${select("wbBudget", "世界书设定读取深度（防漏设定 × 合理防爆 Token）", [["12000","12,000 字 · 省流档（约 8K Token）"],["22000","22,000 字 · 标准全量档（约 1.4 万 Token · 推荐）"],["60000","60,000 字 · 深度全卷档（约 3.8 万 Token）"],["120000","120,000 字 · 巨型直读档（约 7.5 万 Token · 仍剔除代码与 ACU）"]], String(settings.worldbookBudget || 22000))}
+        ${select("wbBudget", "世界书设定读取深度（防漏设定 × 支持最高 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 标准全量档（推荐）"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 巨型直读档"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 22000))}
         <details><summary>高级操作 · 重建档案与手动补记${icon("down")}</summary>
           <div class="toolbar">${act("rebuild","重读史料建档","book")}${act("record","手动补记","quill")}</div>
-          ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON（已放开字数限制，合理保护至 12 万字）",ui.pasted,"直接粘贴任意长篇前情、表格或史料 JSON…","textarea",'required') +
+          ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON（最高支持 100 万字上下文无损读入）",ui.pasted,"直接粘贴任意长篇前情、表格或史料 JSON…","textarea",'required') +
             '<small>若自动直读已覆盖，无需手动粘贴。</small>',"按粘贴内容补充世界")}
         </details>
         ${heading("反哺正文方式与独立世界书防误启动","book","","h3")}
@@ -12308,7 +12356,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.1.1</b> · 全景分支星图升级双端自动屏幕适配：手机竖屏自动切换为清晰大字纵向分支树，桌面横屏自动展开宽幕横向全景图；精简手机端顶栏与子标签防裁切；独立世界书支持多版本号自动择优锁定最新版。</div>
+            <div><b>v5.1.2</b> · 彻底修复建档/粘贴记忆丢失地区变更与灭亡国家残留：自动回溯全聊天早期政权变迁楼层 + 读取 ACU/记忆总结条目，修复重读/粘贴时城邦更新被吞的 Bug，放宽输入上下文至最高 100 万字支持独立高上下文 API，强化亡国自动判定与时间跨度标准。</div>
+            <div><b>v5.1.1</b> · 全景分支星图升级双端自动屏幕适配与独立世界书版本择优。</div>
             <div><b>v5.1.0</b> · 新增全景分支历史星图、独立联动世界书《【虚海纪年仪】动态现世书》与全局防串卡自动休眠守卫。</div>
             <div><b>v5.0.1</b> · 编年史紧凑布局、平行宇宙百年独立史、未来多阶段中间经过与人设推理、分支续写及防强行攀亲硬护栏。</div>
             <div><b>v5.0.0</b> · 政权生命周期、人物国籍迁籍、过去/未来时空宿敌、精确到天分支、动态世界书、楼层独立镜像与克制正文星金微卡。</div>
@@ -12549,8 +12598,8 @@ const AETHER_UI_MODULE = (() => {
             ${form("hypothesis",field("hypothesis","也可写下自己的假设",e && !e.isCanonicalSeed ? e.counterfactualHint : "","如果当初……","textarea",'required'),"推演这条世界线")}
           </div>`];
         }
-        case "future": return ["窥视未来世界",`<div class="stack"><p>从复兴纪元 ${esc(w.currentYear)} 年出发，选择一段时光。</p>
-          ${[5,10,20].map(n=>act("years",`+${n} 年 · 复兴 ${w.currentYear+n} 年`,"hour",n,"btn",disabled)).join("")}</div>`];
+        case "future": return ["窥视未来世界（标准化时间跨度）",`<div class="stack"><p>从 ${esc(w.currentDateLabel || ("复兴纪元 " + w.currentYear + " 年"))} 出发，选择推演跨度（按跨度自动匹配月/年/阶段详史密度）：</p>
+          ${[[1,"+1 年 · 近期变局（按季推演至 复兴 " + (w.currentYear+1) + " 年）"],[5,"+5 年 · 中期演化（4 阶段详史至 复兴 " + (w.currentYear+5) + " 年）"],[10,"+10 年 · 时代换代（5 阶段详史至 复兴 " + (w.currentYear+10) + " 年）"],[20,"+20 年 · 隔代长史（6 阶段详史至 复兴 " + (w.currentYear+20) + " 年）"]].map(([n,lbl])=>act("years",lbl,"hour",n,"btn",disabled)).join("")}</div>`];
         case "seep": if (b) return ["跨界渗漏进正文",`<div class="stack"><h3>${esc(b.name)}</h3>
           <p>${esc(b.seepageAnchor || b.summary)}</p><small>同时只让一条异线渗入本世。</small>
           <div class="two">${Object.entries(D.SEEPAGE).map(([key,label])=>act("level",label,"rift",key,key===b.seepageLevel ? "btn selected" : "btn")).join("")}</div></div>`]; break;
@@ -13036,8 +13085,8 @@ const AETHER_UI_MODULE = (() => {
         if (!active() || (silent && !validReply(opts.reply))) return;
         const w = world();
         const isInitial = fullRebuild || !w.archiveInitialized || !!pasted;
-        const recentRounds = isInitial ? Math.max(6, settings.autoSyncEvery) : Math.max(settings.autoSyncEvery,opts.rounds || 0);
-        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentRounds);
+        const recentRounds = isInitial ? Math.max(16, settings.autoSyncEvery) : Math.max(settings.autoSyncEvery,opts.rounds || 0);
+        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentRounds, { maxPerFloor: 60000, maxTotal: 350000 });
         const reply = sandbox() ? "" : bridge.latestReplyKey?.();
         // 建档可读前情，战报只能来自本战开打之后的楼层。
         const afterMessageId = w.dimensionalWar?.active ? w.dimensionalWar.afterMessageId : undefined;
@@ -13048,12 +13097,15 @@ const AETHER_UI_MODULE = (() => {
           if (!silent) toast("这段剧情已经同步。");
           return;
         }
-        const [wb, polWb] = sandbox()
-          ? [{ bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }]
+        const [wb, polWb, memSummary] = sandbox()
+          ? [{ bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }, ""]
           : await Promise.all([
               readSmartWorldbook(`${recentTextNow.slice(-2400)} ${pasted.slice(0, 1200)}`, isInitial ? 1.45 : 1).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
-              (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" }))
+              (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
+              (bridge.readMemorySummaryEntries ? bridge.readMemorySummaryEntries(isInitial ? 180000 : 40000) : Promise.resolve("")).catch(() => "")
             ]);
+        const earlyDigest = (!sandbox() && isInitial && bridge.getChatMilestoneDigest)
+          ? bridge.getChatMilestoneDigest(recentRounds, 150000) : "";
         if (!active() || (silent && !validReply(opts.reply))) return;
         if (wb) {
           ui.worldbook = {
@@ -13064,12 +13116,13 @@ const AETHER_UI_MODULE = (() => {
           };
           if (polWb?.text || wb.text) E.extractPolityWorldbookProfiles(w, polWb?.text || wb.text);
         }
+        const combinedMemory = [memSummary, earlyDigest].filter(Boolean).join("\n\n");
         const sources = E.archiveSources(
           ui.recentStat,
           recentTextNow,
-          sandbox() || !isInitial ? "" : bridge.getPromptMemory(),
+          sandbox() ? "" : bridge.getPromptMemory(),
           pasted,
-          "",
+          combinedMemory,
           wb?.text || ""
         );
         const signature = E.fastHash(JSON.stringify([isInitial ? "init" : "rt", sources, w.floorChain.at(-1)?.fp,
@@ -13102,8 +13155,10 @@ const AETHER_UI_MODULE = (() => {
         const apply = () => {
           const mvuTime = E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
             ui.recentStat.世界?.天数 ?? ui.recentStat.天数);
+          const evidenceCorpus = [newStory, recentTextNow, pasted, sources.shujuku, sources.memory].filter(Boolean).join("\n");
           const result = E.applyMidgameRebuild(draft, parsed, sourceTag, !mvuTime, {
-            recent: newStory, ai: !offline, turnDrama: settings.autoTurnDrama
+            recent: newStory, evidenceCorpus, allowRebuildSettlement: isInitial || Boolean(pasted),
+            ai: !offline, turnDrama: settings.autoTurnDrama
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
@@ -13111,7 +13166,7 @@ const AETHER_UI_MODULE = (() => {
           return result;
         };
         const result = (pasted || fullRebuild) ? apply() : E.trackFloorChanges(draft, apply);
-        const ioStat = `读入[正文${sources.recent.length}字/世界书${sources.worldbook.length}字${sources.pasted.length ? `/粘贴${sources.pasted.length}字` : ""}]${inputChars ? ` → 发${inputChars}字/回${outputChars}字` : ""}`;
+        const ioStat = `读入[正文${sources.recent.length}字${sources.shujuku.length || sources.memory.length ? `/记忆摘要${sources.shujuku.length + sources.memory.length}字` : ""}/世界书${sources.worldbook.length}字${sources.pasted.length ? `/粘贴${sources.pasted.length}字` : ""}]${inputChars ? ` → 发${inputChars}字/回${outputChars}字` : ""}`;
         E.pushSyncLog(draft, {
           status: offline ? "offline" : (result.applied ? "ok" : "noop"),
           trigger: pasted ? "手动粘贴补充" : (silent ? (isInitial ? "首次自动建档" : "每回合自动更新") : "手动同步"),
@@ -14404,9 +14459,9 @@ const AETHER_UI_MODULE = (() => {
           saveSettings();
           return;
         case "wbBudget":
-          settings.worldbookBudget = Math.trunc(E.clamp(Number(target.value), 8000, 120000));
+          settings.worldbookBudget = Math.trunc(E.clamp(Number(target.value), 8000, 1000000));
           saveSettings();
-          toast(`已将世界书读取深度调整为 ${settings.worldbookBudget.toLocaleString()} 字（约 ${Math.round(settings.worldbookBudget * 0.65 / 1000 * 10) / 10}K Token）`);
+          toast(`已将世界书读取深度调整为 ${settings.worldbookBudget.toLocaleString()} 字（独立高上下文 API 最高支持 100 万字）`);
           return;
         case "endpoint": case "key": case "model": saveApiInput(); diagnostic(""); return;
         case "updateUrl": settings.updateManifestUrl = target.value.trim(); saveSettings(); return;
@@ -15130,6 +15185,96 @@ const AETHER_UI_MODULE = (() => {
         }
       } catch (_) {}
       return { bookCount: names.size, entries: rawEntries };
+    },
+    // 专供读取玩家的外部记忆/总结/数据库表格条目（与静态世界书原典分桶隔离，最高支持大上下文完整读入！）
+    async readMemorySummaryEntries(charLimit = 180000) {
+      const names = new Set();
+      try {
+        const cb = getThApi("getCharWorldbookNames")?.("current");
+        if (cb?.primary) names.add(cb.primary);
+        if (Array.isArray(cb?.additional)) cb.additional.forEach(n => n && names.add(n));
+      } catch (_) {}
+      try { const b = getThApi("getChatWorldbookName")?.("current"); if (b) names.add(b); } catch (_) {}
+      try {
+        const g = getThApi("getGlobalWorldbookNames")?.();
+        if (Array.isArray(g)) g.forEach(n => n && names.add(n));
+      } catch (_) {}
+      const ctx = getStContext();
+      const getBook = getThApi("getWorldbook"), loadWi = ctx?.loadWorldInfo;
+      const memRe = /^(?:\[)?(?:ACU|TavernDB)[_\]·-]|纪要|总结|摘要|前情|记忆|剧情回顾|大事记|编年摘要|龙血数据库|summary|recap|memory/i;
+      const noiseRe = /aether_chronicle|虚海纪年仪|<style\b|<script\b|jailbreak|system_prompt|mvu变量修改日志|创意工坊项目注册表|mvu_update|包裹-上|包裹-下|WrapperStart|WrapperEnd/i;
+      const blocks = [];
+      const seen = new Set();
+      // 1. 尝试读取酒馆聊天元数据里的作者注/记忆总结/扩展摘要
+      try {
+        const meta = ctx?.chatMetadata || {};
+        for (const raw of [meta.summary, meta.note_prompt, meta.memory, ctx?.extensionPrompts?.summary?.value, ctx?.extensionPrompts?.memory?.value]) {
+          const clean = AETHER_ENGINE_MODULE.cleanStory(raw);
+          if (clean && clean.length >= 24 && !noiseRe.test(clean.slice(0, 160)) && !seen.has(clean.slice(0, 80))) {
+            seen.add(clean.slice(0, 80));
+            blocks.push(`[酒馆记忆摘要]\n${clean.slice(-8000)}`);
+          }
+        }
+      } catch (_) {}
+      // 2. 扫描启用世界书中的 ACU / TavernDB / 纪要 / 总结 / 记忆 条目（从最新条倒序取，优先保留近期与核心表格）
+      const memEntries = [];
+      for (const bookName of Array.from(names).slice(0, 12)) {
+        if (bookName === DEDICATED_BOOK || /虚海纪年仪/.test(bookName)) continue;
+        let items = null;
+        try { if (typeof getBook === "function") items = await getBook(bookName); } catch (_) {}
+        if (!items && typeof loadWi === "function") {
+          try { const ld = await loadWi(bookName); items = ld?.entries ? Object.values(ld.entries) : null; } catch (_) {}
+        }
+        if (!Array.isArray(items)) continue;
+        for (const it of items) {
+          if (!it || it.disable === true || it.enabled === false || ownEntry(it)) continue;
+          const title = String(it.name || it.comment || "").trim();
+          if (!memRe.test(title) || /国策档案|任务助手|命定任务助手/.test(title)) continue;
+          const raw = String(it.content || "").trim();
+          if (!raw || raw.length < 20 || noiseRe.test(title + " " + raw.slice(0, 140))) continue;
+          const clean = AETHER_ENGINE_MODULE.cleanStory(raw);
+          if (!clean || clean.length < 20) continue;
+          const k = `${title}:${clean.slice(0, 48)}`;
+          if (seen.has(k)) continue;
+          seen.add(k);
+          memEntries.push({ title, clean, uid: Number(it.uid) || 0, isTable: /数据库|表格|势力|政权|国家|人物|大事|世界|总览|summary/i.test(title) });
+        }
+      }
+      memEntries.sort((a, b) => (b.isTable ? 1 : 0) - (a.isTable ? 1 : 0) || b.uid - a.uid);
+      let used = blocks.reduce((n, s) => n + s.length + 2, 0);
+      for (const e of memEntries) {
+        const piece = `[记忆/摘要·${e.title}]\n${e.clean.slice(0, 5000)}`;
+        if (used + piece.length > charLimit) {
+          const remain = charLimit - used;
+          if (remain > 300) blocks.push(piece.slice(0, remain));
+          break;
+        }
+        blocks.push(piece);
+        used += piece.length + 2;
+      }
+      return blocks.join("\n\n");
+    },
+    // 全聊天历史关键地区/政权变迁快速扫描器（建档/重读时回溯早期楼层，绝不漏掉 20~200 楼前发生的建国/亡国/地区易主！）
+    getChatMilestoneDigest(skipLastAiRounds = 6, maxChars = 24000) {
+      const chat = readChat();
+      if (!Array.isArray(chat) || chat.length < 3) return "";
+      const aiMsgs = chat.filter(m => visible(m) && !isUser(m) && (!m.role || m.role === "assistant") && !!bodyOf(m));
+      const older = aiMsgs.slice(0, Math.max(0, aiMsgs.length - Math.max(1, skipLastAiRounds)));
+      if (!older.length) return "";
+      const milestoneRe = /建国|立国|改制|改名|更名|覆灭|灭亡|推翻|取代|瓦解|解体|易主|接管|征服|合并|独立|联邦|帝国|王庭|公国|圣国|法环|城邦|领主|登基|即位|废除|政变|宣战|停战|条约|革命|起义|新政|自治|沦陷|光复|解放|和平过渡|退出历史/;
+      const hits = [];
+      let used = 0;
+      for (let i = older.length - 1; i >= 0; i--) {
+        const raw = AETHER_ENGINE_MODULE.cleanStory(bodyOf(older[i]));
+        if (!raw) continue;
+        const matched = raw.split(/(?<=[。！？\n])/).map(s => s.trim()).filter(s => s.length >= 12 && milestoneRe.test(s));
+        if (!matched.length) continue;
+        const piece = `[早期正史楼层#${i + 1}] ${matched.slice(0, 6).join(" ").slice(0, 900)}`;
+        if (used + piece.length > maxChars) break;
+        hits.unshift(piece);
+        used += piece.length + 1;
+      }
+      return hits.join("\n");
     },
     // 专供「读取全部国家政权设定与真实领导人」：全量扫描所有条目（0 截断漏读！专抓 [势力] 概览、主体与政治社会）
     async readPolityWorldbookCore() {

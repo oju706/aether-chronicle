@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.1" && verJson.tag === "v5.1.1" && E.compareSemver("5.1.2", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.2" && verJson.tag === "v5.1.2" && E.compareSemver("5.1.3", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.1" && bundled.includes('CURRENT_VERSION = "5.1.1"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.2" && bundled.includes('CURRENT_VERSION = "5.1.2"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1050,12 +1050,12 @@ const dedicatedHost = mockTavern({ autoCheckUpdate: false }, true, () => {}, ({ 
     Mvu: { getMvuData: stat, events: { VARIABLE_UPDATE_STARTED: "mvu_start", VARIABLE_UPDATE_ENDED: "mvu_end" }, isDuringExtraAnalysis: () => false },
     getVariables: stat,
     updateVariablesWith: (fn, opt) => { const next = fn(stat(opt)); floors.set(opt.message_id, next); return next; },
-    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.1"] }),
+    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.2"] }),
     getChatWorldbookName: () => "",
     getGlobalWorldbookNames: () => [],
-    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.1" ? dedicatedEntries : primaryOrig,
+    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.2" ? dedicatedEntries : primaryOrig,
     updateWorldbookWith: async (name, fn) => {
-      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.1", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
+      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.2", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
       dedicatedEntries = await fn(dedicatedEntries);
       return dedicatedEntries;
     },
@@ -1094,4 +1094,66 @@ assert(foreignWrites === 0 && foreignInjects === 0 && foreignBookEdits === 0 && 
 foreignHost.win.__aetherChronicleDispose();
 
 console.log("[PASS] 13. 一屏全景分支星图 SVG、独立联动世界书零触碰原卡主书与切他卡自动静默休眠防误启动");
-console.log("\nALL 13 v5.1.0 VERIFICATION SUITES PASSED!");
+
+// ===== 14. 彻底修复记忆/摘要读取 + 早期楼层地区变更 + 粘贴建档不吞城邦更新 + 自然语境亡国自动归档 =====
+const w14 = world41();
+const pastedMem = "复兴488年7月8日，精灵王庭旧派已被阿斯塔利亚自由联邦和平取代，卢泰西亚由新任执政官薇尔丹·澜星接管并宣布减税开放港口。";
+E.applyMidgameRebuild(w14, {
+  events: [{ year: 488, month: 7, day: 8, dateLabel: "复兴纪元 488 年 · 7月8日", title: "阿斯塔利亚自由联邦和平取代精灵王庭", summary: pastedMem, polityIds: ["lusentia"] }],
+  polityChanges: [
+    { id: "lusentia", newStatus: "旧派王庭已被阿斯塔利亚自由联邦和平取代", fallenNote: "精灵王庭彻底瓦解退出历史舞台" }
+  ],
+  nationLogs: [
+    { polityId: "lusentia", note: "这条发给已覆灭国家的旧日志必须被拦截，不得当作现存政权续写。" }
+  ],
+  settlementUpdates: [
+    { name: "卢泰西亚", status: "自由联邦新都", lord: "薇尔丹·澜星", rumor: "星心广场与弦星区商铺全面恢复烟火气息。" }
+  ]
+}, "手动补充", false, { recent: "", evidenceCorpus: pastedMem, allowRebuildSettlement: true, ai: true });
+const oldElf14 = w14.polities.find(p => p.id === "lusentia");
+const newFed14 = w14.polities.find(p => p.name === "阿斯塔利亚自由联邦");
+assert(oldElf14.lifecycle === "fallen" && newFed14 && newFed14.lifecycle === "active", "自然语境「已被和平取代」自动标记精灵王庭覆灭并自动建档后继国阿斯塔利亚自由联邦");
+assert(newFed14.settlements.some(s => s.name.includes("卢泰西亚") && s.lord === "薇尔丹·澜星" && s.status === "自由联邦新都"), "手动粘贴/重读建档时 recent 为空不再吞掉地区/城邦变更，卢泰西亚正确移交并更新新领主与状态");
+assert(!oldElf14.historyChain.some(h => h.includes("必须被拦截")), "已覆灭政权不再接收活跃 nationLogs");
+
+// 14B. 宿主层验证：ACU/记忆总结条目 + 20 楼前的早期地区变迁楼层都能被 syncArchive 完整读入发送给 AI！
+let capturedInitPrompt = "";
+const memHost = mockTavern({ autoCheckUpdate: false }, false, () => {}, ({ helper, st, chat, store }) => {
+  store.delete(E.STORAGE_PREFIX + st.chatId);
+  chat.length = 0;
+  chat.push({ is_user: true, mes: "开局" });
+  chat.push({ is_user: false, mes: "复兴488年7月8日，精灵王庭已被阿斯塔利亚自由联邦和平取代，白焰港正式划归自由联邦自治。" });
+  for (let i = 0; i < 20; i++) {
+    chat.push({ is_user: true, mes: "日常逛街第" + i + "次" });
+    chat.push({ is_user: false, mes: "你在集市买了一杯麦酒，海风温和，今天风平浪静。第" + i + "轮。" });
+  }
+  const wbWithMem = [
+    { uid: 1, name: "[势力][精灵王庭]总览", enabled: true, content: "原典精灵王庭设定背景。" },
+    { uid: 99, name: "ACU_剧情总结_政局表格", enabled: true, content: "【最新记忆摘要】精灵王庭已覆灭，由阿斯塔利亚自由联邦取代并接管白焰港与卢泰西亚。" }
+  ];
+  Object.assign(helper, {
+    getCharWorldbookNames: () => ({ primary: "命定之诗主书", additional: [] }),
+    getChatWorldbookName: () => "",
+    getGlobalWorldbookNames: () => [],
+    getWorldbook: async () => wbWithMem,
+    generateRaw: async cfg => {
+      capturedInitPrompt = cfg.ordered_prompts.map(p => p.content).join("\n");
+      return JSON.stringify({
+        events: [{ year: 488, month: 7, day: 8, dateLabel: "复兴纪元 488 年 · 7月8日", title: "自由联邦建立", summary: "自由联邦和平取代精灵王庭。" }],
+        polityChanges: [{ id: "lusentia", lifecycle: "fallen", successorName: "阿斯塔利亚自由联邦", fallenNote: "旧王庭被自由联邦取代" }]
+      });
+    }
+  });
+});
+await memHost.flush();
+memHost.click("rebuild");
+await memHost.flush();
+assert(capturedInitPrompt.includes("ACU_剧情总结_政局表格") && capturedInitPrompt.includes("早期正史楼层#1") && capturedInitPrompt.includes("阿斯塔利亚自由联邦"),
+  "建档/重读完整读入 ACU 记忆总结与 12 轮前的早期地区变迁楼层，绝不再因只看最后6轮而遗忘历史变更");
+assert(memHost.saved().polities.find(p => p.id === "lusentia").lifecycle === "fallen" &&
+  memHost.saved().polities.some(p => p.name === "阿斯塔利亚自由联邦" && p.lifecycle === "active"),
+  "完整链路同步后已覆灭旧国成功归档、新政权成功激活");
+memHost.win.__aetherChronicleDispose();
+
+console.log("[PASS] 14. 记忆摘要与早期楼层回溯、粘贴/重读地区变更生效、自然语境亡国自动归档与跨度标准");
+console.log("\nALL 14 v5.1.2 VERIFICATION SUITES PASSED!");

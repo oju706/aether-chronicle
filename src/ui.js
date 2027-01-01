@@ -718,7 +718,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.1";
+    const CURRENT_VERSION = "5.1.2";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -2302,10 +2302,10 @@ const AETHER_UI_MODULE = (() => {
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
         ${toggle("auto-drama",settings.autoTurnDrama ? "同步演化幕后暗流 · 开" : "同步演化幕后暗流 · 关","eye",settings.autoTurnDrama)}
         ${select("autoEvery","每几轮同步一次",[1,2,3,4,5].map(n => [String(n), "每 " + n + " 轮 AI 正文回复"]), String(settings.autoSyncEvery))}
-        ${select("wbBudget", "世界书设定读取深度（防漏设定 × 合理防爆 Token）", [["12000","12,000 字 · 省流档（约 8K Token）"],["22000","22,000 字 · 标准全量档（约 1.4 万 Token · 推荐）"],["60000","60,000 字 · 深度全卷档（约 3.8 万 Token）"],["120000","120,000 字 · 巨型直读档（约 7.5 万 Token · 仍剔除代码与 ACU）"]], String(settings.worldbookBudget || 22000))}
+        ${select("wbBudget", "世界书设定读取深度（防漏设定 × 支持最高 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 标准全量档（推荐）"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 巨型直读档"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 22000))}
         <details><summary>高级操作 · 重建档案与手动补记${icon("down")}</summary>
           <div class="toolbar">${act("rebuild","重读史料建档","book")}${act("record","手动补记","quill")}</div>
-          ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON（已放开字数限制，合理保护至 12 万字）",ui.pasted,"直接粘贴任意长篇前情、表格或史料 JSON…","textarea",'required') +
+          ${form("paste",field("paste","已有前情、表格、摘要或史料 JSON（最高支持 100 万字上下文无损读入）",ui.pasted,"直接粘贴任意长篇前情、表格或史料 JSON…","textarea",'required') +
             '<small>若自动直读已覆盖，无需手动粘贴。</small>',"按粘贴内容补充世界")}
         </details>
         ${heading("反哺正文方式与独立世界书防误启动","book","","h3")}
@@ -2352,7 +2352,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v5.1.1</b> · 全景分支星图升级双端自动屏幕适配：手机竖屏自动切换为清晰大字纵向分支树，桌面横屏自动展开宽幕横向全景图；精简手机端顶栏与子标签防裁切；独立世界书支持多版本号自动择优锁定最新版。</div>
+            <div><b>v5.1.2</b> · 彻底修复建档/粘贴记忆丢失地区变更与灭亡国家残留：自动回溯全聊天早期政权变迁楼层 + 读取 ACU/记忆总结条目，修复重读/粘贴时城邦更新被吞的 Bug，放宽输入上下文至最高 100 万字支持独立高上下文 API，强化亡国自动判定与时间跨度标准。</div>
+            <div><b>v5.1.1</b> · 全景分支星图升级双端自动屏幕适配与独立世界书版本择优。</div>
             <div><b>v5.1.0</b> · 新增全景分支历史星图、独立联动世界书《【虚海纪年仪】动态现世书》与全局防串卡自动休眠守卫。</div>
             <div><b>v5.0.1</b> · 编年史紧凑布局、平行宇宙百年独立史、未来多阶段中间经过与人设推理、分支续写及防强行攀亲硬护栏。</div>
             <div><b>v5.0.0</b> · 政权生命周期、人物国籍迁籍、过去/未来时空宿敌、精确到天分支、动态世界书、楼层独立镜像与克制正文星金微卡。</div>
@@ -2593,8 +2594,8 @@ const AETHER_UI_MODULE = (() => {
             ${form("hypothesis",field("hypothesis","也可写下自己的假设",e && !e.isCanonicalSeed ? e.counterfactualHint : "","如果当初……","textarea",'required'),"推演这条世界线")}
           </div>`];
         }
-        case "future": return ["窥视未来世界",`<div class="stack"><p>从复兴纪元 ${esc(w.currentYear)} 年出发，选择一段时光。</p>
-          ${[5,10,20].map(n=>act("years",`+${n} 年 · 复兴 ${w.currentYear+n} 年`,"hour",n,"btn",disabled)).join("")}</div>`];
+        case "future": return ["窥视未来世界（标准化时间跨度）",`<div class="stack"><p>从 ${esc(w.currentDateLabel || ("复兴纪元 " + w.currentYear + " 年"))} 出发，选择推演跨度（按跨度自动匹配月/年/阶段详史密度）：</p>
+          ${[[1,"+1 年 · 近期变局（按季推演至 复兴 " + (w.currentYear+1) + " 年）"],[5,"+5 年 · 中期演化（4 阶段详史至 复兴 " + (w.currentYear+5) + " 年）"],[10,"+10 年 · 时代换代（5 阶段详史至 复兴 " + (w.currentYear+10) + " 年）"],[20,"+20 年 · 隔代长史（6 阶段详史至 复兴 " + (w.currentYear+20) + " 年）"]].map(([n,lbl])=>act("years",lbl,"hour",n,"btn",disabled)).join("")}</div>`];
         case "seep": if (b) return ["跨界渗漏进正文",`<div class="stack"><h3>${esc(b.name)}</h3>
           <p>${esc(b.seepageAnchor || b.summary)}</p><small>同时只让一条异线渗入本世。</small>
           <div class="two">${Object.entries(D.SEEPAGE).map(([key,label])=>act("level",label,"rift",key,key===b.seepageLevel ? "btn selected" : "btn")).join("")}</div></div>`]; break;
@@ -3080,8 +3081,8 @@ const AETHER_UI_MODULE = (() => {
         if (!active() || (silent && !validReply(opts.reply))) return;
         const w = world();
         const isInitial = fullRebuild || !w.archiveInitialized || !!pasted;
-        const recentRounds = isInitial ? Math.max(6, settings.autoSyncEvery) : Math.max(settings.autoSyncEvery,opts.rounds || 0);
-        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentRounds);
+        const recentRounds = isInitial ? Math.max(16, settings.autoSyncEvery) : Math.max(settings.autoSyncEvery,opts.rounds || 0);
+        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentRounds, { maxPerFloor: 60000, maxTotal: 350000 });
         const reply = sandbox() ? "" : bridge.latestReplyKey?.();
         // 建档可读前情，战报只能来自本战开打之后的楼层。
         const afterMessageId = w.dimensionalWar?.active ? w.dimensionalWar.afterMessageId : undefined;
@@ -3092,12 +3093,15 @@ const AETHER_UI_MODULE = (() => {
           if (!silent) toast("这段剧情已经同步。");
           return;
         }
-        const [wb, polWb] = sandbox()
-          ? [{ bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }]
+        const [wb, polWb, memSummary] = sandbox()
+          ? [{ bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }, ""]
           : await Promise.all([
               readSmartWorldbook(`${recentTextNow.slice(-2400)} ${pasted.slice(0, 1200)}`, isInitial ? 1.45 : 1).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
-              (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" }))
+              (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
+              (bridge.readMemorySummaryEntries ? bridge.readMemorySummaryEntries(isInitial ? 180000 : 40000) : Promise.resolve("")).catch(() => "")
             ]);
+        const earlyDigest = (!sandbox() && isInitial && bridge.getChatMilestoneDigest)
+          ? bridge.getChatMilestoneDigest(recentRounds, 150000) : "";
         if (!active() || (silent && !validReply(opts.reply))) return;
         if (wb) {
           ui.worldbook = {
@@ -3108,12 +3112,13 @@ const AETHER_UI_MODULE = (() => {
           };
           if (polWb?.text || wb.text) E.extractPolityWorldbookProfiles(w, polWb?.text || wb.text);
         }
+        const combinedMemory = [memSummary, earlyDigest].filter(Boolean).join("\n\n");
         const sources = E.archiveSources(
           ui.recentStat,
           recentTextNow,
-          sandbox() || !isInitial ? "" : bridge.getPromptMemory(),
+          sandbox() ? "" : bridge.getPromptMemory(),
           pasted,
-          "",
+          combinedMemory,
           wb?.text || ""
         );
         const signature = E.fastHash(JSON.stringify([isInitial ? "init" : "rt", sources, w.floorChain.at(-1)?.fp,
@@ -3146,8 +3151,10 @@ const AETHER_UI_MODULE = (() => {
         const apply = () => {
           const mvuTime = E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
             ui.recentStat.世界?.天数 ?? ui.recentStat.天数);
+          const evidenceCorpus = [newStory, recentTextNow, pasted, sources.shujuku, sources.memory].filter(Boolean).join("\n");
           const result = E.applyMidgameRebuild(draft, parsed, sourceTag, !mvuTime, {
-            recent: newStory, ai: !offline, turnDrama: settings.autoTurnDrama
+            recent: newStory, evidenceCorpus, allowRebuildSettlement: isInitial || Boolean(pasted),
+            ai: !offline, turnDrama: settings.autoTurnDrama
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
@@ -3155,7 +3162,7 @@ const AETHER_UI_MODULE = (() => {
           return result;
         };
         const result = (pasted || fullRebuild) ? apply() : E.trackFloorChanges(draft, apply);
-        const ioStat = `读入[正文${sources.recent.length}字/世界书${sources.worldbook.length}字${sources.pasted.length ? `/粘贴${sources.pasted.length}字` : ""}]${inputChars ? ` → 发${inputChars}字/回${outputChars}字` : ""}`;
+        const ioStat = `读入[正文${sources.recent.length}字${sources.shujuku.length || sources.memory.length ? `/记忆摘要${sources.shujuku.length + sources.memory.length}字` : ""}/世界书${sources.worldbook.length}字${sources.pasted.length ? `/粘贴${sources.pasted.length}字` : ""}]${inputChars ? ` → 发${inputChars}字/回${outputChars}字` : ""}`;
         E.pushSyncLog(draft, {
           status: offline ? "offline" : (result.applied ? "ok" : "noop"),
           trigger: pasted ? "手动粘贴补充" : (silent ? (isInitial ? "首次自动建档" : "每回合自动更新") : "手动同步"),
@@ -4448,9 +4455,9 @@ const AETHER_UI_MODULE = (() => {
           saveSettings();
           return;
         case "wbBudget":
-          settings.worldbookBudget = Math.trunc(E.clamp(Number(target.value), 8000, 120000));
+          settings.worldbookBudget = Math.trunc(E.clamp(Number(target.value), 8000, 1000000));
           saveSettings();
-          toast(`已将世界书读取深度调整为 ${settings.worldbookBudget.toLocaleString()} 字（约 ${Math.round(settings.worldbookBudget * 0.65 / 1000 * 10) / 10}K Token）`);
+          toast(`已将世界书读取深度调整为 ${settings.worldbookBudget.toLocaleString()} 字（独立高上下文 API 最高支持 100 万字）`);
           return;
         case "endpoint": case "key": case "model": saveApiInput(); diagnostic(""); return;
         case "updateUrl": settings.updateManifestUrl = target.value.trim(); saveSettings(); return;

@@ -1937,7 +1937,7 @@ const AETHER_ENGINE_MODULE = (() => {
       .replace(/<[^>\n]{1,200}>/g, " ").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim();
   }
 
-  function collectPromptMemory(payload, limit = 6000) {
+  function collectPromptMemory(payload, limit = 120000) {
     const messages = Array.isArray(payload) ? payload : payload?.chat || payload?.messages || payload?.prompt;
     if (!Array.isArray(messages) || payload?.dryRun) return "";
     const memory = [], dialogue = [], seen = new Set();
@@ -1983,12 +1983,12 @@ const AETHER_ENGINE_MODULE = (() => {
     const player = statData.主角 || statData.玩家;
     const playerFact = player && [player.姓名, player.生命层级, player.登神长阶?.神国?.名称].filter(Boolean).join("·");
     return {
-      stat: [playerFact, story.join("，"), signals.join("，")].filter(Boolean).join("\n").slice(-6000),
-      worldbook: cleanStory(worldbook).slice(0, 120000),
-      shujuku: cleanStory(shujuku).slice(0, 60000),
-      recent: cleanStory(recent).slice(-80000),
-      memory: cleanStory(memory).slice(0, 30000),
-      pasted: cleanStory(pasted).slice(0, 120000)
+      stat: [playerFact, story.join("，"), signals.join("，")].filter(Boolean).join("\n").slice(-20000),
+      worldbook: cleanStory(worldbook).slice(0, 350000),
+      shujuku: cleanStory(shujuku).slice(0, 350000),
+      recent: cleanStory(recent).slice(-350000),
+      memory: cleanStory(memory).slice(0, 150000),
+      pasted: cleanStory(pasted).slice(0, 500000)
     };
   }
 
@@ -2007,7 +2007,10 @@ const AETHER_ENGINE_MODULE = (() => {
         ? `【首次全量建档阶段】请严格以「玩家亲历正文 / 记忆前情 / MVU / 手动补充」为唯一事实主源，以「世界书原典」为背景与人物设定校准，完整重建当前世界格局、编年史、国家动态、人物立体双向关系网与家国故事。${maxEventsHint}。`
         : "【每回合全自动追更】以本阶段完整 AI 正文为准，一次返回有依据的增量。日常没有变化可返回 {\"hasMajorChange\":false}。",
       "【详史写作要求】有充足史料时，summary 建议 280–600 字，交代起因、关键行动与结果。材料简短时保留原有篇幅，禁止为凑字数虚构对话、心理活动、领主或前史。尽量标出精确月日（dateLabel 如「复兴纪元 488 年 · 6月14日」，附 month 与 day 整数）。nationLogs 仅记录涉事国家确有依据的变动。只返回顶层纯 JSON 对象，缺项用空数组。",
-      "事件 parentIds 引用已有节点 ID，polityIds 仅列受影响国家。补齐本轮出场人物 characterUpdates 与非对称双向态度 relations，尊重器灵人格。禁止从好感数字虚构关系。仅更新在场城邦与领主，写清地方暗流、国史和任务进度。",
+      "【地区变迁与政权存亡必检铁律（重中之重）】请逐一核对【核心主源：近期正文 / 记忆摘要与数据库 / 早期楼层 / 玩家粘贴】中是否发生过地区易主、改制建国或原典国家覆灭：",
+      "- 若某个地区/城邦发生改名、易主、自治或格局大变，必须写入 `settlementUpdates` 与 `polityChanges`，严禁忽略玩家已改写的地区！",
+      "- 若某个原典国家（如精灵王庭等）已在剧情中灭亡、瓦解、被推翻或被新政权取代，**必须**为旧国家输出 `{\"id\":\"旧国id\",\"lifecycle\":\"fallen\",\"successorName\":\"新国名\",\"transferSettlementsTo\":\"新国id\",\"fallenNote\":\"覆灭经过\"}`，并另起一项为新政权建档；严禁继续把已灭亡国家当作现存国家写进 `nationLogs`！",
+      "事件 parentIds 引用已有节点 ID，polityIds 仅列受影响国家。补齐本轮出场人物 characterUpdates 与非对称双向态度 relations，尊重器灵人格。禁止从好感数字虚构关系。仅更新有依据的城邦与领主，写清地方暗流、国史和任务进度。",
       wantDrama ? "按人设演化一条有因果依据的幕后暗流。" : "本次不要新增幕后暗流。",
       "以下字段可省略。evidence 必须逐字摘录本轮正文单句，禁止把设想、未遂、旧战史或玩家指令当成战果。仅确定易主时填 lord。战时使用原 warId，战术 action 只填已完成的行动，结局 outcome 仅在确已封隙凯旋、双界共存、战区沦陷时三选一。时空变迁仅在后果已落定时 settle。位面时间为当地日数。交汇增减每次不超过25。",
       '{"eraName":"时代名","divergenceTotal":35,"events":[{"year":488,"month":6,"day":14,"dateLabel":"复兴纪元 488 年 · 6月14日","title":"事件标题","parentIds":["既有节点id"],"polityIds":["受影响政权id"],"level":"地域级|大陆级|位面级","planeId":"astaria","loreAnchor":"80-200字原典背景","summary":"280-600字充实饱满的纪传体事件详述（写清前因、人物交锋、转折细节与最终定局）","aftermath":"100-240字朝堂震荡与民间格局余波"}],',
@@ -2037,10 +2040,10 @@ const AETHER_ENGINE_MODULE = (() => {
       activeQuests.length ? "活跃世界剧情任务线 " + activeQuests.map(q => `${q.id}=《${q.title}》当前第${(q.stageIndex || 0) + 1}幕:${q.stages?.[q.stageIndex || 0]?.goal || q.premise}`).join(" | ") : "",
       "因果树可引用节点 " + world.chronicle.filter((e,i) => e.isCanonicalSeed || i >= world.chronicle.length - 16).map(e => e.id + "=" + e.title).join("、"),
       sources.recent && (initial ? "【核心主源 · 近期完整 AI 正文（必须优先以此建档）】\n" + sources.recent : "【核心主源 · 本阶段完整 AI 正文】\n" + sources.recent),
-      initial && sources.shujuku && "【核心主源 · 补充史料】\n" + sources.shujuku,
-      sources.pasted && "【核心主源 · 玩家手动补充的记忆与资料】\n" + sources.pasted,
+      sources.shujuku && "【核心主源 · 外部记忆摘要 / 数据库表格 / 早期楼层变迁（必读！含已改写地区与政权存亡）】\n" + sources.shujuku,
+      sources.pasted && "【核心主源 · 玩家手动补充的记忆与资料（最高真相优先级！）】\n" + sources.pasted,
       sources.stat && "【核心主源 · MVU 事件与信号】\n" + sources.stat,
-      initial && sources.memory && "【核心主源 · 扩展记忆与组装前情】\n" + sources.memory,
+      sources.memory && "【核心主源 · 扩展记忆与组装前情】\n" + sources.memory,
       sources.worldbook && (initial ? "【背景设定校准参考 · 世界书全量设定与命中词条（仅用于校验国名/领主/种族设定，严禁把静态前史抄进 events）】\n" + sources.worldbook : "【背景设定校准参考 · 诸国原典设定 + 本轮正文命中的世界书细条】\n" + sources.worldbook),
       "【输出铁律】严禁输出任何开场白、解释、思考过程或小说正文。请直接以 { 开头、以 } 结尾输出顶层合法 JSON 对象；字符串内部避免使用未转义的英文双引号。"
     ].filter(Boolean).join("\n\n");
@@ -2187,24 +2190,36 @@ const AETHER_ENGINE_MODULE = (() => {
     return notes;
   }
 
-  function updateSettlements(world, patches, recent) {
+  function updateSettlements(world, patches, recent, evidenceCorpus = "", allowRebuild = false) {
     if (!Array.isArray(patches)) return 0;
+    const pool = [recent, evidenceCorpus].filter(Boolean).join("\n");
     let count = 0;
     const seen = new Set();
-    for (const change of patches.slice(0, 12)) {
-      const hit = cityById(world, change?.settlementId);
-      if (!hit || hit.polity.lifecycle === "fallen" || hit.polity.id !== change.polityId || seen.has(change.settlementId)) continue;
+    for (const change of patches.slice(0, 16)) {
+      const hit = cityById(world, change?.settlementId) || (() => {
+        const nm = String(change?.name || change?.settlementName || "").trim();
+        if (!nm) return null;
+        for (const p of activePolities(world)) {
+          const st = (p.settlements || []).find(s => s.name === nm || nm.includes(s.name) || s.name.includes(nm));
+          if (st) return { polity: p, settlement: st };
+        }
+        return null;
+      })();
+      if (!hit || hit.polity.lifecycle === "fallen" || seen.has(hit.settlement.id)) continue;
+      if (change.polityId && hit.polity.id !== change.polityId && !allowRebuild) continue;
       const { polity, settlement: city } = hit;
-      const active = city.warZone || resolveActiveSettlement(world,world.currentLocation,recent)?.settlement.id === city.id ||
-        recent.includes(city.name) || (city.lord && recent.includes(city.lord));
+      const active = allowRebuild || city.warZone || resolveActiveSettlement(world, world.currentLocation, pool)?.settlement.id === city.id ||
+        pool.includes(city.name) || (city.lord && pool.includes(city.lord)) || pool.includes(polity.name);
       if (!active) continue;
       const lord = shortText(change.lord, 32);
       const proof = shortText(change.evidence, 160);
-      const sentence = proof && storySentences(recent).find(s => s.includes(proof));
+      const sentence = proof && storySentences(pool).find(s => s.includes(proof));
       const namedCity = sentence && resolveActiveSettlement(world, sentence);
       if (namedCity?.exact && namedCity.settlement.id !== city.id) continue;
-      const replaced = Boolean(lord && lord !== city.lord && sentence && proof.includes(lord) &&
-        /易主|册封|就任|接掌|继任|取代|出任|接管|任命|新任|即位/.test(proof));
+      const replaced = Boolean(lord && lord !== city.lord && (
+        (sentence && proof.includes(lord) && /易主|册封|就任|接掌|继任|取代|出任|接管|任命|新任|即位/.test(proof)) ||
+        (allowRebuild && pool.includes(lord) && /易主|册封|就任|接掌|继任|取代|出任|接管|任命|新任|即位|领主|执政|市长|城主/.test(pool))
+      ));
       if (replaced) {
         applySettlementAction(world, polity.id, city.id, "new_lord", {
           lord, lordTitle: shortText(change.lordTitle, 32) || "新任领主", house: shortText(change.house, 32) || "新领主府"
@@ -2215,7 +2230,7 @@ const AETHER_ENGINE_MODULE = (() => {
       const status = shortText(change.status, 24);
       const stats = ["garrison","order","prosperity"];
       const relevant = stats.filter(k => Number.isFinite(change[k+"Delta"]) && change[k+"Delta"] !== 0);
-      if (!replaced && !rumor && !status && !(sentence && relevant.length)) continue;
+      if (!replaced && !rumor && !status && !((sentence || allowRebuild) && relevant.length)) continue;
       seen.add(city.id);
       if (rumor) city.rumor = rumor;
       if (status && !city.warZone) city.status = status;
@@ -2298,15 +2313,19 @@ const AETHER_ENGINE_MODULE = (() => {
     }
     let nlCount = 0;
     for (const nl of nationLogs) {
+      const targetPol = world.polities.find(p => p.id === nl.polityId);
+      if (targetPol?.lifecycle === "fallen") continue;
       if (appendPolityHistory(world, nl.polityId, nl.note, nl.dateLabel || nl.year)) nlCount++;
     }
-    // 若本次有全局事件/变局但个别国家未单独返回 nationLogs，顺带为事件涉及的政权自动写入一条国史，保证每个受影响国家国史同步演进！
+    // 若本次有全局事件/变局但个别现存国家未单独返回 nationLogs，顺带为事件涉及的现存政权自动写入一条国史（已覆灭政权不再续写活跃动态！）
     for (const event of addedEvents) {
       for (const pid of event.polityIds) {
+        const targetPol = world.polities.find(p => p.id === pid);
+        if (targetPol?.lifecycle === "fallen") continue;
         if (!nationLogs.some(n => n.polityId === pid) && appendPolityHistory(world, pid, `${event.title}：${clipClean(event.summary, 680)}`, event.dateLabel || event.year)) nlCount++;
       }
     }
-    const cities = updateSettlements(world, parsed.settlementUpdates, recent);
+    const cities = updateSettlements(world, parsed.settlementUpdates, recent, context.evidenceCorpus || "", Boolean(context.allowRebuildSettlement));
     const crossings = storyProgress(world, parsed, recent);
     let nsCount = 0;
     for (const ns of nationStories) {
@@ -2764,11 +2783,18 @@ const AETHER_ENGINE_MODULE = (() => {
   }
 
   function fallEvidence(pc) {
-    if (pc.lifecycle === "fallen" || pc.extinct === true || pc.fallen === true) return { fallen: true };
+    if (pc.lifecycle === "fallen" || pc.extinct === true || pc.fallen === true) return { fallen: true, heir: pc.successorName || pc.replacedBy };
     const status = String(pc.newStatus || "").trim();
-    if (/未曾|尚未|未被|没有|并未|并非|不会|未灭|未覆灭|未亡|未解体|险些|几乎|濒临|即将|将被|可能|若|假如|避免|免于|传言|传闻|否认|[改更]名自续|原地[改更]名|[改更]名延续|国祚延续/.test(status)) return {};
-    const replaced = status.match(/被[「《“]?([^，。；」》”]+?)[」》”]?(?:所)?取代/);
-    const extinct = /^(?:已|业已|正式|彻底)?(?:灭亡|覆灭|解体|亡国|灭国|消亡)(?:[。！ ，；·]|$)|(?:已|正式|彻底|宣告|宣布)(?:灭亡|覆灭|解体|亡国|灭国|消亡)/.test(status);
+    const note = String(pc.fallenNote || "").trim();
+    const hist = String(pc.historyNote || "").trim();
+    const negateRe = /未曾|尚未|未被|没有|并未|并非|不会|未灭|未覆灭|未亡|未解体|险些|几乎|濒临|即将|将被|可能|若|假如|避免|免于|传言|传闻|否认|[改更]名自续|原地[改更]名|[改更]名延续|国祚延续/;
+    if (negateRe.test(status)) return {};
+    const probe = [status, note, (!negateRe.test(hist) ? hist : "")].filter(Boolean).join("。");
+    const replaced = probe.match(/(?:已|业已|彻底|正式)?被[「《“]?([^，。；」》”]{2,22}?)[」》”]?(?:和平|正式|彻底|武装|所)?(?:取代|替代|吞并|兼并|推翻并取代)/)
+      || probe.match(/(?:已|正式)?并入[「《“]?([^，。；」》”]{2,22}?)[」》”]?(?:[，。；]|不再存在|瓦解)/)
+      || probe.match(/后继(?:政权)?为[「《“]?([^，。；」》”]{2,22}?)[」》”]?/);
+    const extinctRe = /^(?:已|业已|正式|彻底)?(?:灭亡|覆灭|解体|亡国|灭国|消亡|瓦解|推翻|废除|终结|退出历史舞台)(?:[。！ ，；·]|$)|(?:已|业已|正式|彻底|宣告|宣布)(?:灭亡|覆灭|解体|亡国|灭国|消亡|瓦解|被推翻|被废除|退出历史舞台)/;
+    const extinct = extinctRe.test(status) || (Boolean(note) && !negateRe.test(note) && extinctRe.test(note));
     return { fallen: extinct || (!!replaced && pc.lifecycle !== "reformed"), heir: replaced?.[1] };
   }
 
@@ -2897,7 +2923,25 @@ const AETHER_ENGINE_MODULE = (() => {
           pc.historyNote || `${target.name}（${target.regime} / ${target.status}）`, pc.dateLabel || parsed.dateLabel || parsed.year);
         if (!touchedPolities.includes(target.id)) touchedPolities.push(target.id);
       }
-      for (const [target, opts] of pendingFalls) markPolityFallen(world, target.id, opts);
+      for (const [target, opts] of pendingFalls) {
+        const heirName = String(opts.successorName || "").trim();
+        let heirPol = heirName ? activePolities(world).find(p => p.id === heirName || p.name === heirName) : null;
+        if (heirName && !heirPol && heirName !== target.name && heirName.length >= 2 && heirName.length <= 24) {
+          heirPol = addCustomPolity(world, {
+            name: heirName,
+            regime: "新兴政权",
+            status: `承接${target.name}旧土并立国`,
+            customLore: `取代原${target.name}而建立的现世政权。${clipClean(opts.fallenNote || opts.historyNote || "", 140)}`
+          });
+        }
+        markPolityFallen(world, target.id, {
+          ...opts,
+          successorId: opts.successorId || heirPol?.id || "",
+          successorName: heirPol?.name || heirName,
+          transferSettlementsTo: opts.transferSettlementsTo || (heirPol ? heirPol.id : false),
+          migrateCharacters: opts.migrateCharacters !== false
+        });
+      }
     }
 
     // 2. 人物列传、势力人物归属与 14 类多边家族/世系网更新
