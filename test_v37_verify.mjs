@@ -124,7 +124,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "3.8.6" && verJson.tag === "v3.8.6" && E.compareSemver("3.9.0", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "3.9.0" && verJson.tag === "v3.9.0" && E.compareSemver("3.9.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -149,4 +149,41 @@ const polOnly = E.selectWorldbookBuckets(fakeEntries, { mode: "polity_only", cha
 assert(polOnly.text.includes("维奥莱塔·马克西姆·奥古斯塔") && !polOnly.text.includes("纪要-001"), "分桶扫描器彻底隔离 ACU 纪要洪峰，100% 保底命中势力核心词条");
 console.log("[PASS] 6. 原典 10 大势力真实统治者对齐 + 分桶世界书扫描器抗 ACU 挤占校验全通关");
 
-console.log("\nALL 5 v3.7 VERIFICATION SUITES PASSED!");
+// 7. v3.9.0 全新体验与信息密度专项验收（18条千年详史 + 零机械好感复读 + 有意识器灵完整视角 + 扩写详史引擎）
+assert(D.OFFICIAL_PREHISTORY.length >= 16, `原典千年编年史应扩充至 16+ 条，实测=${D.OFFICIAL_PREHISTORY.length}`);
+assert(D.OFFICIAL_PREHISTORY.every(e => (e.summary || "").length >= 130 && e.loreAnchor && e.aftermath), "每条原典千年史都具备 130+ 字详史、原典对照与格局余波");
+// 验证老存档（仅有旧 5 条原典 + 1 条玩家正史）经 sanitizeWorldData 自动无损补齐 18 条原典并保留玩家正史！
+const oldSave = D.createFreshWorldState("old_v38_save");
+oldSave.chronicle = [
+  { id: "era_genesis", year: -30000, title: "旧版短条", views: { official: "很短" }, isCanonicalSeed: true },
+  { id: "ev_custom_player", year: 489, title: "玩家亲历自定义史诗", summary: "绝不能被覆盖！", isCanonicalSeed: false }
+];
+E.sanitizeWorldData(oldSave);
+assert(oldSave.chronicle.length === D.OFFICIAL_PREHISTORY.length + 1, `老存档应无损补全为 ${D.OFFICIAL_PREHISTORY.length + 1} 条，实测=${oldSave.chronicle.length}`);
+assert(oldSave.chronicle.some(e => e.id === "ev_custom_player" && e.summary === "绝不能被覆盖！"), "老存档玩家亲历正史 100% 完好保留");
+assert(oldSave.chronicle.find(e => e.id === "era_genesis").summary.length >= 130, "老存档旧短原典自动无损升级为长篇详史");
+// 验证彻底告别「以「好感 18」看待对方」且尊重有意识兵器（器灵）作为正式人物保留完整视角与情感态度！
+const mvWorld = D.createFreshWorldState("mvu_v39_test");
+E.syncFromMvuStatData(mvWorld, {
+  世界: { 时间: "复兴纪元488年5月", 当前地点: "珍珠湾" },
+  主角: { 姓名: "旅者" },
+  关系列表: {
+    "塞蕾娜·韦尔": { 好感度: 18, 身份: "韦尔本家长房女家主", 种族: "人类", 生命层级: "第四层级", 性格: "精明算计、重利益守契约", 能力: "海渊算盘、潮汐魔导", 心情: "饶有兴致", 当前位置: "珍珠湾商会", 在场: true },
+    "星冕巨舟·曦凤裁决": { 好感度: -80, 身份: "精灵王庭凤凰王宫廷直辖遗产 / 古代最终战略兵器", 种族: "物灵", 生命层级: "第六层级", 性格: "高傲冷峻、恪守王庭古训", 印象: "将你视作擅闯古律的危险异数" }
+  }
+}, 10, "fp_v39");
+const pView = E.getCharacterPerspectiveRelations(mvWorld, "player");
+assert(pView.length === 2, `主角视角应有 2 位人物（含器灵），实测=${pView.length}`);
+const serenaRel = pView.find(r => r.otherName === "塞蕾娜·韦尔");
+const shipRel = pView.find(r => r.otherName === "星冕巨舟·曦凤裁决");
+assert(serenaRel && !serenaRel.myView.includes("以「好感") && !serenaRel.theirView.includes("以「好感"), "彻底消除机械复读「以好感看待对方」");
+assert(serenaRel.favorTone === "warm" && serenaRel.otherAbilities.includes("海渊算盘") && serenaRel.otherMood === "饶有兴致", "高密度 MVU 特质/能力/心境/色彩语义全到位");
+assert(shipRel && shipRel.otherEntity === true && shipRel.favorTone === "hostile" && shipRel.theirView.includes("危险异数"), "有意识兵器保留正式人物档案、敌对语义红标与真实主观印象");
+// 切换到星冕巨舟视角依然完整可用！
+const shipPov = E.getCharacterPerspectiveRelations(mvWorld, shipRel.otherId);
+assert(shipPov.length === 1 && shipPov[0].otherId === "player" && shipPov[0].myView.includes("危险异数"), "有意识器灵完全支持切换 TA 视角查看其眼中的主角");
+const expandP = E.buildExpandEventPrompts(mvWorld, D.OFFICIAL_PREHISTORY[0], "");
+assert(expandP.systemPrompt.includes("240-400字") && expandP.userPrompt.includes("诸神开辟阿斯塔利亚"), "AI 扩写详史引擎提示词完备");
+console.log(`[PASS] 7. v3.9.0 专项验收（${D.OFFICIAL_PREHISTORY.length}条千年详史 + 老存档无损升级 + 零机械好感复读 + 器灵完整视角 + AI扩写详史）全通关`);
+
+console.log("\nALL 7 v3.9.0 VERIFICATION SUITES PASSED!");

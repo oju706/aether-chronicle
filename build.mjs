@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "3.8.6";
+const VERSION = "3.9.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG}：按设置「每 N 轮更新」严格完整读取最新 N 轮 AI 正文（跳过玩家输入、取消 360 字截断尾巴），同步解除 archiveSources 的 10000/6400 字隐性截断。`,
+  notes: `${TAG}：全面体验与信息量重塑——18条横跨三万年原典纪传体编年史+AI扩写详史、告别机械好感复读与色彩语义徽章、遵循原典物灵/器灵设定保留完整人物视角、App级分段子标签与手机端安全顶底栏修复。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
