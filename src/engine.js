@@ -5276,12 +5276,17 @@ const AETHER_ENGINE_MODULE = (() => {
     if (!Array.isArray(entries) || !entries.length) {
       return { entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
     }
-    const mode = opts.mode || "balanced"; // "polity_only" | "balanced"
+    const mode = opts.mode || "balanced"; // "polity_only" | "triggered" | "balanced"
     const charLimit = clamp(Number(opts.charLimit) || 22000, 4000, 1000000);
     const focusText = String(opts.focusText || "");
 
     const isAcu = e => /TavernDB-ACU|ACU-CustomExport/i.test(e.title);
-    const isGiantCosmicOrSys = e => /\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表|\[本体\]\[变量\]|\[本体\]\[命定系统\]|\[本体\]\[控制\]|\[本体\]\[快捷功能\]/.test(e.title || "") || (charLimit < 250000 && e.content.length > 15000 && !/\[势力\]|\[角色\]|\[人物\]/.test(e.title || ""));
+    const isCombatOrSysRule = e => {
+      const t = String(e.title || "");
+      if (/\[角色\]|\[人物\]|\[NPC\]|\[势力\]\[|人物志|角色档案/i.test(t)) return false;
+      return /战斗系统|战斗规则|战斗判定|战斗流程|伤害计算|战力判定|技能系统|法术系统|属性系统|数值系统|装备系统|物品系统|货币系统|经济系统|商城系统|抽卡|状态栏|输出格式|变量格式|变量规则|更新规则|思维链|CoT|MVU规则|系统说明|玩法说明|操作指南|判定规则|检定规则|骰子判定|好感规则|好感度计算|经验值|升级规则|地图规则|时间规则|规则说明|快捷指令|\[本体\]\[(?:变量|命定系统|控制|快捷功能|规则|系统|战斗|状态栏|界面|提示词)\]|\[系统\]|\[规则\]|\[战斗\]|\[数值\]/i.test(t);
+    };
+    const isGiantCosmicOrSys = e => isCombatOrSysRule(e) || /\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表/.test(e.title || "") || (charLimit < 250000 && e.content.length > 15000 && !/\[势力\]|\[角色\]|\[人物\]/.test(e.title || ""));
     const acuNum = e => {
       const m = String(e.title || "").match(/(\d+)\s*$/);
       return m ? parseInt(m[1], 10) : 0;
@@ -5346,6 +5351,13 @@ const AETHER_ENGINE_MODULE = (() => {
     for (const e of entries) {
       if (!e || !e.content) continue;
       if (isAcu(e)) { acuEntries.push(e); continue; }
+      if (isCombatOrSysRule(e)) continue;
+      if (mode === "triggered") {
+        const mScore = focusMatchScore(e);
+        if (mScore > 0) { localMatched.push({ ...e, _mScore: mScore + (isCharOrHouse(e) ? 35 : 0) }); continue; }
+        if (isPolityCore(e) && /势力概览|总览/i.test(e.title || "")) { polityCore.push(e); continue; }
+        continue;
+      }
       if (isPolityCore(e)) { polityCore.push(e); continue; }
       if (mode === "polity_only") continue;
       const mScore = focusMatchScore(e);
@@ -5393,6 +5405,12 @@ const AETHER_ENGINE_MODULE = (() => {
     if (mode === "polity_only") {
       takeBucket(polityCore, charLimit, 2400, "polity");
       return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount: 0, chars: used, text: out.join("\n\n") };
+    }
+    if (mode === "triggered") {
+      const perHit = charLimit >= 80000 ? 4500 : 2200;
+      takeBucket(localMatched, Math.floor(charLimit * 0.85), perHit, "match");
+      takeBucket(polityCore, charLimit - used, 2200, "polity");
+      return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount, chars: used, text: out.join("\n\n") };
     }
 
     // 自适应五桶配额 + 全量兜底回补（支持 12K 省流档直至 100 万字满载档，绝不漏读任何角色/国家/历史设定！）

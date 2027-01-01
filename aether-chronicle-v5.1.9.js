@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.1.8
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.1.9
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -7124,12 +7124,17 @@ const AETHER_ENGINE_MODULE = (() => {
     if (!Array.isArray(entries) || !entries.length) {
       return { entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
     }
-    const mode = opts.mode || "balanced"; // "polity_only" | "balanced"
+    const mode = opts.mode || "balanced"; // "polity_only" | "triggered" | "balanced"
     const charLimit = clamp(Number(opts.charLimit) || 22000, 4000, 1000000);
     const focusText = String(opts.focusText || "");
 
     const isAcu = e => /TavernDB-ACU|ACU-CustomExport/i.test(e.title);
-    const isGiantCosmicOrSys = e => /\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表|\[本体\]\[变量\]|\[本体\]\[命定系统\]|\[本体\]\[控制\]|\[本体\]\[快捷功能\]/.test(e.title || "") || (charLimit < 250000 && e.content.length > 15000 && !/\[势力\]|\[角色\]|\[人物\]/.test(e.title || ""));
+    const isCombatOrSysRule = e => {
+      const t = String(e.title || "");
+      if (/\[角色\]|\[人物\]|\[NPC\]|\[势力\]\[|人物志|角色档案/i.test(t)) return false;
+      return /战斗系统|战斗规则|战斗判定|战斗流程|伤害计算|战力判定|技能系统|法术系统|属性系统|数值系统|装备系统|物品系统|货币系统|经济系统|商城系统|抽卡|状态栏|输出格式|变量格式|变量规则|更新规则|思维链|CoT|MVU规则|系统说明|玩法说明|操作指南|判定规则|检定规则|骰子判定|好感规则|好感度计算|经验值|升级规则|地图规则|时间规则|规则说明|快捷指令|\[本体\]\[(?:变量|命定系统|控制|快捷功能|规则|系统|战斗|状态栏|界面|提示词)\]|\[系统\]|\[规则\]|\[战斗\]|\[数值\]/i.test(t);
+    };
+    const isGiantCosmicOrSys = e => isCombatOrSysRule(e) || /\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表/.test(e.title || "") || (charLimit < 250000 && e.content.length > 15000 && !/\[势力\]|\[角色\]|\[人物\]/.test(e.title || ""));
     const acuNum = e => {
       const m = String(e.title || "").match(/(\d+)\s*$/);
       return m ? parseInt(m[1], 10) : 0;
@@ -7194,6 +7199,13 @@ const AETHER_ENGINE_MODULE = (() => {
     for (const e of entries) {
       if (!e || !e.content) continue;
       if (isAcu(e)) { acuEntries.push(e); continue; }
+      if (isCombatOrSysRule(e)) continue;
+      if (mode === "triggered") {
+        const mScore = focusMatchScore(e);
+        if (mScore > 0) { localMatched.push({ ...e, _mScore: mScore + (isCharOrHouse(e) ? 35 : 0) }); continue; }
+        if (isPolityCore(e) && /势力概览|总览/i.test(e.title || "")) { polityCore.push(e); continue; }
+        continue;
+      }
       if (isPolityCore(e)) { polityCore.push(e); continue; }
       if (mode === "polity_only") continue;
       const mScore = focusMatchScore(e);
@@ -7241,6 +7253,12 @@ const AETHER_ENGINE_MODULE = (() => {
     if (mode === "polity_only") {
       takeBucket(polityCore, charLimit, 2400, "polity");
       return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount: 0, chars: used, text: out.join("\n\n") };
+    }
+    if (mode === "triggered") {
+      const perHit = charLimit >= 80000 ? 4500 : 2200;
+      takeBucket(localMatched, Math.floor(charLimit * 0.85), perHit, "match");
+      takeBucket(polityCore, charLimit - used, 2200, "polity");
+      return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount, chars: used, text: out.join("\n\n") };
     }
 
     // 自适应五桶配额 + 全量兜底回补（支持 12K 省流档直至 100 万字满载档，绝不漏读任何角色/国家/历史设定！）
@@ -11105,7 +11123,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.8";
+    const CURRENT_VERSION = "5.1.9";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -13446,21 +13464,23 @@ const AETHER_UI_MODULE = (() => {
         if (!disposed && id === task) busy("");
       }
     }
-    async function readSmartWorldbook(extraFocus = "", scale = 1, minFloor = 0) {
+    async function readSmartWorldbook(extraFocus = "", scale = 1, minFloor = 0, mode = "balanced") {
       if (sandbox() || !bridge.readActiveWorldbooks) return { bookCount:0, entryCount:0, scannedCount:0, polityCount:0, matchedCount:0, chars:0, text:"" };
       const w = world();
       const rawBudget = Number(settings.worldbookBudget) || 120000;
       const baseBudget = minFloor > 0 && rawBudget >= 22000 ? Math.max(rawBudget, minFloor) : rawBudget;
-      const limit = E.clamp(Math.round(baseBudget * scale), 8000, 1000000);
+      const limit = mode === "triggered"
+        ? E.clamp(Math.round(Math.min(baseBudget, 120000) * scale), 8000, 160000)
+        : E.clamp(Math.round(baseBudget * scale), 8000, 1000000);
       const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 6000 }) : "";
-      // 把全部已知角色（含未在场角色！）+ 全部政权名/领导人/城邦名都送入匹配池，确保全部角色与国家设定 100% 读全！
+      // triggered 模式按正文关键词精准触发 + 全部已知角色正常识别；balanced 模式全量读取全部角色与国家设定
       const knownCharNames = Object.values(w.characters || {}).filter(c => c && c.id !== "player" && c.name).slice(0, 100).map(c => c.name);
-      const polityNames = (w.polities || []).map(p => p.name).filter(Boolean);
-      const leaderNames = (w.polities || []).flatMap(p => (p.leaders || []).map(l => l.name)).filter(Boolean);
-      const focusArr = [w.currentLocation || "", ...polityNames, ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""].filter(Boolean);
+      const polityNames = mode === "triggered" ? [] : (w.polities || []).map(p => p.name).filter(Boolean);
+      const leaderNames = mode === "triggered" ? [] : (w.polities || []).flatMap(p => (p.leaders || []).map(l => l.name)).filter(Boolean);
+      const focusArr = [w.currentLocation || "", ...polityNames, ...knownCharNames, ...leaderNames, recentTxt.slice(-2400), extraFocus || ""].filter(Boolean);
       const focusText = focusArr.join(" ");
       const wb = bridge.readCharacterWorldbookCore
-        ? await bridge.readCharacterWorldbookCore(focusArr, limit)
+        ? await bridge.readCharacterWorldbookCore(focusArr, limit, mode)
         : await bridge.readActiveWorldbooks(limit, focusText);
       if (wb) {
         if (wb.text && E.extractCharacterWorldbookProfiles) E.extractCharacterWorldbookProfiles(w, wb.text);
@@ -13560,15 +13580,21 @@ const AETHER_UI_MODULE = (() => {
           if (!silent) toast("这段剧情已经同步。");
           return;
         }
-        const [wb, polWb, memSummary] = sandbox()
-          ? [{ bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }, ""]
-          : await Promise.all([
-              readSmartWorldbook(`${recentTextNow.slice(-2400)} ${pasted.slice(0, 1200)}`, isInitial ? 1.45 : 1).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
-              (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
-              (bridge.readMemorySummaryEntries ? bridge.readMemorySummaryEntries(isInitial ? 180000 : 40000) : Promise.resolve("")).catch(() => "")
-            ]);
         const earlyDigest = (!sandbox() && isInitial && bridge.getChatMilestoneDigest)
-          ? bridge.getChatMilestoneDigest(recentRounds, 150000) : "";
+          ? bridge.getChatMilestoneDigest(recentRounds, 120000) : "";
+        const [memSummary, polWb] = sandbox()
+          ? ["", { bookCount:0, entryCount:0, text:"" }]
+          : await Promise.all([
+              (bridge.readMemorySummaryEntries ? bridge.readMemorySummaryEntries(isInitial ? 120000 : 30000) : Promise.resolve("")).catch(() => ""),
+              (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" }))
+            ]);
+        // 按正文/摘要/早期楼层实际触发的关键词精准读取世界书（自动屏蔽战斗/数值/规则条目，且角色依旧 100% 正常识别！）
+        const triggerCorpus = isInitial
+          ? [recentTextNow.slice(-36000), memSummary.slice(0, 18000), earlyDigest.slice(0, 18000), pasted.slice(0, 12000)].filter(Boolean).join(" ")
+          : [newStory || recentTextNow.slice(-6000), pasted.slice(0, 4000)].filter(Boolean).join(" ");
+        const wb = sandbox()
+          ? { bookCount:0, entryCount:0, text:"" }
+          : await readSmartWorldbook(triggerCorpus, isInitial ? 0.75 : 0.25, 0, "triggered").catch(() => ({ bookCount:0, entryCount:0, text:"" }));
         if (!active() || (silent && !validReply(opts.reply))) return;
         if (wb) {
           ui.worldbook = {
@@ -13580,10 +13606,12 @@ const AETHER_UI_MODULE = (() => {
           if (polWb?.text || wb.text) E.extractPolityWorldbookProfiles(w, polWb?.text || wb.text);
         }
         const combinedMemory = [memSummary, earlyDigest].filter(Boolean).join("\n\n");
+        // 去重：当已直读近期正文/世界书/记忆摘要时，不再重复塞入酒馆上一轮组装前情（避免同一份内容发两遍暴涨至 500K！）
+        const dedupedPromptMem = sandbox() || recentTextNow.length > 200 ? "" : String(bridge.getPromptMemory() || "").slice(0, 18000);
         const sources = E.archiveSources(
           ui.recentStat,
           recentTextNow,
-          sandbox() ? "" : bridge.getPromptMemory(),
+          dedupedPromptMem,
           pasted,
           combinedMemory,
           wb?.text || ""
@@ -15806,21 +15834,23 @@ const AETHER_UI_MODULE = (() => {
       const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 120000 });
       return { bookCount, ...picked };
     },
-    // 专供「直读角色卡设定 + 全库未触发角色与全部国家词条」（防世界书已有设定的角色/国家 OOC！）
-    async readCharacterWorldbookCore(targetNames = [], charLimit = 240000) {
+    // 专供「直读角色卡设定 + 全库未触发角色与全部国家词条」（支持 balanced 全卷 / triggered 精准按正文触发，均自动屏蔽战斗/数值规则）
+    async readCharacterWorldbookCore(targetNames = [], charLimit = 240000, mode = "balanced") {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
       const blocks = [];
-      try {
-        const ctx = getStContext();
-        const ch = ctx?.characters?.[ctx?.characterId];
-        const cardDesc = AETHER_ENGINE_MODULE.cleanStory([ch?.description, ch?.personality, ch?.scenario].filter(Boolean).join("\n"));
-        if (cardDesc && cardDesc.length >= 20) {
-          blocks.push(`[世界书·角色卡本体 / ${ch?.name || "角色设定"}]\n${cardDesc.slice(0, 40000)}`);
-        }
-      } catch (_) {}
+      if (mode !== "triggered") {
+        try {
+          const ctx = getStContext();
+          const ch = ctx?.characters?.[ctx?.characterId];
+          const cardDesc = AETHER_ENGINE_MODULE.cleanStory([ch?.description, ch?.personality, ch?.scenario].filter(Boolean).join("\n"));
+          if (cardDesc && cardDesc.length >= 20) {
+            blocks.push(`[世界书·角色卡本体 / ${ch?.name || "角色设定"}]\n${cardDesc.slice(0, 40000)}`);
+          }
+        } catch (_) {}
+      }
       const focusText = Array.isArray(targetNames) ? targetNames.filter(Boolean).join(" ") : String(targetNames || "");
       const picked = entries.length
-        ? AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "balanced", charLimit: Math.max(40000, charLimit), focusText })
+        ? AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode, charLimit: Math.max(mode === "triggered" ? 12000 : 40000, charLimit), focusText })
         : { entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
       const text = [...blocks, picked.text].filter(Boolean).join("\n\n");
       return { bookCount, ...picked, chars: text.length, text };

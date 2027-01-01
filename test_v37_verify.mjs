@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "5.1.8" && verJson.tag === "v5.1.8" && E.compareSemver("5.1.9", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "5.1.9" && verJson.tag === "v5.1.9" && E.compareSemver("5.1.10", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v5.1.8" && bundled.includes('CURRENT_VERSION = "5.1.8"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v5.1.9" && bundled.includes('CURRENT_VERSION = "5.1.9"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1061,12 +1061,12 @@ const dedicatedHost = mockTavern({ autoCheckUpdate: false }, true, () => {}, ({ 
     Mvu: { getMvuData: stat, events: { VARIABLE_UPDATE_STARTED: "mvu_start", VARIABLE_UPDATE_ENDED: "mvu_end" }, isDuringExtraAnalysis: () => false },
     getVariables: stat,
     updateVariablesWith: (fn, opt) => { const next = fn(stat(opt)); floors.set(opt.message_id, next); return next; },
-    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.8"] }),
+    getCharWorldbookNames: () => ({ primary: "命定之诗原卡主书", additional: ["世界书-虚海纪年仪-动态联动书-v5.1.0", "世界书-虚海纪年仪-动态联动书-v5.1.9"] }),
     getChatWorldbookName: () => "",
     getGlobalWorldbookNames: () => [],
-    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.8" ? dedicatedEntries : primaryOrig,
+    getWorldbook: async name => name === "世界书-虚海纪年仪-动态联动书-v5.1.9" ? dedicatedEntries : primaryOrig,
     updateWorldbookWith: async (name, fn) => {
-      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.8", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
+      assert(name === "世界书-虚海纪年仪-动态联动书-v5.1.9", "多版本独立世界书同时绑定时自动择优锁定最新版，且严禁修改原卡主书，实测目标=" + name);
       dedicatedEntries = await fn(dedicatedEntries);
       return dedicatedEntries;
     },
@@ -1328,5 +1328,18 @@ await rbHost.flush();
 assert(rbHost.saved().temporalAdversaries.length === 0, "即便酒馆漏发 message_deleted 事件，打开面板时也能瞬间检测到楼层漂移并自动回滚到上一楼");
 rbHost.win.__aetherChronicleDispose();
 
-console.log("[PASS] 17. 删除楼层精准回滚到上一楼状态（40层楼层镜像 + 本机楼层快照环双保险 + 防抖与漂移兜底）");
-console.log("\nALL 17 v5.1.8 VERIFICATION SUITES PASSED!");
+// 17B. 验证 triggered 模式按正文关键词精准触发 + 自动屏蔽战斗系统/数值规则 + 角色依旧 100% 正常识别
+const mixSysEntries = [
+  { bookName: "命定主书", title: "[系统]战斗系统与伤害计算规则", keys: ["战斗", "白焰港"], constant: true, content: "伤害 = 攻击 * 1.5 - 防御，掷骰子判定命中。" },
+  { bookName: "命定主书", title: "输出格式与状态栏规则", keys: ["状态栏"], constant: true, content: "每回合末尾必须输出 YAML 状态栏模板。" },
+  { bookName: "命定主书", title: "[角色]艾莉希雅·温德米尔", keys: ["艾莉希雅"], constant: false, content: "姓名：艾莉希雅·温德米尔\n性格：外冷内柔的冰霜龙裔。" },
+  { bookName: "命定主书", title: "[地点]白焰港贸易区", keys: ["白焰港"], constant: false, content: "白焰港是自由联邦的重要深水商港。" },
+  { bookName: "命定主书", title: "[地点]遥远未涉足的荒漠村落", keys: ["荒漠村"], constant: false, content: "一处本轮正文完全未提及的偏远小村。" }
+];
+const trigRes = E.selectWorldbookBuckets(mixSysEntries, { mode: "triggered", charLimit: 30000, focusText: "主角今天在白焰港见到了艾莉希雅，准备商议港口事务。" });
+assert(trigRes.text.includes("艾莉希雅·温德米尔") && trigRes.text.includes("白焰港贸易区") &&
+  !trigRes.text.includes("伤害计算规则") && !trigRes.text.includes("输出格式与状态栏规则") && !trigRes.text.includes("荒漠村落"),
+  "triggered 精准模式完整触发正文提及的角色与地点，自动屏蔽战斗系统/状态栏规则与未提及无关词条");
+
+console.log("[PASS] 17. 删除楼层精准回滚到上一楼状态 + 按关键词精准触发与屏蔽战斗系统瘦身");
+console.log("\nALL 17 v5.1.9 VERIFICATION SUITES PASSED!");

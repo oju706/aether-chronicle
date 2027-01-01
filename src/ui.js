@@ -769,7 +769,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.1.8";
+    const CURRENT_VERSION = "5.1.9";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -3110,21 +3110,23 @@ const AETHER_UI_MODULE = (() => {
         if (!disposed && id === task) busy("");
       }
     }
-    async function readSmartWorldbook(extraFocus = "", scale = 1, minFloor = 0) {
+    async function readSmartWorldbook(extraFocus = "", scale = 1, minFloor = 0, mode = "balanced") {
       if (sandbox() || !bridge.readActiveWorldbooks) return { bookCount:0, entryCount:0, scannedCount:0, polityCount:0, matchedCount:0, chars:0, text:"" };
       const w = world();
       const rawBudget = Number(settings.worldbookBudget) || 120000;
       const baseBudget = minFloor > 0 && rawBudget >= 22000 ? Math.max(rawBudget, minFloor) : rawBudget;
-      const limit = E.clamp(Math.round(baseBudget * scale), 8000, 1000000);
+      const limit = mode === "triggered"
+        ? E.clamp(Math.round(Math.min(baseBudget, 120000) * scale), 8000, 160000)
+        : E.clamp(Math.round(baseBudget * scale), 8000, 1000000);
       const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 6000 }) : "";
-      // 把全部已知角色（含未在场角色！）+ 全部政权名/领导人/城邦名都送入匹配池，确保全部角色与国家设定 100% 读全！
+      // triggered 模式按正文关键词精准触发 + 全部已知角色正常识别；balanced 模式全量读取全部角色与国家设定
       const knownCharNames = Object.values(w.characters || {}).filter(c => c && c.id !== "player" && c.name).slice(0, 100).map(c => c.name);
-      const polityNames = (w.polities || []).map(p => p.name).filter(Boolean);
-      const leaderNames = (w.polities || []).flatMap(p => (p.leaders || []).map(l => l.name)).filter(Boolean);
-      const focusArr = [w.currentLocation || "", ...polityNames, ...knownCharNames, ...leaderNames, recentTxt.slice(-1800), extraFocus || ""].filter(Boolean);
+      const polityNames = mode === "triggered" ? [] : (w.polities || []).map(p => p.name).filter(Boolean);
+      const leaderNames = mode === "triggered" ? [] : (w.polities || []).flatMap(p => (p.leaders || []).map(l => l.name)).filter(Boolean);
+      const focusArr = [w.currentLocation || "", ...polityNames, ...knownCharNames, ...leaderNames, recentTxt.slice(-2400), extraFocus || ""].filter(Boolean);
       const focusText = focusArr.join(" ");
       const wb = bridge.readCharacterWorldbookCore
-        ? await bridge.readCharacterWorldbookCore(focusArr, limit)
+        ? await bridge.readCharacterWorldbookCore(focusArr, limit, mode)
         : await bridge.readActiveWorldbooks(limit, focusText);
       if (wb) {
         if (wb.text && E.extractCharacterWorldbookProfiles) E.extractCharacterWorldbookProfiles(w, wb.text);
@@ -3224,15 +3226,21 @@ const AETHER_UI_MODULE = (() => {
           if (!silent) toast("这段剧情已经同步。");
           return;
         }
-        const [wb, polWb, memSummary] = sandbox()
-          ? [{ bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }, ""]
-          : await Promise.all([
-              readSmartWorldbook(`${recentTextNow.slice(-2400)} ${pasted.slice(0, 1200)}`, isInitial ? 1.45 : 1).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
-              (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" })),
-              (bridge.readMemorySummaryEntries ? bridge.readMemorySummaryEntries(isInitial ? 180000 : 40000) : Promise.resolve("")).catch(() => "")
-            ]);
         const earlyDigest = (!sandbox() && isInitial && bridge.getChatMilestoneDigest)
-          ? bridge.getChatMilestoneDigest(recentRounds, 150000) : "";
+          ? bridge.getChatMilestoneDigest(recentRounds, 120000) : "";
+        const [memSummary, polWb] = sandbox()
+          ? ["", { bookCount:0, entryCount:0, text:"" }]
+          : await Promise.all([
+              (bridge.readMemorySummaryEntries ? bridge.readMemorySummaryEntries(isInitial ? 120000 : 30000) : Promise.resolve("")).catch(() => ""),
+              (bridge.readPolityWorldbookCore ? bridge.readPolityWorldbookCore() : Promise.resolve({ bookCount:0, entryCount:0, text:"" })).catch(() => ({ bookCount:0, entryCount:0, text:"" }))
+            ]);
+        // 按正文/摘要/早期楼层实际触发的关键词精准读取世界书（自动屏蔽战斗/数值/规则条目，且角色依旧 100% 正常识别！）
+        const triggerCorpus = isInitial
+          ? [recentTextNow.slice(-36000), memSummary.slice(0, 18000), earlyDigest.slice(0, 18000), pasted.slice(0, 12000)].filter(Boolean).join(" ")
+          : [newStory || recentTextNow.slice(-6000), pasted.slice(0, 4000)].filter(Boolean).join(" ");
+        const wb = sandbox()
+          ? { bookCount:0, entryCount:0, text:"" }
+          : await readSmartWorldbook(triggerCorpus, isInitial ? 0.75 : 0.25, 0, "triggered").catch(() => ({ bookCount:0, entryCount:0, text:"" }));
         if (!active() || (silent && !validReply(opts.reply))) return;
         if (wb) {
           ui.worldbook = {
@@ -3244,10 +3252,12 @@ const AETHER_UI_MODULE = (() => {
           if (polWb?.text || wb.text) E.extractPolityWorldbookProfiles(w, polWb?.text || wb.text);
         }
         const combinedMemory = [memSummary, earlyDigest].filter(Boolean).join("\n\n");
+        // 去重：当已直读近期正文/世界书/记忆摘要时，不再重复塞入酒馆上一轮组装前情（避免同一份内容发两遍暴涨至 500K！）
+        const dedupedPromptMem = sandbox() || recentTextNow.length > 200 ? "" : String(bridge.getPromptMemory() || "").slice(0, 18000);
         const sources = E.archiveSources(
           ui.recentStat,
           recentTextNow,
-          sandbox() ? "" : bridge.getPromptMemory(),
+          dedupedPromptMem,
           pasted,
           combinedMemory,
           wb?.text || ""
