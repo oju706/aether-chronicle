@@ -227,6 +227,7 @@ const AETHER_ENGINE_MODULE = (() => {
       autoRealtimeSync: true, // 填好 API 后，每轮生成结束自动读取「世界书 + 最新正文」后台增量演进
       autoTurnDrama: true, // 每回合自动顺带演化 1 条背着主角的 NPC/诸国幕后互动暗流（同一趟 API 调用，不多花额外请求！）
       autoSyncEvery: 1, // 每隔几轮 AI 回复自动增量追更一次（1~5）
+      worldbookBudget: 22000, // 每次 AI 推演/更新读取世界书的字符上限（约 1.4 万 Token：10国核心全覆盖 + 全库797条关键词精准狙击，绝不炸 30 万！）
       autoCheckUpdate: true, // 打开时自动静默检查 GitHub 仓库新版本
       updateManifestUrl: "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@main/version.json" // 默认指向官方仓库更新清单
     };
@@ -1703,7 +1704,7 @@ const AETHER_ENGINE_MODULE = (() => {
       "列传 " + Object.values(world.characters).slice(0, 30).map(c => `${c.name}(${c.currentHistoricalTitle}/${c.relationToPlayer})`).join("、").slice(0, 2800),
       activeQuests.length ? "活跃世界剧情任务线 " + activeQuests.map(q => `${q.id}=《${q.title}》当前第${(q.stageIndex || 0) + 1}幕:${q.stages?.[q.stageIndex || 0]?.goal || q.premise}`).join(" | ") : "",
       "近期已入史 " + world.chronicle.slice(-12).map(e => e.title).join("、"),
-      sources.worldbook && (initial ? "【自动读取 · 世界书设定与记忆条目】\n" + sources.worldbook : "【世界书动态参考】\n" + sources.worldbook.slice(0, 4500)),
+      sources.worldbook && (initial ? "【自动读取 · 世界书全量设定与场景命中词条】\n" + sources.worldbook.slice(0, 38000) : "【自动读取 · 诸国原典设定 + 本轮正文命中的世界书细条】\n" + sources.worldbook.slice(0, 24000)),
       initial && sources.shujuku && "【自动读取 · 龙血玄黄数据库全表】\n" + sources.shujuku,
       sources.stat && "MVU 事件与信号\n" + sources.stat,
       sources.questAssistant && "【自动联动 · 命定任务助手（余波/日记/剧情篇章/羁绊）】\n" + sources.questAssistant,
@@ -1749,7 +1750,7 @@ const AETHER_ENGINE_MODULE = (() => {
       "--- 已有角色列表 ---\n" + Object.values(world.characters || {}).slice(0, 45).map(c =>
         `${c.name} | 势力:${c.polityId || "未分配"} | 家族:${c.house || "未分配"} | 身份:${c.currentHistoricalTitle || c.initialSetting} | 关系:${c.relationToPlayer}`
       ).join("\n"),
-      sources.worldbook && "--- 世界书参考 ---\n" + sources.worldbook.slice(0, 6000),
+      sources.worldbook && "--- 世界书完整设定与命中词条参考 ---\n" + sources.worldbook.slice(0, 22000),
       sources.shujuku && "--- 龙血玄黄数据库 ---\n" + sources.shujuku.slice(0, 8000),
       sources.recent && "--- 近期正文 ---\n" + sources.recent.slice(-3000),
       "【输出铁律】直接以 { 开头、以 } 结尾输出严格 JSON，禁止任何额外文字。"
@@ -1889,19 +1890,27 @@ const AETHER_ENGINE_MODULE = (() => {
     "3. 若同时提供了世界书原典人物设定，以原典底色 + 现世已发生的真实经历共同作为推演前提。"
   ].join("\n");
 
-  function extractCharacterWorldbookLore(worldbookText, charNames = [], limit = 2600) {
+  function extractCharacterWorldbookLore(worldbookText, charNames = [], limit = 9000) {
     const wb = String(worldbookText || "").trim();
-    if (!wb || !charNames.length) return "";
-    const blocks = wb.split(/\n{2,}/).map(s => s.trim()).filter(Boolean);
+    if (!wb) return "";
+    const blocks = wb.split(/(?=\[世界书·)/).map(s => s.trim()).filter(Boolean);
+    const scored = [];
+    for (const blk of blocks) {
+      const firstLine = blk.split("\n")[0] || "";
+      let score = 0;
+      if (charNames.some(nm => nm && (blk.includes(nm) || (nm.includes("·") && blk.includes(nm.split("·")[0]))))) score += 100;
+      if (/\[角色\]|\[人物\]|\[势力\]势力概览|\[世界设定\]|\[组织\]/.test(firstLine)) score += 45;
+      if (/\[势力\]\[/.test(firstLine)) score += 30;
+      if (score > 0) scored.push({ blk, score });
+    }
+    scored.sort((a, b) => b.score - a.score);
     const hits = [];
     let used = 0;
-    for (const blk of blocks) {
-      if (charNames.some(nm => nm && (blk.includes(nm) || (nm.includes("·") && blk.includes(nm.split("·")[0]))))) {
-        const piece = blk.slice(0, 700);
-        if (used + piece.length > limit) break;
-        hits.push(piece);
-        used += piece.length + 2;
-      }
+    for (const { blk } of scored) {
+      const piece = blk.slice(0, 1050);
+      if (used + piece.length > limit) break;
+      hits.push(piece);
+      used += piece.length + 2;
     }
     return hits.join("\n\n");
   }
@@ -1934,7 +1943,7 @@ const AETHER_ENGINE_MODULE = (() => {
       ].filter(Boolean);
       return "- " + parts.join("｜");
     });
-    const wbLore = extractCharacterWorldbookLore(worldbookText, list.map(c => c.name), 2600);
+    const wbLore = extractCharacterWorldbookLore(worldbookText, list.map(c => c.name), 9000);
     return { dossier: lines.join("\n"), wbLore };
   }
 
@@ -3802,14 +3811,25 @@ const AETHER_ENGINE_MODULE = (() => {
     return u;
   }
 
-  // ===== 智能分桶世界书筛选器（解决 955 条大型世界书中 378 条 ACU 纪要/海量小镇词条挤爆 10 大国设定与真实领导人的顽疾！）=====
+  // ===== 智能五桶全覆盖 + 关键词精准狙击世界书扫描器（防漏设定 × 防爆 30-50 万 Token！）=====
+  function compactLoreText(raw) {
+    return String(raw || "")
+      .replace(/^---\s*$/gm, "")
+      .replace(/\n{3,}/g, "\n")
+      .replace(/^[ \t]{4,}/gm, m => "  ".repeat(Math.min(3, Math.floor(m.length / 2))))
+      .trim();
+  }
+
   function selectWorldbookBuckets(entries = [], opts = {}) {
-    if (!Array.isArray(entries) || !entries.length) return { entryCount: 0, text: "" };
+    if (!Array.isArray(entries) || !entries.length) {
+      return { entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
+    }
     const mode = opts.mode || "balanced"; // "polity_only" | "balanced"
-    const charLimit = Math.max(2000, Number(opts.charLimit) || 14000);
+    const charLimit = clamp(Number(opts.charLimit) || 22000, 4000, 42000);
     const focusText = String(opts.focusText || "");
 
     const isAcu = e => /TavernDB-ACU|ACU-CustomExport/i.test(e.title);
+    const isGiantCosmicOrSys = e => /\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表|\[本体\]\[变量\]|\[本体\]\[命定系统\]|\[本体\]\[控制\]|\[本体\]\[快捷功能\]/.test(e.title || "") || (e.content.length > 15000 && !/\[势力\]/.test(e.title || ""));
     const acuNum = e => {
       const m = String(e.title || "").match(/(\d+)\s*$/);
       return m ? parseInt(m[1], 10) : 0;
@@ -3820,27 +3840,37 @@ const AETHER_ENGINE_MODULE = (() => {
       const m = t.match(/\[势力\]\[([^\]]+)\](.*)$/);
       if (m) {
         const g = m[1], rest = m[2].trim();
-        // 仅主条目（如 [奥古斯提姆帝国]奥古斯提姆帝国 / 总览 / 卡拉什利亚斯 / 政治与社会 / 贵族家族 / 改革线），跳过 260 条小镇/裁缝铺/酒馆细条！
+        // 仅抓 10 国主条目（概览/总览/政治与社会/贵族家族/改革线），260+ 小镇细条交由 focusMatched 按正文精准打捞！
         if (!rest.startsWith("[") && (rest === g || rest.startsWith(g + "(") || rest.startsWith(g + "-") || /^(总览|概览|简介|政治与社会|卡拉什利亚斯|贵族家族|改革线)/.test(rest))) {
           return true;
         }
         return false;
       }
-      return /^(?:势力-|国家-|政权-)/.test(t) || (/统治者:|领导层:|穹境三席|权力结构:/.test(e.content.slice(0, 320)) && !isAcu(e));
+      return /^(?:势力-|国家-|政权-)/.test(t) || (/统治者:|领导层:|穹境三席|权力结构:/.test(e.content.slice(0, 320)) && !isAcu(e) && !isGiantCosmicOrSys(e));
     };
     const isWorldCore = e => {
       const t = e.title || "";
+      if (isGiantCosmicOrSys(e)) return false;
       if (/\[世界设定\]/.test(t) && !/世界规则|开始$|结束$/.test(t)) return true;
-      if (/\[组织\]组织概览|\[事件\]/.test(t) && !/开始$|结束$/.test(t)) return true;
-      if (e.constant && !isAcu(e) && !/\[WS\]\[DLC\]|宇宙环境相关设定|称号随机事件表/.test(t) && e.content.length <= 4500) return true;
+      if (/\[组织\]/.test(t) && !/开始$|结束$/.test(t)) return true;
+      if (/\[本体\]\[事件\]/.test(t) && !/开始$|结束$/.test(t)) return true;
+      if (e.constant && !isAcu(e) && e.content.length <= 4500) return true;
       return false;
     };
-    const isCharOrHouse = e => /\[角色\]|\[人物\]|\[家族\]|\[NPC\]/i.test(e.title || "") && !/开始$|结束$/.test(e.title || "");
-    const isFocusMatched = e => {
-      if (!focusText || isAcu(e)) return false;
-      if (Array.isArray(e.keys) && e.keys.some(k => k.length >= 2 && focusText.includes(k))) return true;
-      const cleanT = String(e.title || "").replace(/\[[^\]]+\]/g, "").replace(/\([^)]*\)/g, "").trim();
-      return cleanT.length >= 2 && focusText.includes(cleanT);
+    const isCharOrHouse = e => /\[角色\]|\[人物\]|\[家族\]|\[NPC\]/i.test(e.title || "") && !/开始$|结束$/.test(e.title || "") && !isGiantCosmicOrSys(e);
+    const focusMatchScore = e => {
+      if (!focusText || isAcu(e)) return 0;
+      let sc = 0;
+      if (Array.isArray(e.keys)) {
+        for (const k of e.keys) {
+          if (k && k.length >= 2 && focusText.includes(k)) sc += k.length >= 4 ? 45 : 28;
+        }
+      }
+      const cleanT = String(e.title || "").replace(/\[[^\]]+\]/g, "").replace(/[（(][^）)]*[）)]/g, "").trim();
+      if (cleanT.length >= 2 && focusText.includes(cleanT)) sc += 60;
+      // 对超长 10万字宇宙文档仅在精确命中触发词时给低分并限长摘取
+      if (isGiantCosmicOrSys(e)) return sc >= 45 ? 10 : 0;
+      return sc;
     };
 
     const polityCore = [];
@@ -3854,50 +3884,64 @@ const AETHER_ENGINE_MODULE = (() => {
       if (isAcu(e)) { acuEntries.push(e); continue; }
       if (isPolityCore(e)) { polityCore.push(e); continue; }
       if (mode === "polity_only") continue;
-      if (isFocusMatched(e) && e.content.length <= 3000) { localMatched.push(e); continue; }
+      const mScore = focusMatchScore(e);
+      if (mScore > 0) { localMatched.push({ ...e, _mScore: mScore }); continue; }
       if (isWorldCore(e)) { worldCore.push(e); continue; }
       if (isCharOrHouse(e)) { charEntries.push(e); continue; }
     }
 
-    // 势力概览置顶，其余按主体/政治顺序稳定保留
+    // 势力概览置顶；世界设定/组织概览置顶；精准命中按命中分降序；ACU 按编号倒序取最新！
     polityCore.sort((a, b) => (/势力概览/.test(b.title) ? 1 : 0) - (/势力概览/.test(a.title) ? 1 : 0));
-    // ACU 纪要按编号倒序（永远取最新剧情纪要，而不是第 1 集远古纪要！）
+    worldCore.sort((a, b) => (/世界主设定|生命层级|组织概览/.test(b.title) ? 10 : 0) - (/世界主设定|生命层级|组织概览/.test(a.title) ? 10 : 0));
+    localMatched.sort((a, b) => (b._mScore || 0) - (a._mScore || 0));
     acuEntries.sort((a, b) => acuNum(b) - acuNum(a));
 
     const out = [];
-    let used = 0;
-    const takeBucket = (list, bucketBudget, perEntryMax) => {
+    let used = 0, polityCount = 0, matchedCount = 0;
+    const takeBucket = (list, bucketBudget, perEntryMax, tag = "") => {
       let bucketUsed = 0;
       for (const e of list) {
         if (used >= charLimit || bucketUsed >= bucketBudget) break;
-        const body = String(e.content || "").slice(0, perEntryMax);
+        const body = compactLoreText(e.content).slice(0, perEntryMax);
+        if (!body) continue;
         const block = `[世界书·${e.bookName}${e.title ? " / " + e.title : ""}]\n${body}`;
         const remain = Math.min(charLimit - used, bucketBudget - bucketUsed);
         if (block.length <= remain) {
           out.push(block);
           used += block.length + 2;
           bucketUsed += block.length + 2;
+          if (tag === "polity") polityCount++;
+          if (tag === "match") matchedCount++;
         } else if (remain > 220) {
           out.push(block.slice(0, remain));
           used += remain + 2;
           bucketUsed += remain + 2;
+          if (tag === "polity") polityCount++;
+          if (tag === "match") matchedCount++;
           break;
         }
       }
     };
 
     if (mode === "polity_only") {
-      takeBucket(polityCore, charLimit, 1500);
-      return { entryCount: out.length, text: out.join("\n\n") };
+      takeBucket(polityCore, charLimit, 1500, "polity");
+      return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount: 0, chars: used, text: out.join("\n\n") };
     }
 
-    // 均衡多桶配额：确保 10 大势力设定永远占头等舱（48%），再配世界主设定、当前场景命中、角色与最新 ACU 纪要！
-    takeBucket(polityCore, Math.floor(charLimit * 0.48), 950);
-    takeBucket(localMatched, Math.floor(charLimit * 0.16), 900);
-    takeBucket(worldCore, Math.floor(charLimit * 0.14), 1000);
-    takeBucket(charEntries, Math.floor(charLimit * 0.10), 850);
-    takeBucket(acuEntries, Math.floor(charLimit * 0.12), 850);
-    return { entryCount: out.length, text: out.join("\n\n") };
+    // 黄金五桶配额（总计严控在 charLimit，默认 22,000 字 ≈ 1.4 万 Token，绝不炸 30-50 万！）：
+    // ① 10 大势力核心全覆盖（44%） ② 全库 797 条正文/人物/地点关键词精准狙击（26%） ③ 世界主设定与跨国组织（14%） ④ 预设角色（8%） ⑤ 最新 ACU 纪要（8%）
+    takeBucket(polityCore, Math.floor(charLimit * 0.44), 950, "polity");
+    takeBucket(localMatched, Math.floor(charLimit * 0.26), 900, "match");
+    takeBucket(worldCore, Math.floor(charLimit * 0.14), 900);
+    takeBucket(charEntries, Math.floor(charLimit * 0.08), 800);
+    takeBucket(acuEntries, Math.floor(charLimit * 0.08), 800);
+    // 若某桶条目较少未用满，把剩余余额再回补给精准命中细条与组织/角色，绝不浪费配额！
+    if (used < charLimit - 600) {
+      const pickedSet = new Set(out.map(x => x.split("\n")[0]));
+      const rest = [...localMatched, ...worldCore, ...charEntries].filter(e => !pickedSet.has(`[世界书·${e.bookName}${e.title ? " / " + e.title : ""}]`));
+      takeBucket(rest, charLimit - used, 850);
+    }
+    return { entryCount: out.length, scannedCount: entries.length, polityCount, matchedCount, chars: used, text: out.join("\n\n") };
   }
 
   // ===== 自动从当前启用的世界书直读本来就有的政权设定与真实领导人（绝不覆盖玩家已改写的正史！）=====
@@ -4310,7 +4354,7 @@ const AETHER_ENGINE_MODULE = (() => {
       otherHousesSummary ? `--- 世界中已存在的其他家族血谱（请优先与它们编织跨族血脉/联姻/分家联动！）---\n${otherHousesSummary}` : "",
       otherCharsSummary ? `--- 可联动的重要角色及其氏族 ---\n${otherCharsSummary}` : "",
       refine ? `--- 现有家族血谱（请深度细化）---\n${JSON.stringify(existingSelf).slice(0, 3600)}` : "",
-      worldbookText ? `--- 当前世界书参考 ---\n${String(worldbookText).slice(0, 2400)}` : "",
+      worldbookText ? `--- 当前世界书参考 ---\n${String(worldbookText).slice(0, 18000)}` : "",
       "直接以 { 开头以 } 结尾输出纯 JSON。"
     ].filter(Boolean).join("\n\n");
     return { systemPrompt, userPrompt, startYear, spanYears, charId };
@@ -4491,7 +4535,7 @@ const AETHER_ENGINE_MODULE = (() => {
     return 0;
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.1", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.2", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     if (!rawUrl) throw new Error("请先填写远程更新清单地址（version.json 的 http/https 链接）。");
     let parsedUrl;

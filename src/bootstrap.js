@@ -228,8 +228,8 @@
           const title = String(it.name || it.comment || "").trim();
           const content = String(it.content || "").trim();
           if (!content || content.length < 16) continue;
-          // 排除本插件、纯样式/脚本/越狱、MVU日志、工坊注册表、以及动辄数万字的纯系统规则条目
-          if (/aether_chronicle|虚海纪年仪|<style\b|<script\b|jailbreak|system_prompt|mvu变量修改日志|创意工坊项目注册表|mvu_update|快捷功能|包裹-上|包裹-下|WrapperStart|WrapperEnd|ReadableDataTable|纪要索引/i.test(title + " " + content.slice(0, 140))) continue;
+          // 排除本插件、纯样式/脚本/越狱、MVU变量日志、系统控制/快捷功能/工坊注册表等非世界观设定噪声
+          if (/aether_chronicle|虚海纪年仪|<style\b|<script\b|jailbreak|system_prompt|mvu变量修改日志|创意工坊项目注册表|mvu_update|\[本体\]\[变量\]|\[本体\]\[命定系统\]|\[本体\]\[控制\]|\[本体\]\[快捷功能\]|\[工坊|包裹-上|包裹-下|WrapperStart|WrapperEnd|ReadableDataTable|纪要索引/i.test(title + " " + content.slice(0, 140))) continue;
           const dedupKey = `${bookName}:${title}:${content.slice(0, 40)}`;
           if (seenKeys.has(dedupKey)) continue;
           seenKeys.add(dedupKey);
@@ -274,15 +274,15 @@
     // 专供「读取全部国家政权设定与真实领导人」：全量扫描所有条目（0 截断漏读！专抓 [势力] 概览、主体与政治社会）
     async readPolityWorldbookCore() {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
-      if (!entries.length) return { bookCount, entryCount: 0, text: "" };
+      if (!entries.length) return { bookCount, entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
       const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "polity_only", charLimit: 32000 });
-      return { bookCount, entryCount: picked.entryCount, text: picked.text };
+      return { bookCount, ...picked };
     },
-    async readActiveWorldbooks(charLimit = 14000, focusText = "") {
+    async readActiveWorldbooks(charLimit = 22000, focusText = "") {
       const { bookCount, entries } = await tavernBridge._collectActiveWorldbookEntries();
-      if (!entries.length) return { bookCount, entryCount: 0, text: "" };
+      if (!entries.length) return { bookCount, entryCount: 0, scannedCount: 0, polityCount: 0, matchedCount: 0, chars: 0, text: "" };
       const picked = AETHER_ENGINE_MODULE.selectWorldbookBuckets(entries, { mode: "balanced", charLimit, focusText });
-      return { bookCount, entryCount: picked.entryCount, text: picked.text };
+      return { bookCount, ...picked };
     },
     purgeAllPluginInjections() {
       try {

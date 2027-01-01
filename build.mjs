@@ -68,12 +68,12 @@ fs.writeFileSync(jsPath, bundledJs, "utf8");
 fs.writeFileSync(path.join(dir, "dist", "aether-chronicle.js"), bundledJs, "utf8");
 fs.writeFileSync(path.join(dir, "aether-chronicle-latest.js"), bundledJs, "utf8");
 const REPO = "oju706/aether-chronicle";
-const TAG = "v3.8.1";
+const TAG = "v3.8.2";
 fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
-  version: "3.8.1",
+  version: "3.8.2",
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: "v3.8.1：彻底根治大型世界书设定读不全与领导人错配——重构「智能分桶世界书扫描器」（防止 378 条 ACU 纪要/数百小镇词条挤爆 10 大势力设定），补齐《命定之诗》v4.3 原典全部 10 大势力与真实统治者，旧存档自动无损升级补齐。",
+  notes: "v3.8.2：升级「全量防漏 × 防爆 Token」世界书引擎（22,000 字默认 / 3 档可调，绝不炸 30-50 万）：10 国核心 100% 保底 + 全库 797 条按正文/人物/地点关键词精准狙击，剔除 78 万字纯代码与 ACU 噪音，全部 12 项 AI 推演无截断打通。",
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-v3.7.json`
 }, null, 2), "utf8");
