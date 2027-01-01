@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "3.8.5";
+const VERSION = "3.8.6";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG}：每次发版自动将离线包与云端热更新外壳文件名和酒馆脚本名同步更新为最新版本号，并自动清理旧版本号产物，彻底杜绝误导旧包；包含跨 iframe 热更新修复与零启动虚空调用。`,
+  notes: `${TAG}：按设置「每 N 轮更新」严格完整读取最新 N 轮 AI 正文（跳过玩家输入、取消 360 字截断尾巴），同步解除 archiveSources 的 10000/6400 字隐性截断。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

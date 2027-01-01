@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v3.8.5
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v3.8.6
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 总览主线、诸国家国、人物暗流、平行IF分叉树、世界书×剧情全自动编年
 
@@ -3048,9 +3048,9 @@ const AETHER_ENGINE_MODULE = (() => {
     return {
       stat: [playerFact, story.join("，"), signals.join("，")].filter(Boolean).join("\n").slice(-2400),
       questAssistant: cleanStory(qa.text).slice(0, 10000),
-      worldbook: cleanStory(worldbook).slice(0, 10000),
+      worldbook: cleanStory(worldbook).slice(0, 42000),
       shujuku: cleanStory(shujuku).slice(0, 22000),
-      recent: cleanStory(recent).slice(-6400),
+      recent: cleanStory(recent).slice(-32000),
       memory: cleanStory(memory).slice(0, 10000),
       pasted: cleanStory(pasted).slice(0, 20000)
     };
@@ -3090,7 +3090,7 @@ const AETHER_ENGINE_MODULE = (() => {
       sources.stat && "MVU 事件与信号\n" + sources.stat,
       sources.questAssistant && "【自动联动 · 命定任务助手（余波/日记/剧情篇章/羁绊）】\n" + sources.questAssistant,
       initial && sources.memory && "【自动读取 · 扩展记忆与组装前情】\n" + sources.memory,
-      sources.recent && (initial ? "近期楼层正文\n" + sources.recent : "【最新正文增量】\n" + sources.recent),
+      sources.recent && (initial ? "【近期完整 AI 正文】\n" + sources.recent : "【本阶段完整 AI 正文】\n" + sources.recent),
       sources.pasted && "玩家手动补充的记忆\n" + sources.pasted,
       "【输出铁律】严禁输出任何开场白、解释、思考过程或小说正文。请直接以 { 开头、以 } 结尾输出合法 JSON；字符串内部避免使用未转义的英文双引号。"
     ].filter(Boolean).join("\n\n");
@@ -3133,7 +3133,7 @@ const AETHER_ENGINE_MODULE = (() => {
       ).join("\n"),
       sources.worldbook && "--- 世界书完整设定与命中词条参考 ---\n" + sources.worldbook.slice(0, 22000),
       sources.shujuku && "--- 龙血玄黄数据库 ---\n" + sources.shujuku.slice(0, 8000),
-      sources.recent && "--- 近期正文 ---\n" + sources.recent.slice(-3000),
+      sources.recent && "--- 近期完整 AI 正文 ---\n" + sources.recent.slice(-14000),
       "【输出铁律】直接以 { 开头、以 } 结尾输出严格 JSON，禁止任何额外文字。"
     ].filter(Boolean).join("\n\n");
     return { systemPrompt, userPrompt };
@@ -5926,7 +5926,7 @@ const AETHER_ENGINE_MODULE = (() => {
     ];
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.5", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.6", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     const isCustomNonOfficial = Boolean(rawUrl && !rawUrl.includes(OFFICIAL_REPO));
     const candidates = [];
@@ -7070,7 +7070,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.8.5";
+    const CURRENT_VERSION = "3.8.6";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
@@ -7862,7 +7862,7 @@ const AETHER_UI_MODULE = (() => {
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
         ${toggle("auto-sync", settings.autoRealtimeSync ? "自动更新已开启（首次建档 + 每轮读世界书与正文）" : "自动更新已关闭（仅手动同步）", "sync", settings.autoRealtimeSync)}
         ${toggle("auto-drama", settings.autoTurnDrama ? "每回合附带演化人物幕后暗流：已开启（合二为一 1 次 API）" : "每回合附带演化人物幕后暗流：已关闭", "eye", settings.autoTurnDrama)}
-        ${select("autoEvery", "自动更新频率", [["1","每 1 轮 AI 回复自动更新"],["2","每 2 轮 AI 回复自动更新"],["3","每 3 轮 AI 回复自动更新"]], String(settings.autoSyncEvery || 1))}
+        ${select("autoEvery", "自动更新频率（同时决定每次完整读取几轮 AI 正文）", [["1","每 1 轮 AI 回复自动更新（完整读最新 1 轮 AI 正文）"],["2","每 2 轮 AI 回复自动更新（完整读最新 2 轮 AI 正文）"],["3","每 3 轮 AI 回复自动更新（完整读最新 3 轮 AI 正文）"],["4","每 4 轮 AI 回复自动更新（完整读最新 4 轮 AI 正文）"],["5","每 5 轮 AI 回复自动更新（完整读最新 5 轮 AI 正文）"]], String(settings.autoSyncEvery || 1))}
         ${select("wbBudget", "世界书设定读取深度（防漏设定 × 防爆 Token）", [["12000","12,000 字 · 省流档（约 8K Token）"],["22000","22,000 字 · 标准全量档（约 1.4 万 Token · 推荐）"],["36000","36,000 字 · 深度全卷档（约 2.3 万 Token）"]], String(settings.worldbookBudget || 22000))}
         <small>机制：全量扫描世界书全部词条（排除纯代码与 ACU 洪峰）→ 10 国核心 100% 保底装入 + 按正文/人物/地点关键词精准狙击命中细条，绝不炸 30 万 Token。</small>
         ${act("rebuild","重读世界书与龙血数据库（全量建档）","book")}
@@ -8312,7 +8312,7 @@ const AETHER_UI_MODULE = (() => {
       const w = world();
       const baseBudget = Number(settings.worldbookBudget) || 22000;
       const limit = E.clamp(Math.round(baseBudget * scale), 8000, 42000);
-      const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(4) : "";
+      const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 4000 }) : "";
       const activeNames = Object.values(w.characters || {}).filter(c => c && c.present).slice(0, 8).map(c => c.name).join(" ");
       const focusText = [w.currentLocation || "", activeNames, recentTxt.slice(-900), extraFocus || ""].filter(Boolean).join(" ");
       const wb = await bridge.readActiveWorldbooks(limit, focusText);
@@ -8389,8 +8389,9 @@ const AETHER_UI_MODULE = (() => {
         const isInitial = fullRebuild || !w.archiveInitialized || !!pasted;
         // 首次建档：自动直读 世界书 + 龙血玄黄数据库 + 扩展记忆 + MVU + 近 16 楼
         // 后续追更：自动直读 世界书动态参考 + 最新 6 楼正文 + MVU
-        const recentCount = isInitial ? 16 : 6;
-        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentCount);
+        // 严格对齐设置：设「每 N 轮更新」就完整读取最新 N 轮 AI 正文（跳过玩家输入，不切 360 字尾巴）；首次全量建档读最近 6 轮完整 AI 正文
+        const recentRounds = isInitial ? Math.max(6, Number(settings.autoSyncEvery) || 1) : Math.max(1, Number(settings.autoSyncEvery) || 1);
+        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentRounds);
         const [sj, wb, polWb] = sandbox()
           ? [{ detected:false, text:"" }, { bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }]
           : await Promise.all([
@@ -8639,7 +8640,7 @@ const AETHER_UI_MODULE = (() => {
               readSmartWorldbook(Object.values(w.characters || {}).map(c => `${c.name} ${c.house || ""}`).join(" "), 1)
             ]);
         if (!active()) return;
-        const sources = { worldbook: wb?.text || "", shujuku: sj?.text || "", recent: sandbox() ? "" : bridge.getRecentChatText(10) };
+        const sources = { worldbook: wb?.text || "", shujuku: sj?.text || "", recent: sandbox() ? "" : bridge.getRecentChatText(Math.max(3, Number(settings.autoSyncEvery) || 1), { maxTotal: 14000 }) };
         const p = E.buildFamilyAndPolityPrompts(w, sources);
         const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
         if (!active()) return;
@@ -10015,20 +10016,43 @@ const AETHER_UI_MODULE = (() => {
       ]));
       return { msgId, fingerprint, statData: AETHER_ENGINE_MODULE.deepClone(stat || {}), mvuAvailable: Boolean(mvu) };
     },
-    getRecentChatText(count = 16) {
+    // 完整读取最近 N 轮 AI 正文（跳过玩家输入与系统消息，不截断 360 字尾巴，确保长文跑团完整入史！）
+    getRecentChatText(aiRounds = 1, opts = {}) {
+      const targetRounds = Math.max(1, Number(aiRounds) || 1);
+      const maxPerFloor = Number(opts.maxPerFloor) || 12000;
+      const maxTotal = Number(opts.maxTotal) || 32000;
       const last = getLastMsgIdSafe();
+      const scanSpan = Math.max(targetRounds * 3 + 4, 14);
       let list;
       try {
-        const range = typeof last === "number" ? `${Math.max(0, last - count + 1)}-${last}` : `-${count}`;
+        const range = typeof last === "number" ? `${Math.max(0, last - scanSpan + 1)}-${last}` : `-${scanSpan}`;
         list = getThApi("getChatMessages")?.(range);
       } catch (_) {}
       if (!Array.isArray(list) || !list.length) list = getStContext()?.chat || [];
-      return list.slice(-count).filter(m => !m?.is_system && m?.role !== "system" && !m?.is_hidden).map(m => {
-        const name = m?.name || m?.role || (m?.is_user ? "玩家" : "AI");
+      const aiMsgs = list.filter(m => {
+        if (!m) return false;
+        if (m.is_system || m.is_hidden || m.role === "system") return false;
+        if (m.is_user === true || m.role === "user") return false;
+        return true;
+      }).slice(-targetRounds);
+      const blocks = [];
+      let used = 0;
+      for (let i = aiMsgs.length - 1; i >= 0; i--) {
+        const m = aiMsgs[i];
+        const name = m?.name || m?.role || "AI正文";
         const body = typeof m === "string" ? m : m?.message ?? m?.content ?? m?.mes;
-        const txt = AETHER_ENGINE_MODULE.cleanStory(body).replace(/\s+/g, " ").trim();
-        return txt ? `[${String(name).slice(0, 24)}] ${txt.slice(-360)}` : "";
-      }).filter(Boolean).join("\n");
+        const txt = AETHER_ENGINE_MODULE.cleanStory(body).replace(/\n{3,}/g, "\n\n").trim();
+        if (!txt) continue;
+        const piece = `[AI正文·${String(name).slice(0, 24)}]\n${txt.slice(0, maxPerFloor)}`;
+        if (used + piece.length > maxTotal) {
+          const remain = maxTotal - used;
+          if (remain > 400) blocks.unshift(piece.slice(0, remain));
+          break;
+        }
+        blocks.unshift(piece);
+        used += piece.length + 2;
+      }
+      return blocks.join("\n\n");
     },
     getLatestUserInput() {
       try {

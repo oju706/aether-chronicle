@@ -473,7 +473,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = readWorld(), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "3.8.5";
+    const CURRENT_VERSION = "3.8.6";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:30, planes:false,
       diag:"", diagClass:"", busy:"", toastTimer:0, cueInFlight:"", recentStat:{}, pasted:"",
@@ -1265,7 +1265,7 @@ const AETHER_UI_MODULE = (() => {
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
         ${toggle("auto-sync", settings.autoRealtimeSync ? "自动更新已开启（首次建档 + 每轮读世界书与正文）" : "自动更新已关闭（仅手动同步）", "sync", settings.autoRealtimeSync)}
         ${toggle("auto-drama", settings.autoTurnDrama ? "每回合附带演化人物幕后暗流：已开启（合二为一 1 次 API）" : "每回合附带演化人物幕后暗流：已关闭", "eye", settings.autoTurnDrama)}
-        ${select("autoEvery", "自动更新频率", [["1","每 1 轮 AI 回复自动更新"],["2","每 2 轮 AI 回复自动更新"],["3","每 3 轮 AI 回复自动更新"]], String(settings.autoSyncEvery || 1))}
+        ${select("autoEvery", "自动更新频率（同时决定每次完整读取几轮 AI 正文）", [["1","每 1 轮 AI 回复自动更新（完整读最新 1 轮 AI 正文）"],["2","每 2 轮 AI 回复自动更新（完整读最新 2 轮 AI 正文）"],["3","每 3 轮 AI 回复自动更新（完整读最新 3 轮 AI 正文）"],["4","每 4 轮 AI 回复自动更新（完整读最新 4 轮 AI 正文）"],["5","每 5 轮 AI 回复自动更新（完整读最新 5 轮 AI 正文）"]], String(settings.autoSyncEvery || 1))}
         ${select("wbBudget", "世界书设定读取深度（防漏设定 × 防爆 Token）", [["12000","12,000 字 · 省流档（约 8K Token）"],["22000","22,000 字 · 标准全量档（约 1.4 万 Token · 推荐）"],["36000","36,000 字 · 深度全卷档（约 2.3 万 Token）"]], String(settings.worldbookBudget || 22000))}
         <small>机制：全量扫描世界书全部词条（排除纯代码与 ACU 洪峰）→ 10 国核心 100% 保底装入 + 按正文/人物/地点关键词精准狙击命中细条，绝不炸 30 万 Token。</small>
         ${act("rebuild","重读世界书与龙血数据库（全量建档）","book")}
@@ -1715,7 +1715,7 @@ const AETHER_UI_MODULE = (() => {
       const w = world();
       const baseBudget = Number(settings.worldbookBudget) || 22000;
       const limit = E.clamp(Math.round(baseBudget * scale), 8000, 42000);
-      const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(4) : "";
+      const recentTxt = bridge.getRecentChatText ? bridge.getRecentChatText(Math.max(1, Number(settings.autoSyncEvery) || 1), { maxTotal: 4000 }) : "";
       const activeNames = Object.values(w.characters || {}).filter(c => c && c.present).slice(0, 8).map(c => c.name).join(" ");
       const focusText = [w.currentLocation || "", activeNames, recentTxt.slice(-900), extraFocus || ""].filter(Boolean).join(" ");
       const wb = await bridge.readActiveWorldbooks(limit, focusText);
@@ -1792,8 +1792,9 @@ const AETHER_UI_MODULE = (() => {
         const isInitial = fullRebuild || !w.archiveInitialized || !!pasted;
         // 首次建档：自动直读 世界书 + 龙血玄黄数据库 + 扩展记忆 + MVU + 近 16 楼
         // 后续追更：自动直读 世界书动态参考 + 最新 6 楼正文 + MVU
-        const recentCount = isInitial ? 16 : 6;
-        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentCount);
+        // 严格对齐设置：设「每 N 轮更新」就完整读取最新 N 轮 AI 正文（跳过玩家输入，不切 360 字尾巴）；首次全量建档读最近 6 轮完整 AI 正文
+        const recentRounds = isInitial ? Math.max(6, Number(settings.autoSyncEvery) || 1) : Math.max(1, Number(settings.autoSyncEvery) || 1);
+        const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentRounds);
         const [sj, wb, polWb] = sandbox()
           ? [{ detected:false, text:"" }, { bookCount:0, entryCount:0, text:"" }, { bookCount:0, entryCount:0, text:"" }]
           : await Promise.all([
@@ -2042,7 +2043,7 @@ const AETHER_UI_MODULE = (() => {
               readSmartWorldbook(Object.values(w.characters || {}).map(c => `${c.name} ${c.house || ""}`).join(" "), 1)
             ]);
         if (!active()) return;
-        const sources = { worldbook: wb?.text || "", shujuku: sj?.text || "", recent: sandbox() ? "" : bridge.getRecentChatText(10) };
+        const sources = { worldbook: wb?.text || "", shujuku: sj?.text || "", recent: sandbox() ? "" : bridge.getRecentChatText(Math.max(3, Number(settings.autoSyncEvery) || 1), { maxTotal: 14000 }) };
         const p = E.buildFamilyAndPolityPrompts(w, sources);
         const raw = await E.callChroniclerAI({...settings}, p.systemPrompt, p.userPrompt, bridge);
         if (!active()) return;

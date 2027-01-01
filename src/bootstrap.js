@@ -455,20 +455,43 @@
       ]));
       return { msgId, fingerprint, statData: AETHER_ENGINE_MODULE.deepClone(stat || {}), mvuAvailable: Boolean(mvu) };
     },
-    getRecentChatText(count = 16) {
+    // 完整读取最近 N 轮 AI 正文（跳过玩家输入与系统消息，不截断 360 字尾巴，确保长文跑团完整入史！）
+    getRecentChatText(aiRounds = 1, opts = {}) {
+      const targetRounds = Math.max(1, Number(aiRounds) || 1);
+      const maxPerFloor = Number(opts.maxPerFloor) || 12000;
+      const maxTotal = Number(opts.maxTotal) || 32000;
       const last = getLastMsgIdSafe();
+      const scanSpan = Math.max(targetRounds * 3 + 4, 14);
       let list;
       try {
-        const range = typeof last === "number" ? `${Math.max(0, last - count + 1)}-${last}` : `-${count}`;
+        const range = typeof last === "number" ? `${Math.max(0, last - scanSpan + 1)}-${last}` : `-${scanSpan}`;
         list = getThApi("getChatMessages")?.(range);
       } catch (_) {}
       if (!Array.isArray(list) || !list.length) list = getStContext()?.chat || [];
-      return list.slice(-count).filter(m => !m?.is_system && m?.role !== "system" && !m?.is_hidden).map(m => {
-        const name = m?.name || m?.role || (m?.is_user ? "玩家" : "AI");
+      const aiMsgs = list.filter(m => {
+        if (!m) return false;
+        if (m.is_system || m.is_hidden || m.role === "system") return false;
+        if (m.is_user === true || m.role === "user") return false;
+        return true;
+      }).slice(-targetRounds);
+      const blocks = [];
+      let used = 0;
+      for (let i = aiMsgs.length - 1; i >= 0; i--) {
+        const m = aiMsgs[i];
+        const name = m?.name || m?.role || "AI正文";
         const body = typeof m === "string" ? m : m?.message ?? m?.content ?? m?.mes;
-        const txt = AETHER_ENGINE_MODULE.cleanStory(body).replace(/\s+/g, " ").trim();
-        return txt ? `[${String(name).slice(0, 24)}] ${txt.slice(-360)}` : "";
-      }).filter(Boolean).join("\n");
+        const txt = AETHER_ENGINE_MODULE.cleanStory(body).replace(/\n{3,}/g, "\n\n").trim();
+        if (!txt) continue;
+        const piece = `[AI正文·${String(name).slice(0, 24)}]\n${txt.slice(0, maxPerFloor)}`;
+        if (used + piece.length > maxTotal) {
+          const remain = maxTotal - used;
+          if (remain > 400) blocks.unshift(piece.slice(0, remain));
+          break;
+        }
+        blocks.unshift(piece);
+        used += piece.length + 2;
+      }
+      return blocks.join("\n\n");
     },
     getLatestUserInput() {
       try {

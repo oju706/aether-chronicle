@@ -1668,9 +1668,9 @@ const AETHER_ENGINE_MODULE = (() => {
     return {
       stat: [playerFact, story.join("，"), signals.join("，")].filter(Boolean).join("\n").slice(-2400),
       questAssistant: cleanStory(qa.text).slice(0, 10000),
-      worldbook: cleanStory(worldbook).slice(0, 10000),
+      worldbook: cleanStory(worldbook).slice(0, 42000),
       shujuku: cleanStory(shujuku).slice(0, 22000),
-      recent: cleanStory(recent).slice(-6400),
+      recent: cleanStory(recent).slice(-32000),
       memory: cleanStory(memory).slice(0, 10000),
       pasted: cleanStory(pasted).slice(0, 20000)
     };
@@ -1710,7 +1710,7 @@ const AETHER_ENGINE_MODULE = (() => {
       sources.stat && "MVU 事件与信号\n" + sources.stat,
       sources.questAssistant && "【自动联动 · 命定任务助手（余波/日记/剧情篇章/羁绊）】\n" + sources.questAssistant,
       initial && sources.memory && "【自动读取 · 扩展记忆与组装前情】\n" + sources.memory,
-      sources.recent && (initial ? "近期楼层正文\n" + sources.recent : "【最新正文增量】\n" + sources.recent),
+      sources.recent && (initial ? "【近期完整 AI 正文】\n" + sources.recent : "【本阶段完整 AI 正文】\n" + sources.recent),
       sources.pasted && "玩家手动补充的记忆\n" + sources.pasted,
       "【输出铁律】严禁输出任何开场白、解释、思考过程或小说正文。请直接以 { 开头、以 } 结尾输出合法 JSON；字符串内部避免使用未转义的英文双引号。"
     ].filter(Boolean).join("\n\n");
@@ -1753,7 +1753,7 @@ const AETHER_ENGINE_MODULE = (() => {
       ).join("\n"),
       sources.worldbook && "--- 世界书完整设定与命中词条参考 ---\n" + sources.worldbook.slice(0, 22000),
       sources.shujuku && "--- 龙血玄黄数据库 ---\n" + sources.shujuku.slice(0, 8000),
-      sources.recent && "--- 近期正文 ---\n" + sources.recent.slice(-3000),
+      sources.recent && "--- 近期完整 AI 正文 ---\n" + sources.recent.slice(-14000),
       "【输出铁律】直接以 { 开头、以 } 结尾输出严格 JSON，禁止任何额外文字。"
     ].filter(Boolean).join("\n\n");
     return { systemPrompt, userPrompt };
@@ -4546,7 +4546,7 @@ const AETHER_ENGINE_MODULE = (() => {
     ];
   }
 
-  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.5", tavernApi) {
+  async function checkPluginUpdate(manifestUrl, currentVersion = "3.8.6", tavernApi) {
     const rawUrl = String(manifestUrl || "").trim();
     const isCustomNonOfficial = Boolean(rawUrl && !rawUrl.includes(OFFICIAL_REPO));
     const candidates = [];
