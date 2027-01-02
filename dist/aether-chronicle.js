@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.0.0
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.0.1
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -4476,7 +4476,7 @@ const AETHER_ENGINE_MODULE = (() => {
             kind,
             headline,
             publicRumor,
-            hiddenPlot: hiddenPlot || secretAgenda,
+            hiddenPlot: hiddenPlot || explicitSecretAgenda || meta.secretAgenda(a, b),
             stage: initStage,
             stageLabel: stageLabels[initStage - 1],
             exposed: initStage >= 3,
@@ -12873,7 +12873,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "6.0.0";
+    const CURRENT_VERSION = "6.0.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -13266,7 +13266,7 @@ const AETHER_UI_MODULE = (() => {
     // ===== 模块 D：正文内「星轨纪年铭牌」无损美化引擎（仅操作 .mes_text DOM，绝不改写原始消息字符串） =====
     const FOLIO_TAGS = ["aether_echo", "aether_envoy", "aether_front", "aether_rift", "aether_ripple"];
     const FOLIO_TAG_SELECTOR = FOLIO_TAGS.join(",");
-    let chatObserver = null, folioTimer = 0;
+    let chatObserver = null, observedChatEl = null, folioTimer = 0, decoratingFolios = false;
 
     function ensureFolioStyle() {
       const existing = doc.getElementById(FOLIO_STYLE_ID);
@@ -13286,8 +13286,10 @@ const AETHER_UI_MODULE = (() => {
     function cleanupChatFolios() {
       clearTimeout(folioTimer);
       folioTimer = 0;
+      decoratingFolios = false;
       try { chatObserver?.disconnect?.(); } catch (_) {}
       chatObserver = null;
+      observedChatEl = null;
       doc.getElementById(FOLIO_STYLE_ID)?.remove?.();
       if (typeof doc.querySelectorAll === "function") {
         for (const el of Array.from(doc.querySelectorAll('[data-ac-generated="1"]'))) el.remove?.();
@@ -13296,10 +13298,11 @@ const AETHER_UI_MODULE = (() => {
           el.removeAttribute?.("data-ac-hidden");
           el.removeAttribute?.("data-ac-rendered");
         }
-        for (const el of Array.from(doc.querySelectorAll('[data-ac-rendered="1"],[data-ac-text-scanned="1"],[data-ac-has-card="1"]'))) {
+        for (const el of Array.from(doc.querySelectorAll('[data-ac-rendered="1"],[data-ac-text-scanned="1"],[data-ac-has-card="1"],[data-ac-scan-len]'))) {
           el.removeAttribute?.("data-ac-rendered");
           el.removeAttribute?.("data-ac-text-scanned");
           el.removeAttribute?.("data-ac-has-card");
+          el.removeAttribute?.("data-ac-scan-len");
         }
       }
     }
@@ -13437,7 +13440,7 @@ const AETHER_UI_MODULE = (() => {
     }
 
     function decorateChatFolios() {
-      if (disposed || cleaning || isDormantCard()) return;
+      if (disposed || cleaning || isDormantCard() || decoratingFolios) return;
       if (settings.inStoryFolio === false) {
         cleanupChatFolios();
         return;
@@ -13445,124 +13448,136 @@ const AETHER_UI_MODULE = (() => {
       if (!ensureFolioStyle()) return;
       const chatEl = doc.getElementById("chat");
       if (!chatEl || typeof chatEl.querySelectorAll !== "function") return;
-      const w = world();
-      const paperCls = settings.theme === "parchment" ? " ac-folio-parchment" : "";
-      const mesTexts = Array.from(chatEl.querySelectorAll(".mes_text"));
+      decoratingFolios = true;
+      try {
+        const w = world();
+        const paperCls = settings.theme === "parchment" ? " ac-folio-parchment" : "";
+        const allMesTexts = Array.from(chatEl.querySelectorAll(".mes_text"));
+        // 仅扫描最近 6 楼，彻底杜绝长对话反复遍历全聊天 DOM 导致卡死！
+        const recentMesTexts = allMesTexts.slice(-6);
 
-      for (const mt of mesTexts) {
-        // 同步暗夜/羊皮主题类
-        if (typeof mt.querySelectorAll === "function") {
-          for (const existing of Array.from(mt.querySelectorAll(".ac-folio-card,.ac-floor-seal"))) {
-            existing.classList?.toggle?.("ac-folio-parchment", settings.theme === "parchment");
+        for (const mt of recentMesTexts) {
+          if (typeof mt.querySelectorAll === "function") {
+            for (const existing of Array.from(mt.querySelectorAll(".ac-folio-card,.ac-floor-seal"))) {
+              existing.classList?.toggle?.("ac-folio-parchment", settings.theme === "parchment");
+            }
           }
-        }
-        // 形态 1A：直接解析为自定义标签的 <aether_*> 节点
-        const rawNodes = typeof mt.querySelectorAll === "function"
-          ? Array.from(mt.querySelectorAll(FOLIO_TAG_SELECTOR))
-          : [];
-        for (const el of rawNodes) {
-          if (el.getAttribute?.("data-ac-rendered") === "1") continue;
-          const tagName = String(el.tagName || "").toLowerCase();
-          if (!FOLIO_TAGS.includes(tagName)) continue;
-          el.setAttribute?.("data-ac-rendered", "1");
-          el.setAttribute?.("data-ac-hidden", "1");
-          if (el.style) el.style.display = "none";
-          const card = buildFolioCardNode(tagName, el.textContent || "", w);
-          if (el.parentNode?.insertBefore) el.parentNode.insertBefore(card, el.nextSibling);
-          else mt.appendChild?.(card);
-          mt.setAttribute?.("data-ac-has-card", "1");
-        }
-        // 形态 1B：被转义为纯文本 &lt;aether_*&gt;...&lt;/aether_*&gt; 或 mock DOM 内的字符串标签
-        if (mt.getAttribute?.("data-ac-text-scanned") !== "1") {
-          const html = String(mt.innerHTML || "");
-          const re = rawNodes.length
-            ? /&lt;(aether_(?:echo|envoy|front|rift|ripple))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
-            : /(?:&lt;|<)(aether_(?:echo|envoy|front|rift|ripple))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
-          let m, matched = false;
-          while ((m = re.exec(html)) !== null) {
-            matched = true;
-            const card = buildFolioCardNode(m[1].toLowerCase(), m[2], w);
-            mt.appendChild?.(card);
+          // 形态 1A：直接解析为自定义标签的 <aether_*> 节点
+          const rawNodes = typeof mt.querySelectorAll === "function"
+            ? Array.from(mt.querySelectorAll(FOLIO_TAG_SELECTOR))
+            : [];
+          for (const el of rawNodes) {
+            if (el.getAttribute?.("data-ac-rendered") === "1") continue;
+            const tagName = String(el.tagName || "").toLowerCase();
+            if (!FOLIO_TAGS.includes(tagName)) continue;
+            el.setAttribute?.("data-ac-rendered", "1");
+            el.setAttribute?.("data-ac-hidden", "1");
+            if (el.style) el.style.display = "none";
+            const card = buildFolioCardNode(tagName, el.textContent || "", w);
+            if (el.parentNode?.insertBefore) el.parentNode.insertBefore(card, el.nextSibling);
+            else mt.appendChild?.(card);
             mt.setAttribute?.("data-ac-has-card", "1");
           }
-          if (matched) {
-            mt.setAttribute?.("data-ac-rendered", "1");
-            mt.setAttribute?.("data-ac-text-scanned", "1");
+          // 形态 1B：极速预检（绝不对不含 aether_ 的超大状态栏消息调用 innerHTML！）
+          const plain = String(mt.textContent || "");
+          const scanSig = String(plain.length) + ":" + (plain.includes("aether_") ? "1" : "0");
+          if (mt.getAttribute?.("data-ac-text-scanned") !== "1" && mt.getAttribute?.("data-ac-scan-len") !== scanSig) {
+            mt.setAttribute?.("data-ac-scan-len", scanSig);
+            const maybeTextTag = plain.includes("aether_") || (!plain && typeof mt.innerHTML === "string" && mt.innerHTML.includes("aether_"));
+            if (maybeTextTag) {
+              const html = String(mt.innerHTML || "");
+              const re = rawNodes.length
+                ? /&lt;(aether_(?:echo|envoy|front|rift|ripple))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
+                : /(?:&lt;|<)(aether_(?:echo|envoy|front|rift|ripple))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
+              let m, matched = false;
+              while ((m = re.exec(html)) !== null) {
+                matched = true;
+                const card = buildFolioCardNode(m[1].toLowerCase(), m[2], w);
+                mt.appendChild?.(card);
+                mt.setAttribute?.("data-ac-has-card", "1");
+              }
+              if (matched) {
+                mt.setAttribute?.("data-ac-rendered", "1");
+                mt.setAttribute?.("data-ac-text-scanned", "1");
+              }
+            }
           }
         }
-      }
 
-      // 形态 2：最新 AI 楼层无 .ac-folio-card 且本幕有新增世界动态时，挂载单行可展开 .ac-floor-seal
-      let aiTexts = [];
-      try {
-        aiTexts = Array.from(chatEl.querySelectorAll('.mes[is_user="false"] .mes_text'));
-        if (!aiTexts.length) aiTexts = Array.from(chatEl.querySelectorAll('.mes:not([is_user="true"]) .mes_text'));
-      } catch (_) {}
-      if (!aiTexts.length) aiTexts = mesTexts;
-      const latestAiText = aiTexts.at(-1);
-      if (!latestAiText) return;
+        // 形态 2：最新 AI 楼层无 .ac-folio-card 且本幕有新增世界动态时，挂载单行可展开 .ac-floor-seal
+        let aiTexts = [];
+        try {
+          aiTexts = Array.from(chatEl.querySelectorAll('.mes[is_user="false"] .mes_text'));
+          if (!aiTexts.length) aiTexts = Array.from(chatEl.querySelectorAll('.mes:not([is_user="true"]) .mes_text'));
+        } catch (_) {}
+        if (!aiTexts.length) aiTexts = allMesTexts;
+        const latestAiText = aiTexts.at(-1);
+        if (!latestAiText) return;
 
-      const hasCard = Boolean(latestAiText.querySelector?.(".ac-folio-card") || latestAiText.getAttribute?.("data-ac-has-card") === "1");
-      const items = hasCard ? [] : collectFloorSealItems(w);
-      if (!items.length) {
-        latestAiText.querySelector?.(".ac-floor-seal")?.remove?.();
-        return;
-      }
-      const sealKey = E.fastHash(items.join("|"));
-      const curSeal = latestAiText.querySelector?.(".ac-floor-seal");
-      if (curSeal && curSeal.getAttribute?.("data-ac-seal-key") === sealKey) return;
-      for (const old of Array.from(chatEl.querySelectorAll(".ac-floor-seal"))) old.remove?.();
+        const hasCard = Boolean(latestAiText.querySelector?.(".ac-folio-card") || latestAiText.getAttribute?.("data-ac-has-card") === "1");
+        const items = hasCard ? [] : collectFloorSealItems(w);
+        if (!items.length) {
+          latestAiText.querySelector?.(".ac-floor-seal")?.remove?.();
+          return;
+        }
+        const sealKey = E.fastHash(items.join("|"));
+        const curSeal = latestAiText.querySelector?.(".ac-floor-seal");
+        if (curSeal && curSeal.getAttribute?.("data-ac-seal-key") === sealKey) return;
+        for (const old of Array.from(chatEl.querySelectorAll(".ac-floor-seal"))) old.remove?.();
 
-      const seal = doc.createElement("div");
-      seal.className = `ac-floor-seal${paperCls}`;
-      seal.setAttribute("data-ac-generated", "1");
-      seal.setAttribute("data-ac-seal-key", sealKey);
-      const firstDraft = `我留意到近期传来的大陆风声与动态，决定顺藤摸瓜向周边打听详情。`;
-      seal.innerHTML = `<div class="ac-floor-seal-bar" data-ac-seal-toggle="1">
-          <span class="ac-floor-seal-title">◈ 虚海纪年 · 本幕新增 ${items.length} 项世界动态</span>
-          <span class="ac-folio-jump" data-ac-seal-label="1">展开</span>
-        </div>
-        <div class="ac-floor-seal-body" hidden>
-          ${items.map(it => `<div class="ac-floor-seal-item">${esc(it)}</div>`).join("")}
-          <div class="ac-folio-actions">
-            <button type="button" class="ac-folio-btn" data-ac-draft="${esc(firstDraft)}">填入回应草稿</button>
-            <button type="button" class="ac-folio-jump" data-ac-jump="nations|overview">打开诸国档案 ›</button>
+        const seal = doc.createElement("div");
+        seal.className = `ac-floor-seal${paperCls}`;
+        seal.setAttribute("data-ac-generated", "1");
+        seal.setAttribute("data-ac-seal-key", sealKey);
+        const firstDraft = `我留意到近期传来的大陆风声与动态，决定顺藤摸瓜向周边打听详情。`;
+        seal.innerHTML = `<div class="ac-floor-seal-bar" data-ac-seal-toggle="1">
+            <span class="ac-floor-seal-title">◈ 虚海纪年 · 本幕新增 ${items.length} 项世界动态</span>
+            <span class="ac-folio-jump" data-ac-seal-label="1">展开</span>
           </div>
-        </div>`;
-      seal.addEventListener?.("click", ev => {
-        const jumpBtn = ev.target?.closest?.("[data-ac-jump]");
-        if (jumpBtn) {
-          ev.stopPropagation?.();
-          ui.tab = "nations"; ui.nationsSub = "overview"; openPanel();
-          return;
-        }
-        const draftBtn = ev.target?.closest?.("[data-ac-draft]");
-        if (draftBtn) {
-          ev.stopPropagation?.();
-          const txt = draftBtn.getAttribute("data-ac-draft") || "";
-          if (txt && bridge.fillChatInput?.(txt)) toast("已将行动草稿填入输入框，可自由修改后发送。");
-          return;
-        }
-        const bar = ev.target?.closest?.("[data-ac-seal-toggle]");
-        if (bar) {
-          ev.stopPropagation?.();
-          const bodyEl = seal.querySelector?.(".ac-floor-seal-body");
-          const lbl = seal.querySelector?.("[data-ac-seal-label]");
-          if (bodyEl) {
-            bodyEl.hidden = !bodyEl.hidden;
-            if (lbl) lbl.textContent = bodyEl.hidden ? "展开" : "收起";
+          <div class="ac-floor-seal-body" hidden>
+            ${items.map(it => `<div class="ac-floor-seal-item">${esc(it)}</div>`).join("")}
+            <div class="ac-folio-actions">
+              <button type="button" class="ac-folio-btn" data-ac-draft="${esc(firstDraft)}">填入回应草稿</button>
+              <button type="button" class="ac-folio-jump" data-ac-jump="nations|overview">打开诸国档案 ›</button>
+            </div>
+          </div>`;
+        seal.addEventListener?.("click", ev => {
+          const jumpBtn = ev.target?.closest?.("[data-ac-jump]");
+          if (jumpBtn) {
+            ev.stopPropagation?.();
+            ui.tab = "nations"; ui.nationsSub = "overview"; openPanel();
+            return;
           }
-        }
-      });
-      latestAiText.appendChild?.(seal);
+          const draftBtn = ev.target?.closest?.("[data-ac-draft]");
+          if (draftBtn) {
+            ev.stopPropagation?.();
+            const txt = draftBtn.getAttribute("data-ac-draft") || "";
+            if (txt && bridge.fillChatInput?.(txt)) toast("已将行动草稿填入输入框，可自由修改后发送。");
+            return;
+          }
+          const bar = ev.target?.closest?.("[data-ac-seal-toggle]");
+          if (bar) {
+            ev.stopPropagation?.();
+            const bodyEl = seal.querySelector?.(".ac-floor-seal-body");
+            const lbl = seal.querySelector?.("[data-ac-seal-label]");
+            if (bodyEl) {
+              bodyEl.hidden = !bodyEl.hidden;
+              if (lbl) lbl.textContent = bodyEl.hidden ? "展开" : "收起";
+            }
+          }
+        });
+        latestAiText.appendChild?.(seal);
+      } finally {
+        decoratingFolios = false;
+      }
     }
 
     function scheduleDecorateFolios() {
-      if (disposed || cleaning) return;
+      if (disposed || cleaning || decoratingFolios) return;
       clearTimeout(folioTimer);
       folioTimer = setTimeout(() => {
         if (!disposed && !cleaning) decorateChatFolios();
-      }, 120);
+      }, 280);
     }
 
     function observeChatFolios() {
@@ -13570,13 +13585,24 @@ const AETHER_UI_MODULE = (() => {
       if (typeof win.MutationObserver !== "function") return;
       const chatEl = doc.getElementById("chat");
       if (!chatEl) return;
+      if (chatObserver && observedChatEl === chatEl) return;
       try { chatObserver?.disconnect?.(); } catch (_) {}
+      observedChatEl = chatEl;
       chatObserver = new win.MutationObserver(mutations => {
-        if (disposed || cleaning || settings.inStoryFolio === false) return;
+        if (disposed || cleaning || decoratingFolios || settings.inStoryFolio === false) return;
+        // 流式吐字期间跳过全量扫描，等本楼落盘或渲染事件统一美化，防止手机端掉帧卡顿
+        if (genTicket.active && !genTicket.ended && !genTicket.received) return;
         const meaningful = mutations.some(m => {
+          const target = m.target;
+          if (target?.getAttribute?.("data-ac-generated") === "1" || target?.closest?.('[data-ac-generated="1"]')) return false;
           const nodes = [...(m.addedNodes || []), ...(m.removedNodes || [])];
           if (!nodes.length) return false;
-          return nodes.some(n => n?.getAttribute?.("data-ac-generated") !== "1");
+          return nodes.some(n => {
+            if (!n || (typeof n.nodeType === "number" && n.nodeType !== 1)) return false;
+            if (n.getAttribute?.("data-ac-generated") === "1") return false;
+            if (n.closest?.('[data-ac-generated="1"]')) return false;
+            return true;
+          });
         });
         if (meaningful) scheduleDecorateFolios();
       });
@@ -15111,7 +15137,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
-            <div><b>v6.0.0</b> · 原生 DLC 重做里程碑：① 升级《命定之诗》depth:1 双核世界书工作区（`[mvu_plot]` 剧情表现协议 + 变量更新协议，无负载 0 Token）；② 全大陆诸国自主外交、情报暗战与全面战争轮转引擎（0 额外 API 请求，双层防全知阴谋账本，支持所在国声望阶位与 5 类西幻涉外行动）；③ 聊天框外悬浮微卡默认关闭，实装正文 `.mes_text` 内无损「星轨纪年铭牌」美化引擎（5 类协议铭牌 + 无标签楼层世界动态折叠条，绝不改写原始消息）；④ 位面卡片去除表面误触按钮与流速计日框，升级为裂隙异常安全观测；⑤ 重构三态就绪对账防漏楼状态机，彻底修复划卡重生成、续写与 MVU 延迟/超时漏更，失败支持顶部胶囊一键重试。</div>
+            <div><b>v6.0.1</b> · 紧急热修：① 彻底修复设置页更新日志反引号误触发 <code>mvu_plot is not defined</code> 导致设置无法打开；② 修复诸国阴谋缺省字段触发 <code>secretAgenda is not defined</code>；③ 重构正文星轨铭牌增量预检（仅扫最近 6 楼、绝不盲读超大状态栏 <code>innerHTML</code>）根治长对话与手机端卡顿；④ 加固 MVU 多源探测与 3.5 秒自动重试。</div>
+            <div><b>v6.0.0</b> · 原生 DLC 重做里程碑：① 升级《命定之诗》depth:1 双核世界书工作区（<code>[mvu_plot]</code> 剧情表现协议 + 变量更新协议，无负载 0 Token）；② 全大陆诸国自主外交、情报暗战与全面战争轮转引擎（0 额外 API 请求，双层防全知阴谋账本，支持所在国声望阶位与 5 类西幻涉外行动）；③ 聊天框外悬浮微卡默认关闭，实装正文 <code>.mes_text</code> 内无损「星轨纪年铭牌」美化引擎（5 类协议铭牌 + 无标签楼层世界动态折叠条，绝不改写原始消息）；④ 位面卡片去除表面误触按钮与流速计日框，升级为裂隙异常安全观测；⑤ 重构三态就绪对账防漏楼状态机，彻底修复划卡重生成、续写与 MVU 延迟/超时漏更，失败支持顶部胶囊一键重试。</div>
             <div><b>v5.2.2</b> · 新增「正文主动写出的跨时代人物/隔空信物实证识别通道」（0 冷却、不受随机数门控限制）：凡正文里主动写出的过去/未来角色、穿越者或跨时代传讯，经原文证据句硬校验无幻觉后自动升格为原卡 MVU 时空变量任务并点亮未来互动星轨图（若重名则自动合并更新线索与形态，不重复建档）。</div>
             <div><b>v5.2.1</b> · 跨时代友军/中立/敌对全面升级为「随剧情自然引出（克制冷却，0 额外 API 调用）」：敌对危机发酵时顺着常规同步自然浮现跨时代友军或摇摆观察者的隔空信物/残图并自动建立彼岸牵制线，日常平稳保持静默绝不每轮乱刷；手动定制退居折叠「导演工具」且默认 0 API 秒出（按需勾选才调用 AI 润色）。</div>
             <div><b>v5.2.0</b> · ① 原卡 MVU 时空变量任务体系（与任务助手同款 [mvu_plot]+[mvu_update] JSON Patch，写入隔离键 stat_data.事件.虚海纪年任务，最多 2 条并发，无任务 0 占用）；② 跨时代人物升级为敌对/友军/中立动态阵营 + 观测/隔空/代理/降临 4 形态（人不必来现世即可隔空援助、现世断根基反噬与隔空瓦解）；③ 新增双端自适应「未来互动星轨图」SVG；④ 彻底修复 MVU 在场角色与正文 {角色名}(状态) 出场不同步。</div>
@@ -17627,21 +17654,24 @@ const AETHER_UI_MODULE = (() => {
       },
       handleGenerationStart(source = "unknown") {
         if (disposed || sandbox() || isDormantCard()) return;
-        syncFloorDriftIfNeeded();
+        const dupStart = Boolean(genTicket.active && (Date.now() - genTicket.startedAt) < 1500 && genTicket.session === session);
+        if (!dupStart) syncFloorDriftIfNeeded();
         const beforeKey = genTicket.active && (Date.now() - genTicket.startedAt) < 15000
           ? genTicket.beforeKey
           : (bridge.latestReplyKey?.() || "");
         genTicket = {
           active: true,
           session,
-          startedAt: Date.now(),
+          startedAt: dupStart ? genTicket.startedAt : Date.now(),
           beforeKey,
           source: String(source || "unknown"),
-          received: false,
+          received: genTicket.received && dupStart,
           ended: false
         };
-        refreshPrompt(true);
-        ui.cueInFlight = appliedPacket || bridge.bookActive() ? receipt.cueId : "";
+        if (!dupStart) {
+          refreshPrompt(true);
+          ui.cueInFlight = appliedPacket || bridge.bookActive() ? receipt.cueId : "";
+        }
       },
       handleMessageReceived() {
         if (disposed || sandbox() || isDormantCard()) return;
@@ -17760,7 +17790,12 @@ const AETHER_UI_MODULE = (() => {
       if (name === "getWorldbookNames" && typeof getWorldbookNames === "function") return getWorldbookNames;
     } catch (_) {}
     if (hostWin.TavernHelper && hostWin.TavernHelper[name] !== undefined) return hostWin.TavernHelper[name];
-    if (name === "Mvu" && hostWin.Mvu) return hostWin.Mvu;
+    if (name === "Mvu") {
+      if (typeof window !== "undefined" && window.Mvu) return window.Mvu;
+      if (hostWin.Mvu) return hostWin.Mvu;
+      if (hostWin.TavernHelper?.Mvu) return hostWin.TavernHelper.Mvu;
+      try { const ctxMvu = getStContext()?.Mvu; if (ctxMvu) return ctxMvu; } catch (_) {}
+    }
     if (name === "EjsTemplate" && hostWin.EjsTemplate) return hostWin.EjsTemplate;
     if (name === "tavern_events" && hostWin.tavern_events) return hostWin.tavern_events;
     return null;
@@ -17817,10 +17852,12 @@ const AETHER_UI_MODULE = (() => {
       mvuReady = (async () => {
         let timer;
         try {
-          await Promise.race([waitFn("Mvu"), new Promise(resolve => { timer = setTimeout(resolve,1200); })]);
+          await Promise.race([waitFn("Mvu"), new Promise(resolve => { timer = setTimeout(resolve, 3500); })]);
         } catch (_) {} finally { clearTimeout(timer); }
         const api = getThApi("Mvu");
-        return typeof api?.getMvuData === "function" ? api : null;
+        if (typeof api?.getMvuData === "function") return api;
+        mvuReady = null;
+        return null;
       })();
     }
     return mvuReady;
@@ -18116,8 +18153,8 @@ const AETHER_UI_MODULE = (() => {
       ? esc(`aether_chronicle.prompt.${kind}`)
       : esc(`aether_chronicle.prompt.${kind}.${String(id || "")}.text`);
     const fallbackExpr = isSimple
-      ? `getvar(${varPath})`
-      : `(getvar(${varPath}) ?? getvar("aether_chronicle.prompt")?.[${esc(kind)}]?.[${key}]?.text)`;
+      ? `getvar(${varPath}, { defaults: "" })`
+      : `(getvar(${varPath}, { defaults: "" }) || getvar("aether_chronicle.prompt", { defaults: {} })?.[${esc(kind)}]?.[${key}]?.text)`;
     return `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt${path}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? ${fallbackExpr} : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`;
   }
   function worldbookPlan(bundle, opts) {

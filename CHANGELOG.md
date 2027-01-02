@@ -1,5 +1,12 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》更新记录（Changelog）
 
+## v6.0.1
+
+- **紧急修复设置打不开（`ReferenceError: mvu_plot is not defined`）**：修复 `settingsMarkup()` 中 v6.0.0 更新记录文案混入未转义反引号 `` `[mvu_plot]` `` / `` `.mes_text` `` 导致点击设置齿轮直接抛出 `mvu_plot is not defined` 的致命问题。
+- **紧急修复诸国阴谋缺省字段报错（`ReferenceError: secretAgenda is not defined`）**：修复 `applyAutonomousGeopolitics()` 在 `conspiracy` / `spy` / `proxy` 未提供 `hiddenPlot` 时误引用未定义变量 `secretAgenda` 的问题，改为安全回退 `explicitSecretAgenda || meta.secretAgenda(a, b)`。
+- **彻底根治长对话与手机端卡死/掉帧**：重构正文内「星轨纪年铭牌」渲染器 `decorateChatFolios()` 与 `observeChatFolios()`——仅扫描最近 6 楼、新增重入护栏与流式吐字期跳过机制、按文本长度与 `aether_` 预检缓存，绝不再对不含协议标签的超大状态栏消息调用 `innerHTML` 与正则回溯；同时合并生成启动期重复触发的 `refreshPrompt(true)`。
+- **加固 MVU 探测与重试**：`getThApi("Mvu")` 补齐 `window.Mvu` / `hostWin.Mvu` / `hostWin.TavernHelper.Mvu` / `SillyTavern.getContext().Mvu` 四路探测；`resolveMvu()` 超时放宽至 3.5 秒且失败后不再永久缓存 `null`，后续同步可自动重连；独立世界书与动态模板 `getvar(...)` 补全 `{ defaults: "" }` 安全兜底。
+
 ## v6.0.0
 
 - **原生 DLC 双核世界书工作区升级（`position: 4 / depth: 1`）**：

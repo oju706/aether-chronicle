@@ -1,8 +1,8 @@
 {
-  "version": "6.0.0",
-  "tag": "v6.0.0",
+  "version": "6.0.1",
+  "tag": "v6.0.1",
   "releasedAt": "2027-01-02",
-  "notes": "v6.0.0 · 原生 DLC 双核工作区重做：升级 depth:1 双轨世界书协议与正文内星轨纪年铭牌无损渲染，实装诸国自主外交与情报暗战轮转、位面裂隙探索改造，以及三态就绪对账防漏楼机制。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v6.0.0/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v6.0.0.json"
+  "notes": "v6.0.1 · 紧急修复 v6.0.0 三项运行隐患：① 修复诸国阴谋缺省字段触发 ReferenceError(secretAgenda is not defined)；② 重构正文星轨铭牌增量预检与重入护栏（仅扫最近 6 楼、绝不盲读超大状态栏 innerHTML），彻底根治长对话/手机端卡顿；③ 加固 MVU 多源探测、3.5 秒重试与生成启动去重。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v6.0.1/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v6.0.1.json"
 }

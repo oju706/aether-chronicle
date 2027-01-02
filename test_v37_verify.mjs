@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "6.0.0" && verJson.tag === "v6.0.0" && E.compareSemver("6.0.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "6.0.1" && verJson.tag === "v6.0.1" && E.compareSemver("6.0.2", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v6.0.0" && bundled.includes('CURRENT_VERSION = "6.0.0"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v6.0.1" && bundled.includes('CURRENT_VERSION = "6.0.1"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -2149,5 +2149,48 @@ await recHost.flush(); // flush 会推进 15000ms busyTimer 触发超时自愈�
 assert(recHost.calls.length === 4, `场景 5：MVU 异常卡死时 15s 超时自愈归零并完成本楼同步，绝不锁死整局，实测 calls=${recHost.calls.length}`);
 recHost.win.__aetherChronicleDispose();
 
-console.log("[PASS] 21. v6.0.0 原生 DLC 重做全项验收（depth:1 双核协议 + 诸国自主博弈与防全知阴谋账本 + 位面防误点 + 五大正文星轨铭牌无损渲染 + 三态防漏楼对账）全通关");
-console.log("\nALL 21 v6.0.0 VERIFICATION SUITES PASSED!");
+// 21F. v6.0.1 热修回归：设置面板与政权抽屉真实渲染零 ReferenceError（严防反引号触发 mvu_plot is not defined）、缺省 hiddenPlot 阴谋不抛 secretAgenda is not defined、全页签遍历无报错
+let trayEl = { innerHTML: "", focus() {} };
+const uiSmoke = host5({
+  prefs: { autoCheckUpdate: false },
+  seed: ({ win }) => {
+    const origCreate = win.document.createElement;
+    win.document.createElement = tag => {
+      const el = origCreate(tag);
+      const origQ = el.querySelector;
+      el.querySelector = sel => sel === ".tray" ? trayEl : (origQ ? origQ(sel) : null);
+      return el;
+    };
+  }
+});
+await uiSmoke.flush();
+uiSmoke.click("open");
+uiSmoke.click("settings");
+await uiSmoke.flush();
+assert(trayEl.innerHTML.includes("诸国自主外交与情报暗战演进步频") && trayEl.innerHTML.includes("v6.0.1") && trayEl.innerHTML.includes("正文内「星轨纪年铭牌」"),
+  "21F：设置抽屉真实渲染成功并包含 v6.0.1 与步频配置（绝无 mvu_plot is not defined）");
+uiSmoke.click("polity", "augustum");
+await uiSmoke.tick();
+assert(trayEl.innerHTML.includes("主角在本国声望与涉外行动") && trayEl.innerHTML.includes("本国视角下的对外关系"),
+  "21F：政权详情抽屉真实渲染成功（含声望涉外与双向对外视角）");
+uiSmoke.click("close-sheet");
+for (const tab of ["overview", "nations", "people", "rift", "history"]) {
+  uiSmoke.click("tab", tab);
+  await uiSmoke.tick();
+  assert(uiSmoke.html().length > 100, `21F：切换至页签 ${tab} 渲染正常无异常`);
+}
+uiSmoke.win.__aetherChronicleDispose();
+
+const w21f = world41();
+E.sanitizeWorldData(w21f);
+for (const k of ["conspiracy", "spy", "proxy"]) {
+  const res21f = E.applyMidgameRebuild(w21f, {
+    hasMajorChange: true,
+    autonomousGeopolitics: [{ fromId: "augustum", toId: "lusentia", kind: k, headline: "测试缺省黑幕" + k, publicRumor: "边境酒馆议论纷纷" }]
+  }, "自动同步", false, { ai: true, autoPolityDrama: 1 });
+  assert(res21f.applied, `21F：${k} 缺省 hiddenPlot 正常回退默认黑幕，绝不抛 secretAgenda is not defined`);
+}
+assert(w21f.polityConspiracies.length >= 1 && Boolean(w21f.polityConspiracies[0].hiddenPlot), "21F：缺省黑幕自动安全补全至后台账本");
+
+console.log("[PASS] 21. v6.0.1 原生 DLC 重做与热修全项验收（depth:1 双核协议 + 诸国自主博弈与防全知阴谋账本 + 位面防误点 + 五大正文星轨铭牌无损渲染 + 三态防漏楼对账 + 设置与防卡顿回归）全通关");
+console.log("\nALL 21 v6.0.1 VERIFICATION SUITES PASSED!");

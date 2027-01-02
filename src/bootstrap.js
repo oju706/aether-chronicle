@@ -41,7 +41,12 @@
       if (name === "getWorldbookNames" && typeof getWorldbookNames === "function") return getWorldbookNames;
     } catch (_) {}
     if (hostWin.TavernHelper && hostWin.TavernHelper[name] !== undefined) return hostWin.TavernHelper[name];
-    if (name === "Mvu" && hostWin.Mvu) return hostWin.Mvu;
+    if (name === "Mvu") {
+      if (typeof window !== "undefined" && window.Mvu) return window.Mvu;
+      if (hostWin.Mvu) return hostWin.Mvu;
+      if (hostWin.TavernHelper?.Mvu) return hostWin.TavernHelper.Mvu;
+      try { const ctxMvu = getStContext()?.Mvu; if (ctxMvu) return ctxMvu; } catch (_) {}
+    }
     if (name === "EjsTemplate" && hostWin.EjsTemplate) return hostWin.EjsTemplate;
     if (name === "tavern_events" && hostWin.tavern_events) return hostWin.tavern_events;
     return null;
@@ -98,10 +103,12 @@
       mvuReady = (async () => {
         let timer;
         try {
-          await Promise.race([waitFn("Mvu"), new Promise(resolve => { timer = setTimeout(resolve,1200); })]);
+          await Promise.race([waitFn("Mvu"), new Promise(resolve => { timer = setTimeout(resolve, 3500); })]);
         } catch (_) {} finally { clearTimeout(timer); }
         const api = getThApi("Mvu");
-        return typeof api?.getMvuData === "function" ? api : null;
+        if (typeof api?.getMvuData === "function") return api;
+        mvuReady = null;
+        return null;
       })();
     }
     return mvuReady;
@@ -397,8 +404,8 @@
       ? esc(`aether_chronicle.prompt.${kind}`)
       : esc(`aether_chronicle.prompt.${kind}.${String(id || "")}.text`);
     const fallbackExpr = isSimple
-      ? `getvar(${varPath})`
-      : `(getvar(${varPath}) ?? getvar("aether_chronicle.prompt")?.[${esc(kind)}]?.[${key}]?.text)`;
+      ? `getvar(${varPath}, { defaults: "" })`
+      : `(getvar(${varPath}, { defaults: "" }) || getvar("aether_chronicle.prompt", { defaults: {} })?.[${esc(kind)}]?.[${key}]?.text)`;
     return `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt${path}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? ${fallbackExpr} : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`;
   }
   function worldbookPlan(bundle, opts) {

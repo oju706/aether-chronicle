@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "6.0.0";
+const VERSION = "6.0.1";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 原生 DLC 双核工作区重做：升级 depth:1 双轨世界书协议与正文内星轨纪年铭牌无损渲染，实装诸国自主外交与情报暗战轮转、位面裂隙探索改造，以及三态就绪对账防漏楼机制。`,
+  notes: `${TAG} · 紧急修复 v6.0.0 三项运行隐患：① 修复诸国阴谋缺省字段触发 ReferenceError(secretAgenda is not defined)；② 重构正文星轨铭牌增量预检与重入护栏（仅扫最近 6 楼、绝不盲读超大状态栏 innerHTML），彻底根治长对话/手机端卡顿；③ 加固 MVU 多源探测、3.5 秒重试与生成启动去重。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
@@ -292,7 +292,7 @@ const makeStandaloneEntry = (uid, comment, kind, { order, position, depth, role 
   key: [],
   keysecondary: [],
   comment,
-  content: `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt?.${kind}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? getvar("aether_chronicle.prompt.${kind}") : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`,
+  content: `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt?.${kind}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? getvar("aether_chronicle.prompt.${kind}", { defaults: "" }) : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`,
   constant: true,
   vectorized: false,
   selective: false,

@@ -2628,7 +2628,7 @@ const AETHER_ENGINE_MODULE = (() => {
             kind,
             headline,
             publicRumor,
-            hiddenPlot: hiddenPlot || secretAgenda,
+            hiddenPlot: hiddenPlot || explicitSecretAgenda || meta.secretAgenda(a, b),
             stage: initStage,
             stageLabel: stageLabels[initStage - 1],
             exposed: initStage >= 3,
