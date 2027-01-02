@@ -524,8 +524,14 @@ const AETHER_UI_MODULE = (() => {
       @keyframes enter { from { transform:translateY(20px) } }
     }
     @media (max-width:600px) {
-      .edition.live { display:none } .bar-tools { flex-shrink:0 } .brand b { white-space:nowrap }
-      .sub-tabs { gap:5px } .sub-tab { padding:6px 9px; font-size:12.5px; min-height:36px }
+      .edition.live,.bar .ver-pill { display:none }
+      .bar { gap:4px; padding-left:10px; padding-right:10px; max-width:100%; overflow:hidden }
+      .brand { min-width:0; overflow:hidden } .brand b { font-size:16px; letter-spacing:.03em; white-space:nowrap }
+      .bar-tools { gap:2px; flex-shrink:0 }
+      .bar .iconbtn { width:34px; height:34px; min-width:34px; min-height:34px; padding:0 }
+      .bar .btn { padding:4px 5px; font-size:12.5px; gap:3px }
+      .close-pill { min-height:32px; padding:4px 8px; font-size:12px; gap:3px }
+      .sub-tabs { gap:6px; flex-wrap:wrap } .sub-tab { padding:6px 9px; font-size:12.5px; min-height:34px }
       .portals { grid-template-columns:1fr } .portal { min-height:90px; padding:17px 18px }
       .pair { display:flex; flex-direction:column; align-items:flex-start; gap:10px }
       .pair>.sigil { display:none } .pair>div { width:100%; padding-left:12px; border-left:2px solid var(--line) }
@@ -755,7 +761,9 @@ const AETHER_UI_MODULE = (() => {
       s.tokenBudget = Math.trunc(E.clamp(s.tokenBudget, 0, E.MAX_TOKEN_BUDGET || 12000));
       s.autoRealtimeSync = s.autoRealtimeSync !== false;
       s.autoTurnDrama = s.autoTurnDrama !== false;
-      s.autoPolityDrama = [0, 1, 2, 4].includes(Number(s.autoPolityDrama)) ? Number(s.autoPolityDrama) : 2;
+      s.autoPolityDrama = typeof E.normalizePolityDramaMode === "function"
+      ? E.normalizePolityDramaMode(s.autoPolityDrama)
+      : ([0, 1, 2, 4].includes(Number(s.autoPolityDrama)) ? Number(s.autoPolityDrama) : "calendar_smart");
       s.ecosystemYield = s.ecosystemYield !== false;
       s.mvuQuestSync = s.mvuQuestSync !== false;
       s.inStoryFolio = s.inStoryFolio !== false;
@@ -866,7 +874,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "6.1.2";
+    const CURRENT_VERSION = "6.2.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -2076,7 +2084,11 @@ const AETHER_UI_MODULE = (() => {
       const linkedPolIds = new Set(povDips.map(d => d.otherId));
       const quietPols = povPol ? polList.filter(p => p.id !== povPol.id && !linkedPolIds.has(p.id)) : [];
       const povLead = povPol?.leaders?.[0] ? `${povPol.leaders[0].name}（${povPol.leaders[0].title}）` : "";
-      const dramaCadenceLabel = settings.autoPolityDrama > 0 ? `每 ${settings.autoPolityDrama} 轮自动轮转推演` : "仅手动推演";
+      const dramaCadenceLabel = settings.autoPolityDrama === "calendar_smart" ? "MVU 历法智能（和平每1天 / 战时每半天）"
+        : settings.autoPolityDrama === "calendar_half" ? "MVU 历法固定每半天"
+        : settings.autoPolityDrama === "calendar_day" ? "MVU 历法固定每天"
+        : settings.autoPolityDrama === "calendar_3days" ? "MVU 历法每 3 天"
+        : (Number(settings.autoPolityDrama) > 0 ? `每 ${settings.autoPolityDrama} 轮自动轮转推演` : "仅手动推演");
       const conspiracies = Array.isArray(w.polityConspiracies) ? w.polityConspiracies.filter(Boolean) : [];
       const pendingEchoText = w.pendingPolityEcho
         ? (typeof w.pendingPolityEcho === "string" ? w.pendingPolityEcho : (w.pendingPolityEcho.publicRumor || w.pendingPolityEcho.spillover || w.pendingPolityEcho.summary || w.pendingPolityEcho.text || ""))
@@ -3011,7 +3023,16 @@ const AETHER_UI_MODULE = (() => {
           return `<div class="focus-bar">${esc(peers)}\n${esc(modeTxt)}（全程只读 stat_data · 0 写入 · 自动跳过外部 EJS 脚本词条）</div>`;
         })()}
         ${select("autoEvery","每几轮同步一次",[1,2,3,4,5].map(n => [String(n), "每 " + n + " 轮 AI 正文回复"]), String(settings.autoSyncEvery))}
-        ${select("autoPolityDrama","诸国自主外交与情报暗战演进步频（0 额外 API 请求）",[["1","每 1 轮 AI 回复自动推演"],["2","每 2 轮 AI 回复自动推演（默认推荐）"],["4","每 4 轮 AI 回复自动推演"],["0","仅手动推演（暂停自动轮转）"]], String(settings.autoPolityDrama ?? 2))}
+        ${select("autoPolityDrama","诸国军事与外交演进步频（读 MVU 历法 · 穿越自动重锚 · 0 额外请求）",[
+          ["calendar_smart","MVU 历法智能：和平每 1 天 / 战时每半天（推荐默认）"],
+          ["calendar_half","MVU 历法固定每半天（≥ 0.5 天 · 紧凑战局）"],
+          ["calendar_day","MVU 历法固定每天（≥ 1 天）"],
+          ["calendar_3days","MVU 历法每 3 天（慢节奏日常）"],
+          ["1","按对话轮次：每 1 轮 AI 回复"],
+          ["2","按对话轮次：每 2 轮 AI 回复"],
+          ["4","按对话轮次：每 4 轮 AI 回复"],
+          ["0","仅手动推演（暂停自动轮转）"]
+        ], String(settings.autoPolityDrama ?? "calendar_smart"))}
         ${select("wbBudget", "世界书设定读取深度（默认 12 万字全读角色+诸国 · 最高支持 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 轻载档"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 全部角色与诸国全卷档（推荐）"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 120000))}
         <details><summary>高级操作 · 重建档案与手动补记${icon("down")}</summary>
           <div class="toolbar">${act("rebuild","重读史料建档","book")}${act("record","手动补记","quill")}</div>
@@ -3064,6 +3085,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v6.2.0</b> · MVU 历法军事演化 + 手机顶栏适配 + 正则高命中升级：① 诸国军事与外交升级为「MVU 历法智能驱动（和平每 1 天 / 战时每半天）+ 时空穿越防炸重锚（Epoch Re-anchor）」，支持多时代桶往返续接与多日赶路合批推演；② 修复窄屏手机顶栏过宽裁切「关闭」按钮与子标签右溢出的问题；③ 升级 6 套正文美化正则（兼容换行与弹性字段数）并强化世界书标签触发指令，显著提升正则卡片触发率。</div>
             <div><b>v6.1.2</b> · 彻底清除楼底外挂黑框 + 暖羊皮纸原卡统一美学 + 世界书规则置顶与实时发信预览：① 彻底删除聊天楼层底部自动附挂的 <code>.ac-floor-seal</code> 外挂黑框，仅当 AI 正文真实写出 6 大专属标签时才原地渲染美化；② 6 套原生正则与脚本兜底卡片全面对齐《命定之诗》暖米白羊皮纸质感；③ 独立世界书将 4 条纯中文规则排到顶部并给 3 条自动数据槽加上中文说明注释；④ 顶栏「规则」抽屉新增「本轮实际发给 AI 的动态文本实时预览」，真正 0 黑箱。</div>
             <div><b>v6.1.1</b> · 修复诸国自主外交长期不演化的四大根因：① 解除《群像助手》共存时的误杀——微观私下暗流礼让群像，宏观诸国自主外交与情报暗战照常轮转；② 新增独立单调递增轮次计数 <code>politySyncCount</code>，修复每 1 轮同步清零 <code>turns</code> 导致 2/4 轮步频失效的问题；③ 格式校验与拆包器正式接纳纯 <code>autonomousGeopolitics</code> / <code>polityStandingUpdates</code> 回复（日常楼不再被误判丢弃）；④ 支持国名简称/别名与 <code>from/to</code> 键名容错匹配。</div>
             <div><b>v6.1.0</b> · 规则全明文化与原生正则美化：① 全部玩法总则、6 阶声望特权、分层级奖励口径与 6 大专属标签协议直接写入独立世界书 4 条明文词条（酒馆世界书内直接可读、可改、可单独开关，脚本同步永不覆盖）；② 配套 6 套自然西幻书信/公报/观测录/封缄风格酒馆正文美化正则（专属标签 <code>&lt;ac_echo&gt;</code>、<code>&lt;ac_envoy&gt;</code>、<code>&lt;ac_front&gt;</code>、<code>&lt;ac_rift&gt;</code>、<code>&lt;ac_ripple&gt;</code>、<code>&lt;ac_award&gt;</code>，零外挂感）；③ 顶栏新增「规则与机制透视」实时仪表盘，彻底告别黑箱。</div>
@@ -3353,9 +3375,19 @@ const AETHER_UI_MODULE = (() => {
           const resPol = resHit?.polity || null;
           const rep = Number(resPol?.playerRep || 0);
           const nextTier = rep < 20 ? "荣誉贵宾 (+20)" : rep < 50 ? "特许盟友 (+50)" : rep < 80 ? "执政顾问 (+80)" : "已达最高阶位";
-          const dramaStep = Number(settings.autoPolityDrama ?? 2);
+          const dramaMode = E.normalizePolityDramaMode ? E.normalizePolityDramaMode(settings.autoPolityDrama) : (settings.autoPolityDrama ?? "calendar_smart");
           const syncCount = Number(w.politySyncCount || 0);
           const yieldNow = currentYield(w);
+          const curMvuTime = E.parseDestinyTime(ui.recentStat?.世界?.时间 || ui.recentStat?.当前时间, ui.recentStat?.世界?.天数 ?? ui.recentStat?.天数);
+          const gateNow = E.evaluatePolityTimeGate ? E.evaluatePolityTimeGate(w, curMvuTime, dramaMode) : null;
+          const cadenceText = dramaMode === "calendar_smart" ? `MVU 历法智能（${gateNow?.isWar ? "战时半日加速中" : "和平每 1 天"}）`
+            : dramaMode === "calendar_half" ? "MVU 历法每半天"
+            : dramaMode === "calendar_day" ? "MVU 历法每天"
+            : dramaMode === "calendar_3days" ? "MVU 历法每 3 天"
+            : (Number(dramaMode) > 0 ? `每 ${dramaMode} 轮自动轮转（已累计 ${syncCount} 轮）` : "已切为仅手动");
+          const clockNote = gateNow?.calendarDriven
+            ? `${gateNow.reason}（当前刻度：${w.currentDateLabel || "未知"}${w.currentPhaseLabel ? " " + w.currentPhaseLabel : ""}）`
+            : (gateNow?.reason || `已累计 ${syncCount} 轮`);
           const activeAdvs = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
           const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
           const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
@@ -3366,12 +3398,12 @@ const AETHER_UI_MODULE = (() => {
             ${heading("实时运转透视（告别黑箱）","eye","","h3")}
             <div class="mvu-card" style="border-left-color:var(--gold)">
               <div class="mvu-grid">
-                <span>诸国自主博弈：<b>${dramaStep > 0 ? `每 ${dramaStep} 轮自动轮转（已累计 ${syncCount} 轮${yieldNow?.ensembleDetected ? " · 群像共存正常演进" : ""}）` : "已切为仅手动"}</b></span>
+                <span>军事与外交步频：<b>${esc(cadenceText)}${yieldNow?.ensembleDetected ? " · 群像共存正常" : ""}</b></span>
+                <span>历法时钟状态：<b>${esc(clockNote)}</b></span>
                 <span>下轮焦点势力：<b>${esc(pairStr)}</b></span>
                 <span>当前所在国声望：<b>${resPol ? `${esc(resPol.name)} · ${esc(resPol.playerStanding || "中立旅人")} (${rep > 0 ? "+" + rep : rep})` : "未定位"}</b></span>
                 <span>下一声望阶位：<b>${esc(nextTier)}</b></span>
-                <span>活跃时空任务：<b>${activeAdvs.length} / 2 席（偏离度 ${w.divergencePct || 0}%）</b></span>
-                <span>发酵中跨国暗战：<b>${activeConsp.length} 起</b></span>
+                <span>活跃时空任务 / 暗战：<b>${activeAdvs.length}/2 席 · 偏离 ${w.divergencePct || 0}% · 暗战 ${activeConsp.length} 起</b></span>
               </div>
             </div>
             ${heading("本轮实际发给 AI 的动态文本全文预览（0 黑箱）","scroll","","h3")}
@@ -3980,9 +4012,12 @@ const AETHER_UI_MODULE = (() => {
           showApiNotice(`虚海纪年仪 · 正在调用 ${modelBrief} ${stageTxt}…`, "loading");
           if (!silent) busy(`正在调用 ${modelBrief} ${stageTxt}…`, false);
         }
+        const parsedMvuNow = E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
+          ui.recentStat.世界?.天数 ?? ui.recentStat.天数);
+        const polityGateNow = E.evaluatePolityTimeGate ? E.evaluatePolityTimeGate(w, parsedMvuNow, settings.autoPolityDrama) : null;
         const { parsed, route: usedRoute, reason, inputChars, outputChars } = await E.runAutopilotPass(w, sources, settings,
           sandbox() && !E.hasCustomApiConfigured(settings) ? { preview:true } : bridge,
-          { fullRebuild, turnDrama: settings.autoTurnDrama, autoPolityDrama: settings.autoPolityDrama, autoWorldEvents: settings.autoWorldEvents !== false, yieldState, cooldown, recentText: recentStory(),
+          { fullRebuild, turnDrama: settings.autoTurnDrama, autoPolityDrama: settings.autoPolityDrama, parsedMvuTime: parsedMvuNow, autoWorldEvents: settings.autoWorldEvents !== false, yieldState, cooldown, recentText: recentStory(),
             canContinue: () => active() && (!silent || validReply(opts.reply)) && !waitingForMvu() });
         while (active() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
         if (!active() || (silent && !validReply(opts.reply)) || (reply && bridge.latestReplyKey?.() !== reply)) return;
@@ -3994,7 +4029,7 @@ const AETHER_UI_MODULE = (() => {
         const draft = E.deepClone(w);
         const sourceTag = pasted ? "手动补充" : (isInitial ? "世界书+前情建档" : "世界书+实时正文");
         const apply = () => {
-          const mvuTime = E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
+          const mvuTime = parsedMvuNow || E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
             ui.recentStat.世界?.天数 ?? ui.recentStat.天数);
           const evidenceCorpus = [newStory, recentTextNow, pasted, sources.shujuku, sources.memory].filter(Boolean).join("\n");
           const result = E.applyMidgameRebuild(draft, parsed, sourceTag, !mvuTime, {
@@ -4003,7 +4038,13 @@ const AETHER_UI_MODULE = (() => {
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
-          if (!isInitial && !pasted) draft.politySyncCount = (Number(draft.politySyncCount) || 0) + 1;
+          if (!isInitial && !pasted) {
+            draft.politySyncCount = (Number(draft.politySyncCount) || 0) + 1;
+            if (E.commitPolityClock && polityGateNow) {
+              const didGeo = Boolean(parsed?.autonomousGeopolitics?.length || (polityGateNow.due && !offline));
+              E.commitPolityClock(draft, polityGateNow, didGeo);
+            }
+          }
           if (reply && !pasted) draft.autoProgress = { lastReply: reply, synced: reply, turns: 0 };
           return result;
         };
@@ -5415,10 +5456,14 @@ const AETHER_UI_MODULE = (() => {
           saveSettings();
           return;
         case "autoPolityDrama": {
-          const n = Number(target.value);
-          settings.autoPolityDrama = [0, 1, 2, 4].includes(n) ? n : 2;
+          settings.autoPolityDrama = E.normalizePolityDramaMode ? E.normalizePolityDramaMode(target.value) : target.value;
           saveSettings();
-          toast(settings.autoPolityDrama > 0 ? `诸国自主外交与情报暗战已设为每 ${settings.autoPolityDrama} 轮自动轮转推演。` : "已暂停诸国自主外交自动轮转（改为仅手动推演）。");
+          const msg = settings.autoPolityDrama === "calendar_smart" ? "诸国军事与外交已切为「MVU 历法智能：和平每 1 天 / 战时每半天」（穿越自动重锚）。"
+            : settings.autoPolityDrama === "calendar_half" ? "诸国军事与外交已切为「MVU 历法固定每半天」。"
+            : settings.autoPolityDrama === "calendar_day" ? "诸国军事与外交已切为「MVU 历法固定每天」。"
+            : settings.autoPolityDrama === "calendar_3days" ? "诸国军事与外交已切为「MVU 历法每 3 天」。"
+            : (Number(settings.autoPolityDrama) > 0 ? `诸国军事与外交已设为每 ${settings.autoPolityDrama} 轮自动轮转推演。` : "已暂停诸国自主演化（改为仅手动推演）。");
+          toast(msg);
           return;
         }
         case "wbBudget":

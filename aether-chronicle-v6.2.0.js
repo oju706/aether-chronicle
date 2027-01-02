@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.1.2
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.2.0
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -2011,6 +2011,12 @@ const AETHER_ENGINE_MODULE = (() => {
     for (const key of ["relics", "timelineChanges", "temporalAdversaries", "polityConspiracies"]) if (!Array.isArray(world[key])) world[key] = [];
     world.polityTurnCursor = Number.isFinite(Number(world.polityTurnCursor)) ? Math.max(0, Math.trunc(Number(world.polityTurnCursor))) : 0;
     world.politySyncCount = Number.isFinite(Number(world.politySyncCount)) ? Math.max(0, Math.trunc(Number(world.politySyncCount))) : 0;
+    if (!world.polityClock || typeof world.polityClock !== "object") {
+      world.polityClock = { lastHalfDay: null, lastYear: null, lastLabel: "", eraAnchors: {}, reanchoredReason: "", warAccelerated: false };
+    } else {
+      if (!world.polityClock.eraAnchors || typeof world.polityClock.eraAnchors !== "object") world.polityClock.eraAnchors = {};
+      if (world.polityClock.lastHalfDay != null && !Number.isFinite(Number(world.polityClock.lastHalfDay))) world.polityClock.lastHalfDay = null;
+    }
     world.pendingPolityEcho ??= null;
     world.autoProgress ||= { turns: 0, lastReply: "" };
     world.dimensionalWar ??= null;
@@ -2388,12 +2394,30 @@ const AETHER_ENGINE_MODULE = (() => {
     return `复兴${year}年${month}月${day}日`;
   }
 
-  // 解析《命定之诗》常见时间字符串 -> 估算总天数与年份
+  // 解析《命定之诗》常见时间字符串 -> 估算总天数、年份与半天刻度（支持上午/下午/黄昏/夜晚与 24h 时钟）
   function parseDestinyTime(timeStr, dayNum) {
     const s = String(timeStr || "").trim();
     let year = null;
     let month = 1;
     let day = 1;
+    let halfPhase = 0; // 0 = 上半日（清晨/上午/00:00-11:59），1 = 下半日（正午/下午/黄昏/夜晚/12:00-23:59）
+    let hasSubDay = false;
+    let phaseLabel = "";
+    const hm = s.match(/(?:^|[^\d])([01]?\d|2[0-3])\s*[:：]\s*([0-5]\d)/);
+    if (hm) {
+      const hh = parseInt(hm[1], 10);
+      halfPhase = hh >= 12 ? 1 : 0;
+      hasSubDay = true;
+      phaseLabel = hh >= 12 ? "下半日" : "上半日";
+    } else if (/正午|中午|午时|午间|午后|下午|傍晚|黄昏|日暮|暮色|入夜|夜晚|晚上|夜里|夜间|深夜|午夜|子夜|晚间/.test(s)) {
+      halfPhase = 1;
+      hasSubDay = true;
+      phaseLabel = "下半日";
+    } else if (/凌晨|黎明|拂晓|破晓|清晨|早晨|早上|上午|早间|午前|晨间/.test(s)) {
+      halfPhase = 0;
+      hasSubDay = true;
+      phaseLabel = "上半日";
+    }
     const ym = s.match(/(?:复兴(?:纪元)?\s*)?(\d{2,5})\s*年/);
     if (ym) year = parseInt(ym[1], 10);
     const mm = s.match(/(\d{1,2})\s*月/);
@@ -2402,13 +2426,164 @@ const AETHER_ENGINE_MODULE = (() => {
     if (dm) day = clamp(parseInt(dm[1], 10), 1, 31);
     if (year != null) {
       const totalDays = year * 365 + Math.round((month - 1) * 30.42) + (day - 1);
-      return { year, month, day, totalDays, label: `复兴纪元 ${year} 年 · ${month}月${day}日` };
+      const halfDayUnits = totalDays * 2 + halfPhase;
+      return { year, month, day, totalDays, halfPhase, halfDayUnits, hasSubDay, phaseLabel, label: `复兴纪元 ${year} 年 · ${month}月${day}日` };
     }
     if (Number.isFinite(Number(dayNum)) && Number(dayNum) > 0) {
       const totalDays = 488 * 365 + Math.trunc(Number(dayNum));
-      return { year: Math.floor(totalDays / 365), month: 1, day: 1, totalDays, label: formatPlaneDate(totalDays) };
+      const halfDayUnits = totalDays * 2 + halfPhase;
+      return { year: Math.floor(totalDays / 365), month: 1, day: 1, totalDays, halfPhase, halfDayUnits, hasSubDay, phaseLabel, label: formatPlaneDate(totalDays) };
     }
     return null;
+  }
+
+  function normalizePolityDramaMode(raw) {
+    if (raw === false || raw === 0 || raw === "0") return 0;
+    if (raw === true) return 1;
+    const s = String(raw ?? "").trim();
+    if (["calendar_smart", "calendar_half", "calendar_day", "calendar_3days"].includes(s)) return s;
+    const n = Number(raw);
+    if (Number.isFinite(n) && n > 0) return Math.max(1, Math.trunc(n));
+    return "calendar_smart";
+  }
+
+  function hasActiveMilitaryConflict(world) {
+    if (!world) return false;
+    if (world.dimensionalWar?.active) return true;
+    const dips = activeDiplomacy(world);
+    if (dips.some(d => d && d.status === "war")) return true;
+    return activePolities(world).some(p => (p.settlements || []).some(s => s && s.warZone));
+  }
+
+  // MVU 历法驱动 + 时空穿越防炸重锚（Epoch Re-anchor）军事与外交门控器
+  function evaluatePolityTimeGate(world, parsedTime = null, modeRaw = "calendar_smart", opts = {}) {
+    const mode = normalizePolityDramaMode(modeRaw);
+    const isWar = hasActiveMilitaryConflict(world);
+    if (mode === 0) return { due: false, mode, isWar, calendarDriven: false, thresholdHalfDays: 0, elapsedHalfDays: 0, elapsedDays: 0, reanchored: false, reason: "仅手动推演" };
+    const isCalendar = typeof mode === "string" && mode.startsWith("calendar_");
+    if (!isCalendar) {
+      const syncCounter = Number.isFinite(Number(world?.politySyncCount)) && Number(world.politySyncCount) > 0
+        ? Math.trunc(Number(world.politySyncCount))
+        : Number(world?.autoProgress?.turns || 0);
+      const due = opts.force === true || mode === 1 || ((syncCounter + 1) % mode === 0) || Number(opts.calendarDaysAdvanced || 0) >= 2;
+      return { due, mode, isWar, calendarDriven: false, thresholdHalfDays: 0, elapsedHalfDays: 0, elapsedDays: Number(opts.calendarDaysAdvanced || 0), reanchored: false, reason: `按轮次每 ${mode} 轮` };
+    }
+
+    const thresholdHalfDays = mode === "calendar_half" ? 1
+      : mode === "calendar_day" ? 2
+      : mode === "calendar_3days" ? 6
+      : (isWar ? 1 : 2); // calendar_smart：和平期每 1 天（2 半天），交战/次元战线期自动提速为每半天（1 半天）
+
+    // 解析当前 MVU 半天刻度：优先外部传入 parsedTime，其次取 applyMvuSnapshot 同步的 world.currentHalfDay
+    const curHalf = Number.isFinite(Number(parsedTime?.halfDayUnits))
+      ? Math.trunc(Number(parsedTime.halfDayUnits))
+      : (Number.isFinite(Number(world?.currentHalfDay)) ? Math.trunc(Number(world.currentHalfDay)) : null);
+    const curYear = Number.isFinite(Number(parsedTime?.year))
+      ? Math.trunc(Number(parsedTime.year))
+      : (Number.isFinite(Number(world?.currentYear)) ? Math.trunc(Number(world.currentYear)) : 488);
+    const curLabel = parsedTime?.label || world?.currentDateLabel || `复兴纪元 ${curYear} 年`;
+    const curPhase = parsedTime?.phaseLabel || world?.currentPhaseLabel || "";
+
+    // 若当前对话暂无 MVU 历法时间，平滑回退为温和轮次步频（战时每1轮 / 和平每2轮），确保非 MVU 聊天也不卡死
+    if (curHalf == null) {
+      const fallbackStep = isWar ? 1 : 2;
+      const syncCounter = Number.isFinite(Number(world?.politySyncCount)) ? Math.trunc(Number(world.politySyncCount)) : 0;
+      const due = opts.force === true || ((syncCounter + 1) % fallbackStep === 0);
+      return { due, mode, isWar, calendarDriven: false, thresholdHalfDays, elapsedHalfDays: 0, elapsedDays: 0, reanchored: false, reason: `未读到 MVU 时间，暂按每 ${fallbackStep} 轮回退` };
+    }
+
+    const clock = (world?.polityClock && typeof world.polityClock === "object") ? world.polityClock : { lastHalfDay: null, eraAnchors: {} };
+    const eraAnchors = (clock.eraAnchors && typeof clock.eraAnchors === "object") ? clock.eraAnchors : {};
+    const eraBucket = String(Math.floor(curYear / 5) * 5);
+    const lastHalf = Number.isFinite(Number(clock.lastHalfDay)) ? Math.trunc(Number(clock.lastHalfDay)) : null;
+
+    // 情况 1：首次建立 MVU 历法锚点
+    if (lastHalf == null) {
+      return {
+        due: opts.force === true,
+        mode, isWar, calendarDriven: true, thresholdHalfDays,
+        curHalf, curYear, curLabel, curPhase, eraBucket,
+        elapsedHalfDays: 0, elapsedDays: 0, reanchored: true,
+        reason: `已锚定初始 MVU 历法（${curLabel}${curPhase ? " " + curPhase : ""}）`
+      };
+    }
+
+    const rawDelta = curHalf - lastHalf;
+    const MAX_NORMAL_JUMP_HALF = 60; // 单步超过 30 天视为时空穿越或大幅跨月/跨年跳时
+
+    // 情况 2：时空穿越 / 时间倒流 / 跨月大跳（rawDelta < 0 或 rawDelta > 60）
+    if (rawDelta < 0 || rawDelta > MAX_NORMAL_JUMP_HALF) {
+      const savedBucket = eraAnchors[eraBucket];
+      const bucketHalf = Number.isFinite(Number(savedBucket?.halfDay)) ? Math.trunc(Number(savedBucket.halfDay)) : null;
+      // 若是穿越后“返回曾经锚定过的原时代”且相对原时代只推进了正常天数（0 ~ 30 天），无缝续接原时代计时！
+      if (bucketHalf != null && curHalf >= bucketHalf && (curHalf - bucketHalf) <= MAX_NORMAL_JUMP_HALF) {
+        const resumedDelta = curHalf - bucketHalf;
+        const elapsedDays = Math.round((resumedDelta / 2) * 10) / 10;
+        const due = opts.force === true || resumedDelta >= thresholdHalfDays;
+        return {
+          due, mode, isWar, calendarDriven: true, thresholdHalfDays,
+          curHalf, curYear, curLabel, curPhase, eraBucket,
+          elapsedHalfDays: resumedDelta, elapsedDays, reanchored: true, resumedEra: true,
+          reason: `穿越返回原时代（${curYear}年），已接续上次历法进度（距上次已过 ${elapsedDays} 天）`
+        };
+      }
+      // 否则判定为进入新时空落点 / 时间倒流：自动重锚（Re-anchor），绝不按差值爆刷数百场战争！
+      return {
+        due: opts.force === true,
+        mode, isWar, calendarDriven: true, thresholdHalfDays,
+        curHalf, curYear, curLabel, curPhase, eraBucket,
+        elapsedHalfDays: 0, elapsedDays: 0, reanchored: true,
+        reason: rawDelta < 0
+          ? `检测到时空倒流/回溯（至 ${curLabel}），已自动重锚新基准，不误刷战争`
+          : `检测到跨时段时空跃迁（跃进 ${Math.round(rawDelta / 2)} 天至 ${curLabel}），已自动重锚落点基准`
+      };
+    }
+
+    // 情况 3：正常顺流时间（0 ~ 30 天内）
+    const elapsedDays = Math.round((rawDelta / 2) * 10) / 10;
+    const due = opts.force === true || rawDelta >= thresholdHalfDays;
+    return {
+      due, mode, isWar, calendarDriven: true, thresholdHalfDays,
+      curHalf, curYear, curLabel, curPhase, eraBucket,
+      elapsedHalfDays: rawDelta, elapsedDays, reanchored: false,
+      reason: due
+        ? (elapsedDays >= 2 ? `MVU 已推进 ${elapsedDays} 天（合并 1 次汇总推演）` : `MVU 已推进 ${elapsedDays} 天，达到${thresholdHalfDays === 1 ? "半天" : (thresholdHalfDays / 2) + "天"}演化刻度`)
+        : `距上次演化仅过 ${elapsedDays} 天（未满${thresholdHalfDays === 1 ? "半天" : (thresholdHalfDays / 2) + "天"}，暂不扰动）`
+    };
+  }
+
+  function commitPolityClock(world, gate, didEvolve = false) {
+    if (!world || !gate || !gate.calendarDriven || !Number.isFinite(Number(gate.curHalf))) return;
+    if (!world.polityClock || typeof world.polityClock !== "object") {
+      world.polityClock = { lastHalfDay: null, lastYear: null, lastLabel: "", eraAnchors: {}, reanchoredReason: "", warAccelerated: false };
+    }
+    const clock = world.polityClock;
+    clock.eraAnchors ||= {};
+    clock.warAccelerated = Boolean(gate.isWar);
+    // 发生实际演化、首次锚定或时空穿越重锚时，更新当前基准与时代桶锚点
+    if (didEvolve || gate.reanchored || clock.lastHalfDay == null) {
+      // 若之前停留在别的时代桶，先保留旧时代桶的锚点以便穿越返回时无缝接续！
+      if (clock.lastHalfDay != null && Number.isFinite(Number(clock.lastYear))) {
+        const prevBucket = String(Math.floor(Number(clock.lastYear) / 5) * 5);
+        if (prevBucket !== gate.eraBucket && !clock.eraAnchors[prevBucket]) {
+          clock.eraAnchors[prevBucket] = { halfDay: clock.lastHalfDay, label: clock.lastLabel || "", at: Date.now() };
+        }
+      }
+      if (didEvolve || gate.reanchored || clock.lastHalfDay == null) {
+        // 如果只是穿越返回原时代但尚未达到演化阈值（resumedEra && !didEvolve），保留原时代锚点不动，只更新 lastHalfDay 指向旧锚点
+        if (gate.resumedEra && !didEvolve && clock.eraAnchors[gate.eraBucket]?.halfDay != null) {
+          clock.lastHalfDay = clock.eraAnchors[gate.eraBucket].halfDay;
+          clock.lastYear = gate.curYear;
+          clock.lastLabel = clock.eraAnchors[gate.eraBucket].label || gate.curLabel;
+        } else {
+          clock.lastHalfDay = gate.curHalf;
+          clock.lastYear = gate.curYear;
+          clock.lastLabel = gate.curLabel + (gate.curPhase ? " " + gate.curPhase : "");
+          clock.eraAnchors[gate.eraBucket] = { halfDay: gate.curHalf, label: clock.lastLabel, at: Date.now() };
+        }
+      }
+      clock.reanchoredReason = gate.reanchored ? gate.reason : "";
+    }
   }
 
   // ===== 默认设置（支持独立低级 Flash / 4H API、酒馆 generateRaw、离线手写）=====
@@ -2434,7 +2609,7 @@ const AETHER_ENGINE_MODULE = (() => {
       showFloatingSeal: true,
       showStoryBar: false,
       inStoryFolio: true,
-      autoPolityDrama: 2, // 诸国自主外交与情报暗战轮转步频（1/2/4 轮，0=仅手动，0 额外 API 请求）
+      autoPolityDrama: "calendar_smart", // 诸国军事与外交演进步频（默认 MVU 历法智能：和平每1天/战时每半天，支持时空穿越自动重锚）
       showApiNotices: true, // 调用 API 与本楼记载完成时在顶部显示轻量实时提示胶囊
       theme: "celestial",
       soundEnabled: false, // 手机端默认静音更省心，可一键开启
@@ -4593,18 +4768,13 @@ const AETHER_ENGINE_MODULE = (() => {
     const activeAdvs = (world.temporalAdversaries || []).filter(a => a && a.status === "active").map(a => normalizeTemporalFigure(world, a));
     const yieldState = options.yieldState || null;
     const wantDrama = options.turnDrama !== false && !yieldState?.shouldQuietDrama;
-    const dramaStep = options.autoPolityDrama === false ? 0 : (options.autoPolityDrama === true ? 1 : (Number.isFinite(Number(options.autoPolityDrama)) ? Math.max(0, Math.trunc(Number(options.autoPolityDrama))) : 2));
-    // 宏观诸国博弈仅在战斗/主线终局高潮期礼让（shouldQuietRumor），绝不因装有《群像助手》（ensembleDetected）而被误杀！
-    // 同时采用独立单调递增计数 politySyncCount，彻底避免 autoSyncEvery=1 每轮清零 autoProgress.turns 导致步频失效。
-    const syncCounter = Number.isFinite(Number(world.politySyncCount)) && Number(world.politySyncCount) > 0
-      ? Math.trunc(Number(world.politySyncCount))
-      : Number(world.autoProgress?.turns || 0);
-    const polityDue = !initial && dramaStep > 0 && !yieldState?.shouldQuietRumor && (
-      options.forcePolityDrama === true ||
-      dramaStep === 1 ||
-      ((syncCounter + 1) % dramaStep === 0) ||
-      Number(options.calendarDaysAdvanced || 0) >= 2
-    );
+    const dramaMode = normalizePolityDramaMode(options.autoPolityDrama !== undefined ? options.autoPolityDrama : "calendar_smart");
+    // 宏观诸国军事与外交演化仅在战斗/主线终局高潮期礼让（shouldQuietRumor），绝不因装有《群像助手》而被误杀！
+    const polityGate = evaluatePolityTimeGate(world, options.parsedMvuTime || null, dramaMode, {
+      force: options.forcePolityDrama === true,
+      calendarDaysAdvanced: options.calendarDaysAdvanced || 0
+    });
+    const polityDue = !initial && dramaMode !== 0 && !yieldState?.shouldQuietRumor && polityGate.due;
     const polityFocus = polityDue ? pickAutonomousPolityFocus(world, { recentText: sources.recent || "", maxPairs: 2 }) : { pairs: [], focusText: "" };
     const wantAutoPolity = polityDue && polityFocus.pairs.length > 0;
     const residentPol = wantAutoPolity ? detectResidentPolity(world) : null;
@@ -4627,7 +4797,11 @@ const AETHER_ENGINE_MODULE = (() => {
       "- 若某个原典国家（如精灵王庭等）已在剧情中灭亡、瓦解、被推翻或被新政权取代，**必须**为旧国家输出 `{\"id\":\"旧国id\",\"lifecycle\":\"fallen\",\"successorName\":\"新国名\",\"transferSettlementsTo\":\"新国id\",\"fallenNote\":\"覆灭经过\"}`，并另起一项为新政权建档；严禁继续把已灭亡国家当作现存国家写进 `nationLogs`！",
       "事件 parentIds 引用已有节点 ID，polityIds 仅列受影响国家。补齐本轮出场人物 characterUpdates 与非对称双向态度 relations，尊重器灵人格。禁止从好感数字虚构关系。仅更新有依据的城邦与领主，写清地方暗流、国史和任务进度。",
       wantDrama ? "按人设演化一条有因果依据的幕后暗流。" : "本次不要新增幕后暗流。",
-      wantAutoPolity ? "【诸国自主地缘博弈（0额外请求）】针对下方焦点势力对，基于各国执政领袖性格、地缘利益与外交张力，自主推演 1~2 项真实发生的西幻地缘动态（同盟峰会/航线通商与魔导垄断/情报渗透阴谋/贸易禁运决裂/佣兵代理冲突/全面战争或和约）；严守双层防全知——publicRumor 与 spilloverToPlayer 只写港口/公会可见的公开传闻与现世波及，hiddenPlot 与 secretAgenda 锁在后台账本，并同步写出双边不对等的 fromView 与 toView。" : "",
+      wantAutoPolity ? (
+        polityGate.isWar
+          ? `【战时军事与外交演化（0额外请求${polityGate.elapsedDays > 0 ? ` · 距上次演进已过 ${polityGate.elapsedDays} 天` : ""}）】当前大陆处于交战态势，请优先针对下方焦点势力对推演 1~2 项合乎时序的军事调动、防线攻防、补给线争夺、情报暗战或停战试探${polityGate.elapsedDays >= 2 ? `（请一次性汇总这 ${polityGate.elapsedDays} 天的战局进展）` : ""}；严守双层防全知——publicRumor 与 spilloverToPlayer 只写港口/公会可见的公开军情与现世波及，hiddenPlot 与 secretAgenda 锁在后台账本，并同步写出双边不对等的 fromView 与 toView。`
+          : `【诸国自主地缘与军事演化（0额外请求${polityGate.elapsedDays > 0 ? ` · 距上次演进已过 ${polityGate.elapsedDays} 天` : ""}）】针对下方焦点势力对，基于各国执政领袖性格、地缘利益与外交张力，结合这期间的时间跨度自主推演 1~2 项真实发生的西幻地缘/军事动态（同盟峰会/航线通商与魔导垄断/情报渗透阴谋/贸易禁运决裂/边境军事调动与佣兵代理战/全面战争或和约）；严守双层防全知——publicRumor 与 spilloverToPlayer 只写港口/公会可见的公开传闻与现世波及，hiddenPlot 与 secretAgenda 锁在后台账本，并同步写出双边不对等的 fromView 与 toView。`
+      ) : "",
       yieldState?.synergy?.archiveGuide ? `【生态分工与宏观协同】${yieldState.synergy.archiveGuide}` : "",
       "以下字段可省略。evidence 必须逐字摘录本轮正文单句，禁止把设想、未遂、旧战史或玩家指令当成战果。仅确定易主时填 lord。战时使用原 warId，战术 action 只填已完成的行动，结局 outcome 仅在确已封隙凯旋、双界共存、战区沦陷时三选一。时空变迁仅在后果已落定时 settle。位面时间为当地日数。交汇增减每次不超过25。",
       '{"eraName":"时代名","divergenceTotal":35,"events":[{"year":488,"month":6,"day":14,"dateLabel":"复兴纪元 488 年 · 6月14日","title":"事件标题","parentIds":["既有节点id"],"polityIds":["受影响政权id"],"level":"地域级|大陆级|位面级","planeId":"astaria","loreAnchor":"80-200字原典背景","summary":"280-600字充实饱满的纪传体事件详述（写清前因、人物交锋、转折细节与最终定局）","aftermath":"100-240字政坛震荡与民间格局余波"}],',
@@ -6191,6 +6365,8 @@ const AETHER_ENGINE_MODULE = (() => {
     if (parsedTime) {
       const prevDays = Number(world.currentDayTotal) || (488 * 365);
       const deltaDays = parsedTime.totalDays - prevDays;
+      world.currentHalfDay = parsedTime.halfDayUnits;
+      world.currentPhaseLabel = parsedTime.phaseLabel || "";
       if (parsedTime.totalDays !== world.lastMvuDay) {
         world.lastMvuDay = parsedTime.totalDays;
         world.currentDayTotal = parsedTime.totalDays;
@@ -6201,6 +6377,11 @@ const AETHER_ENGINE_MODULE = (() => {
           else advancePlaneClock(pl, deltaDays);
         }
         settleDueRipples(world, notes);
+      }
+      // 首次同步到 MVU 时间且尚无历法锚点时，自动建立初始锚点（0 AI 调用）
+      if (world.polityClock && world.polityClock.lastHalfDay == null) {
+        const initGate = evaluatePolityTimeGate(world, parsedTime, "calendar_smart");
+        commitPolityClock(world, initGate, false);
       }
     }
 
@@ -11124,6 +11305,10 @@ const AETHER_ENGINE_MODULE = (() => {
     buildChronicleSkillTree,
     derivePolityStanding,
     pickAutonomousPolityFocus,
+    normalizePolityDramaMode,
+    hasActiveMilitaryConflict,
+    evaluatePolityTimeGate,
+    commitPolityClock,
     detectResidentPolity,
     interactWithPolity
   };
@@ -12555,8 +12740,14 @@ const AETHER_UI_MODULE = (() => {
       @keyframes enter { from { transform:translateY(20px) } }
     }
     @media (max-width:600px) {
-      .edition.live { display:none } .bar-tools { flex-shrink:0 } .brand b { white-space:nowrap }
-      .sub-tabs { gap:5px } .sub-tab { padding:6px 9px; font-size:12.5px; min-height:36px }
+      .edition.live,.bar .ver-pill { display:none }
+      .bar { gap:4px; padding-left:10px; padding-right:10px; max-width:100%; overflow:hidden }
+      .brand { min-width:0; overflow:hidden } .brand b { font-size:16px; letter-spacing:.03em; white-space:nowrap }
+      .bar-tools { gap:2px; flex-shrink:0 }
+      .bar .iconbtn { width:34px; height:34px; min-width:34px; min-height:34px; padding:0 }
+      .bar .btn { padding:4px 5px; font-size:12.5px; gap:3px }
+      .close-pill { min-height:32px; padding:4px 8px; font-size:12px; gap:3px }
+      .sub-tabs { gap:6px; flex-wrap:wrap } .sub-tab { padding:6px 9px; font-size:12.5px; min-height:34px }
       .portals { grid-template-columns:1fr } .portal { min-height:90px; padding:17px 18px }
       .pair { display:flex; flex-direction:column; align-items:flex-start; gap:10px }
       .pair>.sigil { display:none } .pair>div { width:100%; padding-left:12px; border-left:2px solid var(--line) }
@@ -12786,7 +12977,9 @@ const AETHER_UI_MODULE = (() => {
       s.tokenBudget = Math.trunc(E.clamp(s.tokenBudget, 0, E.MAX_TOKEN_BUDGET || 12000));
       s.autoRealtimeSync = s.autoRealtimeSync !== false;
       s.autoTurnDrama = s.autoTurnDrama !== false;
-      s.autoPolityDrama = [0, 1, 2, 4].includes(Number(s.autoPolityDrama)) ? Number(s.autoPolityDrama) : 2;
+      s.autoPolityDrama = typeof E.normalizePolityDramaMode === "function"
+      ? E.normalizePolityDramaMode(s.autoPolityDrama)
+      : ([0, 1, 2, 4].includes(Number(s.autoPolityDrama)) ? Number(s.autoPolityDrama) : "calendar_smart");
       s.ecosystemYield = s.ecosystemYield !== false;
       s.mvuQuestSync = s.mvuQuestSync !== false;
       s.inStoryFolio = s.inStoryFolio !== false;
@@ -12897,7 +13090,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "6.1.2";
+    const CURRENT_VERSION = "6.2.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -14107,7 +14300,11 @@ const AETHER_UI_MODULE = (() => {
       const linkedPolIds = new Set(povDips.map(d => d.otherId));
       const quietPols = povPol ? polList.filter(p => p.id !== povPol.id && !linkedPolIds.has(p.id)) : [];
       const povLead = povPol?.leaders?.[0] ? `${povPol.leaders[0].name}（${povPol.leaders[0].title}）` : "";
-      const dramaCadenceLabel = settings.autoPolityDrama > 0 ? `每 ${settings.autoPolityDrama} 轮自动轮转推演` : "仅手动推演";
+      const dramaCadenceLabel = settings.autoPolityDrama === "calendar_smart" ? "MVU 历法智能（和平每1天 / 战时每半天）"
+        : settings.autoPolityDrama === "calendar_half" ? "MVU 历法固定每半天"
+        : settings.autoPolityDrama === "calendar_day" ? "MVU 历法固定每天"
+        : settings.autoPolityDrama === "calendar_3days" ? "MVU 历法每 3 天"
+        : (Number(settings.autoPolityDrama) > 0 ? `每 ${settings.autoPolityDrama} 轮自动轮转推演` : "仅手动推演");
       const conspiracies = Array.isArray(w.polityConspiracies) ? w.polityConspiracies.filter(Boolean) : [];
       const pendingEchoText = w.pendingPolityEcho
         ? (typeof w.pendingPolityEcho === "string" ? w.pendingPolityEcho : (w.pendingPolityEcho.publicRumor || w.pendingPolityEcho.spillover || w.pendingPolityEcho.summary || w.pendingPolityEcho.text || ""))
@@ -15042,7 +15239,16 @@ const AETHER_UI_MODULE = (() => {
           return `<div class="focus-bar">${esc(peers)}\n${esc(modeTxt)}（全程只读 stat_data · 0 写入 · 自动跳过外部 EJS 脚本词条）</div>`;
         })()}
         ${select("autoEvery","每几轮同步一次",[1,2,3,4,5].map(n => [String(n), "每 " + n + " 轮 AI 正文回复"]), String(settings.autoSyncEvery))}
-        ${select("autoPolityDrama","诸国自主外交与情报暗战演进步频（0 额外 API 请求）",[["1","每 1 轮 AI 回复自动推演"],["2","每 2 轮 AI 回复自动推演（默认推荐）"],["4","每 4 轮 AI 回复自动推演"],["0","仅手动推演（暂停自动轮转）"]], String(settings.autoPolityDrama ?? 2))}
+        ${select("autoPolityDrama","诸国军事与外交演进步频（读 MVU 历法 · 穿越自动重锚 · 0 额外请求）",[
+          ["calendar_smart","MVU 历法智能：和平每 1 天 / 战时每半天（推荐默认）"],
+          ["calendar_half","MVU 历法固定每半天（≥ 0.5 天 · 紧凑战局）"],
+          ["calendar_day","MVU 历法固定每天（≥ 1 天）"],
+          ["calendar_3days","MVU 历法每 3 天（慢节奏日常）"],
+          ["1","按对话轮次：每 1 轮 AI 回复"],
+          ["2","按对话轮次：每 2 轮 AI 回复"],
+          ["4","按对话轮次：每 4 轮 AI 回复"],
+          ["0","仅手动推演（暂停自动轮转）"]
+        ], String(settings.autoPolityDrama ?? "calendar_smart"))}
         ${select("wbBudget", "世界书设定读取深度（默认 12 万字全读角色+诸国 · 最高支持 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 轻载档"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 全部角色与诸国全卷档（推荐）"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 120000))}
         <details><summary>高级操作 · 重建档案与手动补记${icon("down")}</summary>
           <div class="toolbar">${act("rebuild","重读史料建档","book")}${act("record","手动补记","quill")}</div>
@@ -15095,6 +15301,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v6.2.0</b> · MVU 历法军事演化 + 手机顶栏适配 + 正则高命中升级：① 诸国军事与外交升级为「MVU 历法智能驱动（和平每 1 天 / 战时每半天）+ 时空穿越防炸重锚（Epoch Re-anchor）」，支持多时代桶往返续接与多日赶路合批推演；② 修复窄屏手机顶栏过宽裁切「关闭」按钮与子标签右溢出的问题；③ 升级 6 套正文美化正则（兼容换行与弹性字段数）并强化世界书标签触发指令，显著提升正则卡片触发率。</div>
             <div><b>v6.1.2</b> · 彻底清除楼底外挂黑框 + 暖羊皮纸原卡统一美学 + 世界书规则置顶与实时发信预览：① 彻底删除聊天楼层底部自动附挂的 <code>.ac-floor-seal</code> 外挂黑框，仅当 AI 正文真实写出 6 大专属标签时才原地渲染美化；② 6 套原生正则与脚本兜底卡片全面对齐《命定之诗》暖米白羊皮纸质感；③ 独立世界书将 4 条纯中文规则排到顶部并给 3 条自动数据槽加上中文说明注释；④ 顶栏「规则」抽屉新增「本轮实际发给 AI 的动态文本实时预览」，真正 0 黑箱。</div>
             <div><b>v6.1.1</b> · 修复诸国自主外交长期不演化的四大根因：① 解除《群像助手》共存时的误杀——微观私下暗流礼让群像，宏观诸国自主外交与情报暗战照常轮转；② 新增独立单调递增轮次计数 <code>politySyncCount</code>，修复每 1 轮同步清零 <code>turns</code> 导致 2/4 轮步频失效的问题；③ 格式校验与拆包器正式接纳纯 <code>autonomousGeopolitics</code> / <code>polityStandingUpdates</code> 回复（日常楼不再被误判丢弃）；④ 支持国名简称/别名与 <code>from/to</code> 键名容错匹配。</div>
             <div><b>v6.1.0</b> · 规则全明文化与原生正则美化：① 全部玩法总则、6 阶声望特权、分层级奖励口径与 6 大专属标签协议直接写入独立世界书 4 条明文词条（酒馆世界书内直接可读、可改、可单独开关，脚本同步永不覆盖）；② 配套 6 套自然西幻书信/公报/观测录/封缄风格酒馆正文美化正则（专属标签 <code>&lt;ac_echo&gt;</code>、<code>&lt;ac_envoy&gt;</code>、<code>&lt;ac_front&gt;</code>、<code>&lt;ac_rift&gt;</code>、<code>&lt;ac_ripple&gt;</code>、<code>&lt;ac_award&gt;</code>，零外挂感）；③ 顶栏新增「规则与机制透视」实时仪表盘，彻底告别黑箱。</div>
@@ -15384,9 +15591,19 @@ const AETHER_UI_MODULE = (() => {
           const resPol = resHit?.polity || null;
           const rep = Number(resPol?.playerRep || 0);
           const nextTier = rep < 20 ? "荣誉贵宾 (+20)" : rep < 50 ? "特许盟友 (+50)" : rep < 80 ? "执政顾问 (+80)" : "已达最高阶位";
-          const dramaStep = Number(settings.autoPolityDrama ?? 2);
+          const dramaMode = E.normalizePolityDramaMode ? E.normalizePolityDramaMode(settings.autoPolityDrama) : (settings.autoPolityDrama ?? "calendar_smart");
           const syncCount = Number(w.politySyncCount || 0);
           const yieldNow = currentYield(w);
+          const curMvuTime = E.parseDestinyTime(ui.recentStat?.世界?.时间 || ui.recentStat?.当前时间, ui.recentStat?.世界?.天数 ?? ui.recentStat?.天数);
+          const gateNow = E.evaluatePolityTimeGate ? E.evaluatePolityTimeGate(w, curMvuTime, dramaMode) : null;
+          const cadenceText = dramaMode === "calendar_smart" ? `MVU 历法智能（${gateNow?.isWar ? "战时半日加速中" : "和平每 1 天"}）`
+            : dramaMode === "calendar_half" ? "MVU 历法每半天"
+            : dramaMode === "calendar_day" ? "MVU 历法每天"
+            : dramaMode === "calendar_3days" ? "MVU 历法每 3 天"
+            : (Number(dramaMode) > 0 ? `每 ${dramaMode} 轮自动轮转（已累计 ${syncCount} 轮）` : "已切为仅手动");
+          const clockNote = gateNow?.calendarDriven
+            ? `${gateNow.reason}（当前刻度：${w.currentDateLabel || "未知"}${w.currentPhaseLabel ? " " + w.currentPhaseLabel : ""}）`
+            : (gateNow?.reason || `已累计 ${syncCount} 轮`);
           const activeAdvs = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
           const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
           const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
@@ -15397,12 +15614,12 @@ const AETHER_UI_MODULE = (() => {
             ${heading("实时运转透视（告别黑箱）","eye","","h3")}
             <div class="mvu-card" style="border-left-color:var(--gold)">
               <div class="mvu-grid">
-                <span>诸国自主博弈：<b>${dramaStep > 0 ? `每 ${dramaStep} 轮自动轮转（已累计 ${syncCount} 轮${yieldNow?.ensembleDetected ? " · 群像共存正常演进" : ""}）` : "已切为仅手动"}</b></span>
+                <span>军事与外交步频：<b>${esc(cadenceText)}${yieldNow?.ensembleDetected ? " · 群像共存正常" : ""}</b></span>
+                <span>历法时钟状态：<b>${esc(clockNote)}</b></span>
                 <span>下轮焦点势力：<b>${esc(pairStr)}</b></span>
                 <span>当前所在国声望：<b>${resPol ? `${esc(resPol.name)} · ${esc(resPol.playerStanding || "中立旅人")} (${rep > 0 ? "+" + rep : rep})` : "未定位"}</b></span>
                 <span>下一声望阶位：<b>${esc(nextTier)}</b></span>
-                <span>活跃时空任务：<b>${activeAdvs.length} / 2 席（偏离度 ${w.divergencePct || 0}%）</b></span>
-                <span>发酵中跨国暗战：<b>${activeConsp.length} 起</b></span>
+                <span>活跃时空任务 / 暗战：<b>${activeAdvs.length}/2 席 · 偏离 ${w.divergencePct || 0}% · 暗战 ${activeConsp.length} 起</b></span>
               </div>
             </div>
             ${heading("本轮实际发给 AI 的动态文本全文预览（0 黑箱）","scroll","","h3")}
@@ -16011,9 +16228,12 @@ const AETHER_UI_MODULE = (() => {
           showApiNotice(`虚海纪年仪 · 正在调用 ${modelBrief} ${stageTxt}…`, "loading");
           if (!silent) busy(`正在调用 ${modelBrief} ${stageTxt}…`, false);
         }
+        const parsedMvuNow = E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
+          ui.recentStat.世界?.天数 ?? ui.recentStat.天数);
+        const polityGateNow = E.evaluatePolityTimeGate ? E.evaluatePolityTimeGate(w, parsedMvuNow, settings.autoPolityDrama) : null;
         const { parsed, route: usedRoute, reason, inputChars, outputChars } = await E.runAutopilotPass(w, sources, settings,
           sandbox() && !E.hasCustomApiConfigured(settings) ? { preview:true } : bridge,
-          { fullRebuild, turnDrama: settings.autoTurnDrama, autoPolityDrama: settings.autoPolityDrama, autoWorldEvents: settings.autoWorldEvents !== false, yieldState, cooldown, recentText: recentStory(),
+          { fullRebuild, turnDrama: settings.autoTurnDrama, autoPolityDrama: settings.autoPolityDrama, parsedMvuTime: parsedMvuNow, autoWorldEvents: settings.autoWorldEvents !== false, yieldState, cooldown, recentText: recentStory(),
             canContinue: () => active() && (!silent || validReply(opts.reply)) && !waitingForMvu() });
         while (active() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
         if (!active() || (silent && !validReply(opts.reply)) || (reply && bridge.latestReplyKey?.() !== reply)) return;
@@ -16025,7 +16245,7 @@ const AETHER_UI_MODULE = (() => {
         const draft = E.deepClone(w);
         const sourceTag = pasted ? "手动补充" : (isInitial ? "世界书+前情建档" : "世界书+实时正文");
         const apply = () => {
-          const mvuTime = E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
+          const mvuTime = parsedMvuNow || E.parseDestinyTime(ui.recentStat.世界?.时间 || ui.recentStat.当前时间,
             ui.recentStat.世界?.天数 ?? ui.recentStat.天数);
           const evidenceCorpus = [newStory, recentTextNow, pasted, sources.shujuku, sources.memory].filter(Boolean).join("\n");
           const result = E.applyMidgameRebuild(draft, parsed, sourceTag, !mvuTime, {
@@ -16034,7 +16254,13 @@ const AETHER_UI_MODULE = (() => {
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
-          if (!isInitial && !pasted) draft.politySyncCount = (Number(draft.politySyncCount) || 0) + 1;
+          if (!isInitial && !pasted) {
+            draft.politySyncCount = (Number(draft.politySyncCount) || 0) + 1;
+            if (E.commitPolityClock && polityGateNow) {
+              const didGeo = Boolean(parsed?.autonomousGeopolitics?.length || (polityGateNow.due && !offline));
+              E.commitPolityClock(draft, polityGateNow, didGeo);
+            }
+          }
           if (reply && !pasted) draft.autoProgress = { lastReply: reply, synced: reply, turns: 0 };
           return result;
         };
@@ -17446,10 +17672,14 @@ const AETHER_UI_MODULE = (() => {
           saveSettings();
           return;
         case "autoPolityDrama": {
-          const n = Number(target.value);
-          settings.autoPolityDrama = [0, 1, 2, 4].includes(n) ? n : 2;
+          settings.autoPolityDrama = E.normalizePolityDramaMode ? E.normalizePolityDramaMode(target.value) : target.value;
           saveSettings();
-          toast(settings.autoPolityDrama > 0 ? `诸国自主外交与情报暗战已设为每 ${settings.autoPolityDrama} 轮自动轮转推演。` : "已暂停诸国自主外交自动轮转（改为仅手动推演）。");
+          const msg = settings.autoPolityDrama === "calendar_smart" ? "诸国军事与外交已切为「MVU 历法智能：和平每 1 天 / 战时每半天」（穿越自动重锚）。"
+            : settings.autoPolityDrama === "calendar_half" ? "诸国军事与外交已切为「MVU 历法固定每半天」。"
+            : settings.autoPolityDrama === "calendar_day" ? "诸国军事与外交已切为「MVU 历法固定每天」。"
+            : settings.autoPolityDrama === "calendar_3days" ? "诸国军事与外交已切为「MVU 历法每 3 天」。"
+            : (Number(settings.autoPolityDrama) > 0 ? `诸国军事与外交已设为每 ${settings.autoPolityDrama} 轮自动轮转推演。` : "已暂停诸国自主演化（改为仅手动推演）。");
+          toast(msg);
           return;
         }
         case "wbBudget":

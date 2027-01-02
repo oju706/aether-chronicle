@@ -1,7 +1,7 @@
 {
   "id": "ac-regex-award-v610",
   "scriptName": "[虚海纪年仪] 纪年授勋 · 奖赏封缄美化",
-  "findRegex": "/<(?:ac|aether)_award>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^<\\r\\n]+)\\s*<\\/(?:ac|aether)_award>/gi",
+  "findRegex": "/<(?:ac|aether)_award>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_award>/gi",
   "replaceString": "<div data-ac-rendered=\"1\" data-ac-regex=\"1\" data-ac-tag=\"ac_award\" style=\"margin:14px 0;padding:14px 16px;border-radius:8px;border:1px solid #e2cf9e;border-left:3px solid #b88628;background:linear-gradient(180deg,#fcf8eb,#f6edd4);color:#3d2f18;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 12px rgba(128,92,26,.1)\"><div style=\"display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(184,134,40,.25)\"><span style=\"font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#996c1a\">◈ 纪年封缄 · $1</span><span style=\"font-size:11.5px;color:#8a6b30\">既定回报</span></div><div style=\"font-size:16px;font-weight:600;color:#2b200e;margin-bottom:4px\">$2</div><div style=\"color:#4a3a1e\">$3</div></div>",
   "trimStrings": [],
   "placement": [

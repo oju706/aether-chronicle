@@ -1,8 +1,8 @@
 {
-  "version": "6.1.2",
-  "tag": "v6.1.2",
+  "version": "6.2.0",
+  "tag": "v6.2.0",
   "releasedAt": "2027-01-02",
-  "notes": "v6.1.2 · 彻底移除楼层底部外挂黑框(.ac-floor-seal) + 6套正则与兜底卡片统一对齐《命定之诗》暖羊皮纸美学 + 世界书4条纯中文明文规则置顶 + 自动数据槽加中文注释且支持顶栏[规则]实时预览发送给AI的完整原文。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v6.1.2/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v6.1.2.json"
+  "notes": "v6.2.0 · 军事与外交演化全面升级为「MVU 历法智能驱动（和平每1天 / 战时每半天）+ 时空穿越防炸重锚（Epoch Re-anchor）」：识别上午/下午/黄昏/夜晚与24h时钟，穿越倒流或大跨度跳时自动重锚不误刷战争，穿回原时代无缝续接计时，多日旅途合并1次汇总推演。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v6.2.0/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v6.2.0.json"
 }

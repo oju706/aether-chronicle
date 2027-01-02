@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "6.1.2";
+const VERSION = "6.2.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 彻底移除楼层底部外挂黑框(.ac-floor-seal) + 6套正则与兜底卡片统一对齐《命定之诗》暖羊皮纸美学 + 世界书4条纯中文明文规则置顶 + 自动数据槽加中文注释且支持顶栏[规则]实时预览发送给AI的完整原文。`,
+  notes: `${TAG} · 军事与外交演化全面升级为「MVU 历法智能驱动（和平每1天 / 战时每半天）+ 时空穿越防炸重锚（Epoch Re-anchor）」：识别上午/下午/黄昏/夜晚与24h时钟，穿越倒流或大跨度跳时自动重锚不误刷战争，穿回原时代无缝续接计时，多日旅途合并1次汇总推演。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
@@ -366,19 +366,23 @@ const RULE_TEMPORAL_RIFT_REWARDS = `【虚海纪年仪 · 时空任务、位面�
 三、次元战线攻防回报（城防 / 裂隙 / 停战三轨）：
 - 达成封隙凯旋或双界共存和约：写入大陆重大编年节点，参战国声望直接跃升一阶，获授 1 件战功授勋遗物（严格遵循当前生命层级上限）。`;
 
-const RULE_IN_STORY_TAGS = `【虚海纪年仪 · 六大玩法专属正文标签协议（配合配套正则自动美化）】
-触发铁律：平时日常对话、赶路、休整时严禁输出任何标签（保持纯净小说正文）。仅当本楼正文真实演绎到以下对应时刻时，紧跟在对应剧情段落之后单独另起一行输出 1 条专属标签（内容须保持纯正西幻叙事文风，严禁出现系统术语或剧透）：
-1. 收到跨时代隔空信物/残图/风声，或时空来客现身交锋时：
-   <ac_echo>形态｜阵营｜名号｜地点｜现世可见异象（≤60字）｜自然行动方向1 / 自然行动方向2</ac_echo>
-2. 听闻远方列强同盟、禁运、宣战、新法案或暗战公开传闻传抵当地时：
-   <ac_envoy>势力名｜当前局势｜近期法案或外部见闻（≤70字）｜可顺势介入的方向</ac_envoy>
-3. 处于次元战线前线攻防并发生战况推进时：
-   <ac_front>战役名｜城防X · 裂隙Y · 和谈Z｜本轮战线战况简述（≤70字）｜下步战术焦点</ac_front>
-4. 发现或探查异界位面裂隙、感受周遭魔导法则排异时：
+const RULE_IN_STORY_TAGS = `【虚海纪年仪 · 六大玩法专属正文标签协议（触发即必出，配合酒馆正则自动渲染为羊皮纸文书）】
+输出原则：
+- 当本楼正文真实涉及以下 6 类时刻之一时，**必须**在对应段落末尾单独另起一行附带 1 条专属标签（单行、用中文全角「｜」分隔，**切勿**放进代码块或 <details> 折叠块里，以便酒馆正则原地渲染为自然西幻信笺/简报/封缄）；
+- 完全不涉及以下 6 类的纯日常闲聊时省略即可（每楼最多 1~2 条，保持叙事克制与纯正西幻文风，不泄露剧透）：
+1. 【时空回响】出现跨时代信物、残图、风声传讯，或时空来客现身交锋时必附：
+   <ac_echo>形态｜阵营｜名号｜地点｜现世可见异象（≤60字）｜可循方向</ac_echo>
+   例：<ac_echo>隔空回响｜友军｜星环密使｜白焰港｜潮汐钟声里银片浮现微光星砂纹路｜向老船长打听银片来历</ac_echo>
+2. 【大陆公报】正文提及或听闻诸国外交、新法案、贸易禁运、边境军情或暗战传闻时必附：
+   <ac_envoy>势力名｜当前局势｜近期法案、军情或外部见闻（≤70字）｜可顺势介入的方向</ac_envoy>
+   例：<ac_envoy>阿斯塔利亚自由联邦｜议会新令｜白焰港宣布加派魔导巡舰护航东湾商道｜前往港务执政厅接洽护航委托</ac_envoy>
+3. 【前线军情】次元战线或国战前线发生攻防、补给或和谈推进时必附：
+   <ac_front>战役名｜城防X · 裂隙Y · 和谈Z｜本轮战线战况简述（≤70字）｜阵前焦点</ac_front>
+4. 【裂隙观测】发现或探查异界位面裂隙、感受空间或魔导法则排异时必附：
    <ac_rift>位面或裂隙名｜交汇等级｜周遭魔导与空间异象（≤60字）｜可尝试的探查或封堵手段</ac_rift>
-5. 历史节点改写或因果分支在现世激起可察觉的细微差异时：
-   <ac_ripple>历史节点｜现世新貌摘要（≤50字）｜周遭人事或记忆中的细微出入</ac_ripple>
-6. 主角达成国家声望晋阶、时空任务结案、揭穿跨国阴谋、封堵裂隙或领取战功赏赐时：
+5. 【时序手记】被改写的历史节点或分支在现世激起细微差异、碑文/记忆出入时必附：
+   <ac_ripple>历史节点｜现世新貌摘要（≤50字）｜周遭人事或细节中的细微出入</ac_ripple>
+6. 【纪年封缄】主角达成国家声望晋阶、揭穿阴谋、任务结案、封堵裂隙或领取官方赏赐/特权时必附：
    <ac_award>来源类型｜成就或声望阶位名｜具体获得的特权、遗物、素材或赏金明细（≤80字）</ac_award>`;
 
 const standaloneWorldbook = {
@@ -423,42 +427,42 @@ const regexPack = [
     id: "ac-regex-echo-v610",
     file: "正则1-时空回响-ac_echo.json",
     scriptName: "[虚海纪年仪] 时空回响 · 星砂残笺美化",
-    findRegex: "/<(?:ac|aether)_echo>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_echo>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_echo" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #cfe0db;border-left:3px solid #4b8f82;background:linear-gradient(180deg,#f5faf8,#edf5f2);color:#2d3c38;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(45,75,68,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(75,143,130,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#347569">◇ 星砂残笺 · $1 · $2</span><span style="font-size:11.5px;color:#5e7a74">$4</span></div><div style="font-size:15.5px;font-weight:600;color:#1e2f2b;margin-bottom:4px">$3</div><div style="color:#374b46;font-style:italic">$5</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(75,143,130,.25);font-size:12px;color:#4f6e67">可循端倪：$6</div></div>`
+    findRegex: "/<(?:ac|aether)_echo>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^｜|<]+?))?(?:\\s*[｜|]\\s*([^｜|<]+?))?(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_echo>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_echo" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #cfe0db;border-left:3px solid #4b8f82;background:linear-gradient(180deg,#f5faf8,#edf5f2);color:#2d3c38;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(45,75,68,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(75,143,130,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#347569">◇ 星砂残笺 · $1 · $2</span><span style="font-size:11.5px;color:#5e7a74">$4</span></div><div style="font-size:15.5px;font-weight:600;color:#1e2f2b;margin-bottom:4px">$3</div><div style="color:#374b46;font-style:italic">$5</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(75,143,130,.25);font-size:12px;color:#4f6e67">$6</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-envoy-v610",
     file: "正则2-大陆公报-ac_envoy.json",
     scriptName: "[虚海纪年仪] 大陆公报 · 火漆简报美化",
-    findRegex: "/<(?:ac|aether)_envoy>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_envoy>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_envoy" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #e0d3bc;border-left:3px solid #a87d3f;background:linear-gradient(180deg,#faf6ed,#f4ecdc);color:#3e3124;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(84,62,36,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(168,125,63,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#8f6934">◈ 大陆见闻简报</span><span style="font-size:11.5px;color:#7c674f">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#2c2117;margin-bottom:4px">$1</div><div style="color:#4a3a2a">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(168,125,63,.25);font-size:12px;color:#776045">风声余音：$4</div></div>`
+    findRegex: "/<(?:ac|aether)_envoy>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^｜|<]+?))?(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_envoy>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_envoy" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #e0d3bc;border-left:3px solid #a87d3f;background:linear-gradient(180deg,#faf6ed,#f4ecdc);color:#3e3124;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(84,62,36,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(168,125,63,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#8f6934">◈ 大陆见闻简报</span><span style="font-size:11.5px;color:#7c674f">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#2c2117;margin-bottom:4px">$1</div><div style="color:#4a3a2a">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(168,125,63,.25);font-size:12px;color:#776045">$4</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-front-v610",
     file: "正则3-战线简报-ac_front.json",
     scriptName: "[虚海纪年仪] 次元战线 · 战地军情美化",
-    findRegex: "/<(?:ac|aether)_front>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_front>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_front" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #e5ceca;border-left:3px solid #a84a42;background:linear-gradient(180deg,#fbf5f4,#f5eae8);color:#422826;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(105,45,40,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(168,74,66,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#963d36">◇ 前线军情简报</span><span style="font-size:11.5px;color:#825753">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#301a18;margin-bottom:4px">$1</div><div style="color:#4e322f">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(168,74,66,.25);font-size:12px;color:#7e4e49">阵前焦点：$4</div></div>`
+    findRegex: "/<(?:ac|aether)_front>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^｜|<]+?))?(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_front>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_front" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #e5ceca;border-left:3px solid #a84a42;background:linear-gradient(180deg,#fbf5f4,#f5eae8);color:#422826;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(105,45,40,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(168,74,66,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#963d36">◇ 前线军情简报</span><span style="font-size:11.5px;color:#825753">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#301a18;margin-bottom:4px">$1</div><div style="color:#4e322f">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(168,74,66,.25);font-size:12px;color:#7e4e49">$4</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-rift-v610",
     file: "正则4-裂隙观测-ac_rift.json",
     scriptName: "[虚海纪年仪] 位面裂隙 · 魔导观测美化",
-    findRegex: "/<(?:ac|aether)_rift>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_rift>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_rift" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #dad1e8;border-left:3px solid #765b9e;background:linear-gradient(180deg,#f8f5fb,#f0ebf7);color:#352c45;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(72,54,102,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(118,91,158,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#644a8c">◇ 魔导裂隙观测录</span><span style="font-size:11.5px;color:#6e5e87">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#271e36;margin-bottom:4px">$1</div><div style="color:#443857;font-style:italic">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(118,91,158,.25);font-size:12px;color:#6a5885">可试手段：$4</div></div>`
+    findRegex: "/<(?:ac|aether)_rift>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^｜|<]+?))?(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_rift>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_rift" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #dad1e8;border-left:3px solid #765b9e;background:linear-gradient(180deg,#f8f5fb,#f0ebf7);color:#352c45;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(72,54,102,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(118,91,158,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#644a8c">◇ 魔导裂隙观测录</span><span style="font-size:11.5px;color:#6e5e87">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#271e36;margin-bottom:4px">$1</div><div style="color:#443857;font-style:italic">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(118,91,158,.25);font-size:12px;color:#6a5885">$4</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-ripple-v610",
     file: "正则5-时间线涟漪-ac_ripple.json",
     scriptName: "[虚海纪年仪] 因果涟漪 · 时序手记美化",
-    findRegex: "/<(?:ac|aether)_ripple>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^<\\r\\n]+)\\s*<\\/(?:ac|aether)_ripple>/gi",
+    findRegex: "/<(?:ac|aether)_ripple>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_ripple>/gi",
     replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_ripple" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #e1d3c2;border-left:3px solid #9a6d43;background:linear-gradient(180deg,#faf6f0,#f3eadf);color:#3f3124;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(84,60,36,.08)"><div style="margin-bottom:5px;padding-bottom:5px;border-bottom:1px solid rgba(154,109,67,.22);font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#855b33">◈ 时序手记 · $1</div><div style="color:#4b3a2b">$2</div><div style="margin-top:6px;padding-left:9px;border-left:2px solid rgba(154,109,67,.42);font-size:12.5px;color:#735d47;font-style:italic">$3</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-award-v610",
     file: "正则6-纪年授勋-ac_award.json",
     scriptName: "[虚海纪年仪] 纪年授勋 · 奖赏封缄美化",
-    findRegex: "/<(?:ac|aether)_award>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^<\\r\\n]+)\\s*<\\/(?:ac|aether)_award>/gi",
+    findRegex: "/<(?:ac|aether)_award>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_award>/gi",
     replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_award" style="margin:14px 0;padding:14px 16px;border-radius:8px;border:1px solid #e2cf9e;border-left:3px solid #b88628;background:linear-gradient(180deg,#fcf8eb,#f6edd4);color:#3d2f18;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 12px rgba(128,92,26,.1)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(184,134,40,.25)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#996c1a">◈ 纪年封缄 · $1</span><span style="font-size:11.5px;color:#8a6b30">既定回报</span></div><div style="font-size:16px;font-weight:600;color:#2b200e;margin-bottom:4px">$2</div><div style="color:#4a3a1e">$3</div></div>`
   })
 ];

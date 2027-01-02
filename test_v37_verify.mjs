@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v6.1.2 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v6.2.0 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "6.1.2" && verJson.tag === "v6.1.2" && E.compareSemver("6.1.3", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "6.2.0" && verJson.tag === "v6.2.0" && E.compareSemver("6.2.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v6.1.2" && bundled.includes('CURRENT_VERSION = "6.1.2"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v6.2.0" && bundled.includes('CURRENT_VERSION = "6.2.0"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1920,8 +1920,8 @@ assert(planeHtml.includes("位面裂隙观测与探索") && planeHtml.includes('
 planeHost.win.__aetherChronicleDispose();
 
 // 21D. 去掉聊天外默认悬浮微卡 + 正文内五大「星轨纪年铭牌」无损 DOM 美化 + chat[i].mes 0 改动 + dispose 0 残留
-assert(E.defaultSettings().showStoryBar === false && E.defaultSettings().inStoryFolio === true && E.defaultSettings().autoPolityDrama === 2,
-  "v6.0 默认设置：showStoryBar=false（0 外部悬浮条）、inStoryFolio=true、autoPolityDrama=2");
+assert(E.defaultSettings().showStoryBar === false && E.defaultSettings().inStoryFolio === true && E.defaultSettings().autoPolityDrama === "calendar_smart",
+  "v6.2 默认设置：showStoryBar=false（0 外部悬浮条）、inStoryFolio=true、autoPolityDrama=calendar_smart（MVU 历法智能）");
 
 function makeMiniEl(tag = "div") {
   const attrs = new Map(), children = [], listeners = {};
@@ -2191,8 +2191,8 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国自主外交与情报暗战演进步频") && trayEl.innerHTML.includes("v6.1.2") && trayEl.innerHTML.includes("正文内「星轨纪年铭牌」"),
-  "21F：设置抽屉真实渲染成功并包含 v6.1.2 与步频配置（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v6.2.0") && trayEl.innerHTML.includes("MVU 历法智能"),
+  "21F：设置抽屉真实渲染成功并包含 v6.2.0 与 MVU 历法智能步频配置（绝无 mvu_plot is not defined）");
 uiSmoke.click("rules");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("全部规则已明文化写入独立世界书") && trayEl.innerHTML.includes("ac_award") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的动态文本全文预览"),
@@ -2253,6 +2253,11 @@ for (let i = 0; i < regexFiles.length; i++) {
   const outHtml = sample.replace(rx, rf.replaceString);
   assert(outHtml !== sample && outHtml.includes('data-ac-regex="1"') && !outHtml.includes(`<${tagName}>`),
     `正则 ${rf.scriptName} 可精准将 <${tagName}> 渲染为自然西幻文书卡片`);
+  // 额外验证换行与精简字段容错（大幅提升 AI 实战命中率）
+  const multilineSample = `<${tagName}>\n测试势力｜测试局势\n｜测试摘要\n</${tagName}>`;
+  const multiOut = multilineSample.replace(rx, rf.replaceString);
+  assert(multiOut.includes('data-ac-regex="1"') && !multiOut.includes(`<${tagName}>`),
+    `正则 ${rf.scriptName} 完美兼容换行与精简字段`);
 }
 
 // 21H. v6.1.1 专项回归：修复诸国自主外交不演化的四大根因（群像助手共存不误杀 + politySyncCount 独立步频 + 纯地缘回复过格式校验 + 国名简称/from-to 容错）
@@ -2295,5 +2300,50 @@ assert(apply21h.applied && apply21h.summary.includes("1项诸国地缘博弈") &
   w21h.polities.find(p => p.id === "solentis").playerRep === 6,
   "21H：国名简称（奥古斯提姆/索伦蒂斯）与 from/to 键名容错匹配成功，双边外交与声望真实演进");
 
-console.log("[PASS] 21. v6.1.2 零外挂楼底黑框 + 暖羊皮纸原生正则 + 世界书规则置顶与发信预览 + 诸国自主外交修复全项验收全通关");
-console.log("\nALL 21 v6.1.2 VERIFICATION SUITES PASSED!");
+// 21I. v6.2.0 专项验证：MVU 历法半天/一天军事与外交演化 + 战时半日加速 + 时空穿越防炸重锚（Epoch Re-anchor）+ 穿回原时代无缝续接 + 多日旅途合批推演
+const tAm = E.parseDestinyTime("复兴纪元488年8月5日 上午");
+const tPm = E.parseDestinyTime("复兴纪元488年8月5日 黄昏");
+const tNextAm = E.parseDestinyTime("复兴纪元488年8月6日 09:30");
+const tShip5d = E.parseDestinyTime("复兴纪元488年8月11日 上午");
+const tPast = E.parseDestinyTime("复兴纪元410年3月12日 上午");
+const tBackReturn = E.parseDestinyTime("复兴纪元488年8月12日 下午");
+assert(tAm.halfPhase === 0 && tPm.halfPhase === 1 && (tPm.halfDayUnits - tAm.halfDayUnits) === 1 && (tNextAm.halfDayUnits - tAm.halfDayUnits) === 2,
+  "21I：parseDestinyTime 精准解析上午/黄昏与 24h 时钟为半天刻度");
+
+const wCal = world41();
+wCal.archiveInitialized = true;
+// 先确保和平态（清除默认 war，若有）
+for (const d of (wCal.diplomacy || [])) if (d.status === "war") d.status = "embargo";
+// 1) 初始锚定在 8月5日上午
+const gInit = E.evaluatePolityTimeGate(wCal, tAm, "calendar_smart");
+assert(!gInit.due && gInit.reanchored && gInit.calendarDriven, "21I：首次读到 MVU 时间自动建立初始锚点，不虚空乱刷");
+E.commitPolityClock(wCal, gInit, false);
+// 2) 和平期只过了半天（8月5日黄昏）→ 不触发（和平每 1 天）
+const gHalfPeace = E.evaluatePolityTimeGate(wCal, tPm, "calendar_smart");
+assert(!gHalfPeace.due && gHalfPeace.elapsedDays === 0.5 && !gHalfPeace.isWar, "21I：和平期仅推进半天不触发（等待满 1 天）");
+// 3) 爆发战争后，仅推进半天 → 自动提速为战时半日触发！
+E.applyDiplomacyAction(wCal, "augustum", "lusentia", "war", "边境正式宣战");
+const gHalfWar = E.evaluatePolityTimeGate(wCal, tPm, "calendar_smart");
+assert(gHalfWar.due && gHalfWar.isWar && gHalfWar.thresholdHalfDays === 1 && gHalfWar.elapsedDays === 0.5,
+  "21I：进入战争态后 calendar_smart 自动提速为每半天（0.5 天）演化军情");
+const warPrompt21i = E.buildArchivePrompts(wCal, E.archiveSources({}, "前线哨兵来报。"), { autoPolityDrama: "calendar_smart", parsedMvuTime: tPm });
+assert(warPrompt21i.systemPrompt.includes("战时军事与外交演化") && warPrompt21i.systemPrompt.includes("0.5 天"),
+  "21I：战时提示词自动携带半天战局跨度与军事调动指引");
+E.commitPolityClock(wCal, gHalfWar, true);
+// 4) 坐船 5 天多日旅途（8月5日黄昏 → 8月11日上午，5.5天）→ 合并 1 次汇总推演，绝不连调多次！
+const gShip = E.evaluatePolityTimeGate(wCal, tShip5d, "calendar_smart");
+assert(gShip.due && gShip.elapsedDays === 5.5 && gShip.reason.includes("合并 1 次汇总推演"),
+  "21I：正常多日赶路（5.5天）合并单次汇总推演");
+E.commitPolityClock(wCal, gShip, true);
+// 5) 时空穿越回 78 年前（复兴410年）→ 触发时空倒流自动重锚（Re-anchor），0 误刷战争！
+const gTravelPast = E.evaluatePolityTimeGate(wCal, tPast, "calendar_smart");
+assert(!gTravelPast.due && gTravelPast.reanchored && gTravelPast.reason.includes("重锚"),
+  "21I：时空穿越回过去（复兴410年）自动重锚基准，严禁按差值爆刷战争");
+E.commitPolityClock(wCal, gTravelPast, false);
+// 6) 穿越返回原时代（复兴488年8月12日下午，距 8月11日上午刚好 +1.5 天）→ 自动从 485 时代桶无缝续接计时并正常触发！
+const gReturn = E.evaluatePolityTimeGate(wCal, tBackReturn, "calendar_smart");
+assert(gReturn.due && gReturn.resumedEra && gReturn.elapsedDays === 1.5,
+  "21I：穿越返回原时代后自动从时代桶无缝续接原计时（距上次 1.5 天）并正常触发演化");
+
+console.log("[PASS] 21. v6.2.0 MVU 历法半天/每天军事演化 + 战时提速 + 时空穿越防炸重锚 + 全项红队验收全通关");
+console.log("\nALL 21 v6.2.0 VERIFICATION SUITES PASSED!");
