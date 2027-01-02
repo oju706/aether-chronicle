@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v7.1.0 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v7.1.1 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "7.1.0" && verJson.tag === "v7.1.0" && E.compareSemver("7.1.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "7.1.1" && verJson.tag === "v7.1.1" && E.compareSemver("7.1.2", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v7.1.0" && bundled.includes('CURRENT_VERSION = "7.1.0"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v7.1.1" && bundled.includes('CURRENT_VERSION = "7.1.1"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -2211,8 +2211,8 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.1.0") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
-  "21F：设置抽屉真实渲染成功并包含 v7.1.0、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.1.1") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
+  "21F：设置抽屉真实渲染成功并包含 v7.1.1、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
 uiSmoke.click("rules");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("全部 6 卷核心硬规则 + 高贵双模纯 EJS 核心已写入独立世界书") && trayEl.innerHTML.includes("当前所在国六大国态环境传导实时状态") && trayEl.innerHTML.includes("主 MVU 统一账本") && trayEl.innerHTML.includes("卷一·总则") && trayEl.innerHTML.includes("卷六·美化") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的 3 条动态数据槽全文预览"),
@@ -2764,8 +2764,8 @@ await ui22.flush();
 ui22.click("open");
 ui22.click("settings");
 await ui22.tick();
-assert(tray22.innerHTML.includes("v7.1.0") && tray22.innerHTML.includes("stat_data.事件.虚海纪年") && tray22.innerHTML.includes("sync-on-mvu-only"),
-  "22G：settings 抽屉真实渲染 0 报错且包含 v7.1.0、主 MVU 统一账本说明与 syncOnMvuOnly 开关");
+assert(tray22.innerHTML.includes("v7.1.1") && tray22.innerHTML.includes("stat_data.事件.虚海纪年") && tray22.innerHTML.includes("sync-on-mvu-only"),
+  "22G：settings 抽屉真实渲染 0 报错且包含 v7.1.1、主 MVU 统一账本说明与 syncOnMvuOnly 开关");
 assert(bundled.includes("MAX_LS_CHATS = 1") && bundled.includes("MAX_LS_CHAT_CHARS = 75000") && bundled.includes(".gen-extras"),
   "22G(v7.0.1)：单聊 localStorage 150KB 硬封顶与 390×844 窄屏排版修复已打入生产产物");
 ui22.click("rules");
@@ -3258,5 +3258,160 @@ assert(!ui22i.saved().activeSingularity && ui22i.saved().singularityHistory.leng
   "22I-7：点击「击碎破命」结案并写入反同质化去重记录");
 ui22i.win.__aetherChronicleDispose();
 
-console.log("[PASS] 22. v7.1.0 全量红队总验收（主动世界线特异点三源六母题反同质化 + 7日/10轮双轨冷却与四轨保底 + 高贵双模纯EJS核心 + 7套暖羊皮纸正则 + 0古风/0Emoji + UI端到端）全通关");
-console.log("\nALL 22 v7.1.0 VERIFICATION SUITES PASSED!");
+// 22J. v7.1.1 全部 9 项真 BUG 永久红队回归用例（#70 项 1~8 + #71 项 9）
+// 22J-1（#70-1 P0）：空白对象经 sanitizeWorldData 后触发→推进阶段 2→收编星图全程 0 崩溃、0 undefined
+{
+  const wBlank = { chatId: "blank_22j" };
+  E.sanitizeWorldData(wBlank);
+  assert(Array.isArray(wBlank.chronicle) && Array.isArray(wBlank.branches), "22J-1：sanitizeWorldData 为空白对象补齐 chronicle/branches 数组");
+  const sBlank = E.triggerWorldlineSingularity(wBlank, { force: true });
+  assert(sBlank && sBlank.status === "active", "22J-1：空白对象可安全结晶特异点");
+  const advBlank = E.resolveWorldlineSingularity(wBlank, "advance", { delta: 22 });
+  assert(advBlank.ok && wBlank.activeSingularity.stage === 2 && wBlank.activeSingularity.linkedBranchId, "22J-1：空白对象推进阶段 2 挂接分支 0 TypeError");
+  const extBlank = E.resolveWorldlineSingularity(wBlank, "extend");
+  assert(extBlank.ok && extBlank.branch?.isPermanentSingularityBranch && !JSON.stringify(extBlank).includes("undefined"),
+    "22J-1：空白对象收编常驻星图 0 崩溃、0 undefined");
+}
+
+// 22J-2（#70-2 P1）：syncTemporalQuestsFromMvu 收到 渗漏度: ""/null/false/"NaN" 绝不归零；"38%" 精准解析；"已吸纳" 触发 absorb
+{
+  const wNum = D.createDemoSandboxState();
+  E.sanitizeWorldData(wNum);
+  E.triggerWorldlineSingularity(wNum, { force: true });
+  const initSeep = wNum.activeSingularity.seepage; // 18
+  for (const badV of ["", "   ", "%", null, undefined, false, true, "NaN", "abc"]) {
+    E.syncTemporalQuestsFromMvu(wNum, { 事件: { 虚海纪年: { 世界线特异点: { 渗漏度: badV } } } });
+    assert(wNum.activeSingularity.seepage === initSeep,
+      `22J-2：渗漏度=${JSON.stringify(badV)} 绝不触发 Number("")===0 归零陷阱，实测=${wNum.activeSingularity.seepage}`);
+  }
+  E.syncTemporalQuestsFromMvu(wNum, { 事件: { 虚海纪年: { 世界线特异点: { 渗漏度: "38%" } } } });
+  assert(wNum.activeSingularity.seepage === 38 && wNum.activeSingularity.stage === 2,
+    `22J-2：渗漏度 "38%" 精准去百分号解析并跃升阶段 2，实测=${wNum.activeSingularity.seepage}`);
+  E.syncTemporalQuestsFromMvu(wNum, { 事件: { 虚海纪年: { 世界线特异点: { 状态: "已吸纳" } } } });
+  assert(wNum.activeSingularity === null && wNum.singularityHistory.at(-1)?.outcome === "absorbed",
+    "22J-2：状态「已吸纳」精准触发 absorb 结案");
+}
+
+// 22J-3（#70-3 P1）：纯 EJS 独立核 100% 对齐 data_v434.js 真实原典 10 国与城邦，0 虚构非原典国名
+{
+  const canonPairs = [
+    ["珍珠湾", "索伦蒂斯王国"],
+    ["银帆城", "索伦蒂斯王国"],
+    ["白焰港", "精灵王庭（卢森提亚）"],
+    ["卢泰西亚", "精灵王庭（卢森提亚）"],
+    ["艾瑟嘉德", "奥古斯提姆帝国"],
+    ["铁炉堡", "奥古斯提姆帝国"],
+    ["雾晶港", "伯伦斯法环"],
+    ["阿兹哈尔", "萨赫拉联邦"],
+    ["诺瓦·瓦伦蒂亚城", "瓦伦蒂亚公国"],
+    ["梵蒂亚圣都", "翼民圣国梵尼亚"],
+    ["白曜城", "诺斯加德联盟"],
+    ["巡天王庭", "兽族联盟-卡拉什利亚斯"],
+    ["诺克瓦罗斯", "永夜盟约"]
+  ];
+  for (const [loc, polName] of canonPairs) {
+    const ov = runStandaloneEjs(6, { 世界: { 时间: "复兴纪元488年8月12日 上午", 地点: loc }, 主角: { 生命层级: "第四层级" } });
+    assert(ov.includes(polName), `22J-3：纯 EJS 精准将原典地点「${loc}」归属至「${polName}」，实测=${ov}`);
+  }
+  const ejsCode7 = wbStandalone.entries["7"].content;
+  for (const fakePol of ["阿斯塔利亚自由联邦", "翡翠银月议会", "卡斯特尔商业同盟", "北境霜原诸部", "灼沙圣域", "群岛海盟", "深渊边疆防线", "星环中立领"]) {
+    assert(!ejsCode7.includes(fakePol), `22J-3：纯 EJS 彻底清除非原典虚构政权名「${fakePol}」`);
+  }
+}
+
+// 22J-4（#70-4 P1）：纯 EJS activeSing 正确识别全部 8 种结案状态词，绝不把已结案特异点反复注入
+for (const closedStatus of ["已结案", "已击碎", "已截胡", "已吸纳", "已收编", "已收束", "完结", "结束"]) {
+  const outClosed = runStandaloneEjs(7, {
+    世界: { 时间: "复兴纪元488年8月12日 上午", 地点: "珍珠湾" },
+    事件: { 虚海纪年: { 世界线特异点: { 标题: "已完结测试旧案", 母题: "失落旧约", 阶段: 3, 渗漏度: 100, 状态: closedStatus } } }
+  });
+  assert(!outClosed.includes("已完结测试旧案"), `22J-4：纯 EJS 将状态「${closedStatus}」正确判定为已结案，绝不重复当活跃态注入`);
+}
+
+// 22J-5（#70-5 P1）：纯 EJS 全数值清洗，面对脏字符串绝不输出 NaN / undefined / 脏百分比
+{
+  const dirtyStat = {
+    世界: { 时间: "复兴纪元488年8月12日 上午", 地点: "珍珠湾" },
+    事件: {
+      虚海纪年: {
+        世界线特异点: { 标题: "残缺异象", 阶段: "二", 渗漏度: "35%", 状态: "进行中" },
+        先祖因果: { 阶段: "NaN", 侵蚀度: "abc" },
+        诸国声望: { "索伦蒂斯王国": { 声望值: "高" }, "奥古斯提姆帝国": null }
+      }
+    }
+  };
+  for (const uid of [6, 7, 8]) {
+    const o = runStandaloneEjs(uid, dirtyStat);
+    assert(!/\bNaN\b|\bundefined\b|侵蚀abc%/.test(o), `22J-5：纯 EJS uid=${uid} 面对脏数值 0 NaN/0 undefined/0 脏串，实测=${o.slice(0, 180)}`);
+  }
+  const o7Dirty = runStandaloneEjs(7, dirtyStat);
+  assert(o7Dirty.includes("渗漏35%"), "22J-5：纯 EJS 正确剥离百分号将 '35%' 解析为 35%");
+}
+
+// 22J-6（#70-6 P1）：window.__aetherChronicleArchive() 抛异常时优雅降级，但正常返回 null 仍严守 Suite 21A 零调用 getvar 契约
+{
+  let fbCalls = 0;
+  const fallbackOut = evalTemplateDual(wbStandalone.entries["7"].content, {
+    window: { __aetherChronicleArchive: () => { throw new Error("runtime_crash"); } },
+    getvar: k => { fbCalls++; return k === "aether_chronicle.prompt.mvuPlot" ? "异常降级楼层镜像" : ""; }
+  });
+  assert(fallbackOut === "异常降级楼层镜像" && fbCalls === 1, "22J-6：window.__aetherChronicleArchive 抛异常时优雅降级至 getvar");
+  let nullCalls = 0;
+  const nullOut = evalTemplateDual(wbStandalone.entries["7"].content, {
+    window: { __aetherChronicleArchive: () => null },
+    getvar: () => { nullCalls++; return "绝不可读"; }
+  });
+  assert(nullOut === "" && nullCalls === 0, "22J-6：window.__aetherChronicleArchive 正常返回 null 时仍严格 0 次调用 getvar（Suite 21A 契约不破）");
+}
+
+// 22J-7（#70-7 P2）：纯 EJS 兼容 JSON 字符串 stat_data 与 YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD 日期格式
+{
+  const jsonStrStat = JSON.stringify({
+    世界: { 时间: "488-08-19", 地点: "珍珠湾" },
+    主角: { 生命层级: "第四层级" },
+    事件: { 虚海纪年: { 累计轮次: 5, 特异点记录: { 累计次数: 1, 上次结案日: 488 * 365 + 8 * 30 + 5, 上次结案轮次: 3 } } }
+  });
+  const ovStr = runStandaloneEjs(6, jsonStrStat);
+  const plotStr = runStandaloneEjs(7, jsonStrStat);
+  assert(ovStr.includes("索伦蒂斯王国") && plotStr.includes("世界线特异点初现结晶指令"),
+    "22J-7：纯 EJS 完整兼容 JSON 字符串 stat_data 与 YYYY-MM-DD 日期格式（14 天后正常解禁冷却触发特异点）");
+}
+
+// 22J-8 & 22J-9（#70-8 P1 & #71-9 P1）：首次切入「平行未来」编年史拥有完整非空日期 + 阶段 3 正确展示阶段 3 新异象 sing.omen
+{
+  const ui22j = host5({
+    prefs: { autoCheckUpdate: false },
+    seed: ({ start, store }) => {
+      // 故意写入未经 sanitize 的原始 createDemoSandboxState() 复现真机首次打开演示沙盒场景！
+      const rawDemo = D.createDemoSandboxState();
+      rawDemo.chatId = "red41";
+      rawDemo.currentLocation = "珍珠湾";
+      Object.assign(start, rawDemo);
+      store.set(E.STORAGE_PREFIX + "red41", JSON.stringify(rawDemo));
+    }
+  });
+  await ui22j.flush();
+  ui22j.click("open");
+  ui22j.click("tab", "rift");
+  ui22j.click("rift-sub", "branches");
+  await ui22j.tick();
+  const firstRiftHtml = ui22j.html();
+  assert(!firstRiftHtml.includes("（ → ") && !firstRiftHtml.includes("分歧日（）") &&
+    firstRiftHtml.includes("分支后续完整编年史（复兴纪元"),
+    "22J-9：首次切入「时空 → 平行未来」分支编年史标题与分歧日完整带日期，彻底根治空日期");
+  // 触发特异点并推进至阶段 3，校验 UI 真实渲染阶段 3 新异象 sing.omen 而非被旧 sing.omenStage2 盖死！
+  ui22j.click("singularity-trigger", "location");
+  await ui22j.flush();
+  const sid = ui22j.saved().activeSingularity.id;
+  for (let step = 0; step < 3; step++) {
+    ui22j.click("singularity-advance", sid);
+    await ui22j.flush();
+  }
+  const s3 = ui22j.saved().activeSingularity;
+  assert(s3 && s3.stage === 3 && s3.omen && s3.omen !== s3.omenStage2 && ui22j.html().includes(s3.omen.slice(0, 14)),
+    "22J-8：阶段 3 特异点观测卡优先展示阶段 3 新异象 sing.omen，不再被旧 sing.omenStage2 盖死");
+  ui22j.win.__aetherChronicleDispose();
+}
+
+console.log("[PASS] 22. v7.1.1 全量红队总验收（主动世界线特异点 + 四轨保底 + 高贵双模纯EJS核心原典对齐 + 7套暖羊皮纸正则 + 9项真BUG永久回归Suite 22J）全通关");
+console.log("\nALL 22 v7.1.1 VERIFICATION SUITES PASSED!");

@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v7.1.0
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v7.1.1
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -2161,7 +2161,13 @@ const AETHER_ENGINE_MODULE = (() => {
 
   function sanitizeWorldData(world) {
     if (!world || typeof world !== "object") return world;
-    for (const key of ["relics", "timelineChanges", "temporalAdversaries", "polityConspiracies", "crossHouseLinks"]) if (!Array.isArray(world[key])) world[key] = [];
+    for (const key of ["polities", "planes", "chronicle", "branches", "diplomacy", "lineageEdges", "ripples", "relics", "timelineChanges", "temporalAdversaries", "polityConspiracies", "crossHouseLinks"]) {
+      if (!Array.isArray(world[key])) world[key] = [];
+    }
+    if (!world.characters || typeof world.characters !== "object" || Array.isArray(world.characters)) world.characters = {};
+    if (!Number.isFinite(Number(world.currentYear))) world.currentYear = 488;
+    if (!Number.isFinite(Number(world.currentDayTotal))) world.currentDayTotal = Math.trunc(Number(world.currentYear)) * 365;
+    if (!Number.isFinite(Number(world.divergencePct))) world.divergencePct = 0;
     world.polityTurnCursor = Number.isFinite(Number(world.polityTurnCursor)) ? Math.max(0, Math.trunc(Number(world.polityTurnCursor))) : 0;
     world.politySyncCount = Number.isFinite(Number(world.politySyncCount)) ? Math.max(0, Math.trunc(Number(world.politySyncCount))) : 0;
     if (!world.polityClock || typeof world.polityClock !== "object") {
@@ -7399,7 +7405,7 @@ const AETHER_ENGINE_MODULE = (() => {
   }
 
   function simulateIfLocally(world, hypothesis, event, parentBranch = null) {
-    const fork = event || world.chronicle.at(-1);
+    const fork = event || (world.chronicle || []).at(-1);
     const focus = activePolities(world).find(p => hypothesis.includes(p.name))
       || activePolities(world).find(p => fork?.polityIds?.includes(p.id))
       || activePolities(world).find(p => p.changed) || activePolities(world)[0];
@@ -7425,7 +7431,7 @@ const AETHER_ENGINE_MODULE = (() => {
       };
       summary = `${parentBranch ? `承接「${parentBranch.name}」再度分叉：` : ""}${hypothesis.replace(/[。？?]+$/, "")}，${name}的命运随之改写。${status}。`;
     }
-    const people = Object.values(world.characters);
+    const people = Object.values(world.characters || {});
     for (const ch of people) {
       if (ch.id === "player") continue;
       characterFates[ch.id] = inferRigorousCharacterFate(world, ch, { worldLabel: eraName, placeName: focus.name });
@@ -12913,6 +12919,15 @@ const AETHER_ENGINE_MODULE = (() => {
     const sd = statData && typeof statData === "object" ? statData : {};
     const activeFigs = (world.temporalAdversaries || []).filter(a => a && a.status === "active").map(a => normalizeTemporalFigure(world, a));
 
+    const parseStrictNumeric = (raw) => {
+      if (raw == null || typeof raw === "boolean") return NaN;
+      if (typeof raw === "number") return Number.isFinite(raw) ? raw : NaN;
+      const s = String(raw).trim().replace(/%$/, "").trim();
+      if (!s) return NaN;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : NaN;
+    };
+
     // 1. 反向吸收主 MVU 账本 stat_data.事件.虚海纪年（v7 统一账本）及兼容旧键 stat_data.事件.虚海纪年任务！
     const mvuChronicleNode = sd["事件"]?.["虚海纪年"];
     if (mvuChronicleNode && typeof mvuChronicleNode === "object") {
@@ -12925,9 +12940,10 @@ const AETHER_ENGINE_MODULE = (() => {
           const pol = resolvePolityRef(pols, polName);
           if (!pol) continue;
           const rawVal = typeof val === "object" ? (val["声望值"] ?? val["声望"]) : val;
-          if (!Number.isFinite(Number(rawVal))) continue;
+          const numVal = parseStrictNumeric(rawVal);
+          if (!Number.isFinite(numVal)) continue;
           const curRep = Number(pol.playerRep) || 0;
-          const diff = clamp(Math.round(Number(rawVal)) - curRep, -25, 25);
+          const diff = clamp(Math.round(numVal) - curRep, -25, 25);
           if (diff !== 0) {
             pol.playerRep = clamp(curRep + diff, -100, 100);
             pol.playerStanding = derivePolityStanding(pol.playerRep);
@@ -12939,12 +12955,12 @@ const AETHER_ENGINE_MODULE = (() => {
       }
       const resState = mvuChronicleNode["所在国态势"];
       const resName = resState && typeof resState === "object" ? (resState["国家"] || resState["国名"]) : "";
-      const resRepRaw = resState && typeof resState === "object" ? (resState["声望值"] ?? resState["声望"]) : undefined;
-      if (resName && Number.isFinite(Number(resRepRaw))) {
+      const resRepNum = resState && typeof resState === "object" ? parseStrictNumeric(resState["声望值"] ?? resState["声望"]) : NaN;
+      if (resName && Number.isFinite(resRepNum)) {
         const pol = resolvePolityRef(pols, resName);
         if (pol) {
           const curRep = Number(pol.playerRep) || 0;
-          const diff = clamp(Math.round(Number(resRepRaw)) - curRep, -25, 25);
+          const diff = clamp(Math.round(resRepNum) - curRep, -25, 25);
           if (diff !== 0) {
             pol.playerRep = clamp(curRep + diff, -100, 100);
             pol.playerStanding = derivePolityStanding(pol.playerRep);
@@ -12957,6 +12973,7 @@ const AETHER_ENGINE_MODULE = (() => {
       const ancNode = mvuChronicleNode["先祖因果"];
       if (ancNode && typeof ancNode === "object" && world.ancestorTamper && world.ancestorTamper.status === "active") {
         const stStr = String(ancNode["状态"] || "").trim();
+        const ancErNum = parseStrictNumeric(ancNode["侵蚀度"]);
         if (/已击退|护守击退|击退/.test(stStr)) {
           resolveAncestorCausality(world, "defend");
           notes.push("MVU 先祖因果危机已护守击退");
@@ -12969,8 +12986,8 @@ const AETHER_ENGINE_MODULE = (() => {
           resolveAncestorCausality(world, "solidify");
           notes.push("MVU 先祖因果危机已侵蚀定格");
           changed++;
-        } else if (Number.isFinite(Number(ancNode["侵蚀度"]))) {
-          const targetEr = clamp(Math.round(Number(ancNode["侵蚀度"])), 0, 100);
+        } else if (Number.isFinite(ancErNum)) {
+          const targetEr = clamp(Math.round(ancErNum), 0, 100);
           const curEr = Number(world.ancestorTamper.erosion) || 0;
           if (targetEr > curEr) {
             const step = clamp(targetEr - curEr, 1, 25);
@@ -12990,24 +13007,26 @@ const AETHER_ENGINE_MODULE = (() => {
       if (warNode && typeof warNode === "object" && world.dimensionalWar?.active) {
         const wObj = world.dimensionalWar;
         for (const [cnK, enK] of [["城防", "defense"], ["裂隙", "breach"], ["和谈", "accord"]]) {
-          if (!Number.isFinite(Number(warNode[cnK]))) continue;
+          const wNum = parseStrictNumeric(warNode[cnK]);
+          if (!Number.isFinite(wNum)) continue;
           const curV = Number(wObj[enK]) || 0;
-          const diff = clamp(Math.round(Number(warNode[cnK])) - curV, -20, 20);
+          const diff = clamp(Math.round(wNum) - curV, -20, 20);
           if (diff !== 0) {
             wObj[enK] = clamp(curV + diff, 0, 100);
             changed++;
           }
         }
       }
-      // 1d. 世界线特异点渗漏度与结局状态反向吸收（单楼推进钳位 +25）
+      // 1d. 世界线特异点渗漏度与结局状态反向吸收（单楼推进钳位 +25，严防 ""/null 误转 0 清零）
       const singNode = mvuChronicleNode["世界线特异点"];
       if (singNode && typeof singNode === "object" && world.activeSingularity && world.activeSingularity.status === "active") {
         const stStr = String(singNode["状态"] || "").trim();
+        const seepNum = parseStrictNumeric(singNode["渗漏度"]);
         if (/已击碎|击碎破命|破命/.test(stStr)) {
           resolveWorldlineSingularity(world, "shatter");
           notes.push("MVU 世界线特异点已击碎破命");
           changed++;
-        } else if (/已截胡|截胡吸纳|吸纳/.test(stStr)) {
+        } else if (/已截胡|截胡吸纳|已吸纳|吸纳/.test(stStr)) {
           resolveWorldlineSingularity(world, "absorb");
           notes.push("MVU 世界线特异点已截胡吸纳");
           changed++;
@@ -13019,8 +13038,8 @@ const AETHER_ENGINE_MODULE = (() => {
           resolveWorldlineSingularity(world, "converge");
           notes.push("MVU 世界线特异点已满溢收束");
           changed++;
-        } else if (Number.isFinite(Number(singNode["渗漏度"]))) {
-          const targetSeep = clamp(Math.round(Number(singNode["渗漏度"])), 0, 100);
+        } else if (Number.isFinite(seepNum)) {
+          const targetSeep = clamp(Math.round(seepNum), 0, 100);
           const curSeep = Number(world.activeSingularity.seepage) || 18;
           if (targetSeep > curSeep) {
             const step = clamp(targetSeep - curSeep, 1, 25);
@@ -14469,7 +14488,7 @@ const AETHER_VISUALS_MODULE = (() => {
 })();
 
 
-// src/ui.js · 虚海纪年仪 v7.1.0
+// src/ui.js · 虚海纪年仪 v7.1.1
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -15507,8 +15526,8 @@ const AETHER_UI_MODULE = (() => {
       return D.createFreshWorldState(id);
     }
     const settings = config();
-    let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "7.1.0";
+    let live = E.sanitizeWorldData(D.createFreshWorldState(bridge.getChatId())), demo = E.sanitizeWorldData(D.createDemoSandboxState());
+    const CURRENT_VERSION = "7.1.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -17214,6 +17233,9 @@ const AETHER_UI_MODULE = (() => {
         ${icon("next",17)}<div class="other"><span class="rubric">${esc(label)}</span><b>${esc(b)}</b>${subB ? `<small>${esc(subB)}</small>` : ""}${extra}</div></div>`;
     }
     function differences(w,b) {
+      if (b && b.id !== "main" && (!b.anchorDateLabel || !b.targetDateLabel) && typeof E.ensureBranchExactDates === "function") {
+        E.ensureBranchExactDates(w, b);
+      }
       E.ensureBranchPlayable(w, b);
       const isSeepOn = b.seepageLevel && b.seepageLevel !== "off";
       const wb = b.worldBible || {};
@@ -17283,8 +17305,10 @@ const AETHER_UI_MODULE = (() => {
           </div>
         </div>`;
 
-      const branchChronicleHtml = `${heading(b.isAu ? `本平行宇宙独立编年史（共 ${(b.events || []).length} 幕 · 精确到天）` : `分支后续完整编年史（${b.anchorDateLabel || ""} → ${b.targetDateLabel || ""} · 共 ${(b.events || []).length} 幕）`, "quill", `<span class="inline">${act("if-continue", "续写后续历史 (+5年)", "stars", `${b.id}|5`, "btn primary", ui.busy ? "disabled" : "")}${act("history-scope", "在编年史页全屏读", "book", b.id, "link")}</span>`, "h3")}
-        ${b.isAu ? `<p class="hint">该平行宇宙拥有独立的百年演进史与人物履历，每幕均标注日期与人设因果依据。</p>` : `<p class="hint">分歧日（${esc(b.anchorDateLabel || "")}）之前沿用主世界正史，以下为分歧之后的完整中间经过与后续演变；可随时点击右上角继续向后续写。</p>`}
+      const anchorLbl = b.anchorDateLabel || ("复兴 " + (w.currentYear || 488) + " 年");
+      const targetLbl = b.targetDateLabel || ("复兴 " + (b.targetYear || w.currentYear || 488) + " 年");
+      const branchChronicleHtml = `${heading(b.isAu ? `本平行宇宙独立编年史（共 ${(b.events || []).length} 幕 · 精确到天）` : `分支后续完整编年史（${anchorLbl} → ${targetLbl} · 共 ${(b.events || []).length} 幕）`, "quill", `<span class="inline">${act("if-continue", "续写后续历史 (+5年)", "stars", `${b.id}|5`, "btn primary", ui.busy ? "disabled" : "")}${act("history-scope", "在编年史页全屏读", "book", b.id, "link")}</span>`, "h3")}
+        ${b.isAu ? `<p class="hint">该平行宇宙拥有独立的百年演进史与人物履历，每幕均标注日期与人设因果依据。</p>` : `<p class="hint">分歧日（${esc(anchorLbl)}）之前沿用主世界正史，以下为分歧之后的完整中间经过与后续演变；可随时点击右上角继续向后续写。</p>`}
         ${(b.events || []).length ? `<div class="br-chronicle">${b.events.map((e, idx) => `<article class="br-chapter">
           <div class="row"><span class="rubric">第 ${idx + 1} 幕 · ${esc(e.dateLabel || ("复兴 " + e.year + " 年"))}</span></div>
           <b>${esc(e.title)}</b>
@@ -17414,6 +17438,11 @@ const AETHER_UI_MODULE = (() => {
     // ===== 4. 平行 IF（零脑洞选人 + 完全不同异界 AU + 枝上生枝世界线分叉树 + 丰满设定卷宗）=====
     function renderRift(w) {
       const branches = altLines(w).reverse();
+      if (typeof E.ensureBranchExactDates === "function") {
+        for (const br of branches) {
+          if (br && (!br.anchorDateLabel || !br.targetDateLabel)) E.ensureBranchExactDates(w, br);
+        }
+      }
       const sub = ui.riftSub || "war";
       const nav = `<nav class="sub-tabs" aria-label="时空分区">${[["war","次元战争"],["adversaries","时空星轨"],["planes","位面裂隙"],["branches","平行未来"]].map(([id,title]) =>
         `<button class="sub-tab ${sub === id ? "active" : ""}" data-act="rift-sub" data-id="${id}">${title}</button>`).join("")}</nav>`;
@@ -17540,7 +17569,7 @@ const AETHER_UI_MODULE = (() => {
         const stgNum = E.clamp(Number(sing.stage ?? 1), 1, 3);
         const stgLbl = sing.stageLabel || (stgNum >= 3 ? "收束临界" : stgNum === 2 ? "重影蔓延" : "残影微澜");
         const linkedBr = sing.linkedBranchId ? byId(branches, sing.linkedBranchId) : null;
-        const omenShown = (stgNum >= 2 && sing.omenStage2) ? sing.omenStage2 : (sing.omen || "局部浮现难以按常理解释的星界微澜与旧物错位。");
+        const omenShown = sing.omen || sing.omenStage2 || "局部浮现难以按常理解释的星界微澜与旧物错位。";
         return `<section class="sing-card">
           <div class="radar-head">
             <div>
@@ -17900,6 +17929,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v7.1.1</b> · 专项压测与 390×844 真机 9 项缺陷紧急修复：① 纯 EJS 独立核心 <code>POLITY_HINTS</code> 与 <code>CANON_NODES</code> 全面直取 <code>src/data_v434.js</code> 唯一真相源，100% 精准识别原典十国与全部 42 座城邦地标（如白焰港归属精灵王庭、珍珠湾/银帆城归属索伦蒂斯、艾瑟嘉德/铁炉堡归属奥古斯提姆等）；② 纯 EJS 补齐 <code>已击碎/已吸纳/已收编/已收束</code> 结案状态排除、全数值 <code>safeNum</code> 清洗防 <code>NaN</code>、<code>window.__aetherChronicleArchive()</code> 抛异常时优雅降级（显式返回 <code>null</code> 仍严守 0 调用 <code>getvar</code>）、兼容 JSON 字符串 <code>stat_data</code> 与 <code>YYYY-MM-DD</code> 日期；③ 修复特异点观测台阶段 3 异象被旧文案覆盖问题与首次进入「平行未来」默认分支编年史空日期问题；④ 修复引擎空白存档推进崩溃与 MVU 空串/<code>null</code> 渗漏度归零陷阱。</div>
             <div><b>v7.1.0</b> · 主动世界线特异点（星界分岔录）× 高贵双模纯 EJS 核心 × 第 7 套暖羊皮纸正则：① 全新「主动世界线特异点」引擎，人物/地点/历史事件三源轮转 × 六大西幻母题严格反同质化，采用 7 游戏日（或 10 轮同步）双轨冷却 + 首次破冰保底 + 4 日递增保底必出 + 三阶段渗漏防全知与击碎破命/截胡吸纳/收编星图/满100%收束四结局，并在「时空 → 平行未来」顶部新增特异点观测台；② 独立联动世界书 <code>uid 6 / 7 / 8</code> 升级为「高贵双模纯 EJS 核心」，挂载脚本优先读 <code>window</code> 实时镜像，停用或未装脚本时直读原卡 <code>stat_data</code> 独立自驱六大国态、声望礼遇、特异点结晶与 <code>/事件/虚海纪年</code> JSON Patch 协议（空态与战斗期严格 0 Token）；③ 新增第 7 套暖羊皮纸星蓝酒馆正则（<code>&lt;ac_singularity&gt;</code>）与 7 大专属标签矩阵。</div>
             <div><b>v7.0.2</b> · 彻底根治 503 / 429 截断与重复处理虚空调用副 API：① 默认开启「仅识别到原卡 MVU 更新后才触发副 API」（<code>syncOnMvuOnly: true</code>），主模型报 503/429 未完成 MVU 更新时严格 0 副 API 调用；② 新增 503/429/空楼/未闭合 <code>&lt;think&gt;</code>/<code>&lt;UpdateVariable&gt;</code> 截断废楼硬过滤与楼层无变化拦截；③ 自动通道与 MVU「重新处理变量」新增楼层与正文指纹双重去重，内容未变严格 0 重复调用（面板手动点「立即同步」照常放行不受限）。</div>
             <div><b>v7.0.1</b> · 真机 390×844 试玩精修与防剧透收口：① 非降临态 <code>&lt;ac_echo&gt;</code> 骨架严格改用地方风声防阶段 1 泄密，<code>&lt;ac_ripple&gt;</code> 去除第 2/3 段文本重复；② 修复窄屏下「规则」抽屉 MVU 折叠条挤压折行与血谱页底部双栏过窄问题，点击「模拟先祖篡改危机」自动平滑回顶展示警报卡；③ 进一步收紧 <code>localStorage</code> 热副本至单聊 ≤150KB（其余全走 <code>IndexedDB</code>）；④ 清扫原典隐蔽微古风词，保持 100% 纯正西幻奥术文风。</div>
@@ -20379,10 +20409,10 @@ const AETHER_UI_MODULE = (() => {
           if (!["replace","reset","purge-all"].includes(sheet?.kind)) return;
           if (sheet.kind === "purge-all") return clearResiduals(true);
           const imported = sheet.kind === "replace";
-          if (sandbox()) demo = imported ? sheet.data : D.createDemoSandboxState();
+          if (sandbox()) demo = E.sanitizeWorldData(imported ? sheet.data : D.createDemoSandboxState());
           else {
             storageWarning = "";
-            live = imported ? sheet.data : D.createFreshWorldState(live.chatId);
+            live = E.sanitizeWorldData(imported ? sheet.data : D.createFreshWorldState(live.chatId));
           }
           resetView();
           saveChange(imported ? "世界线已导入" : "当前存档已重置");

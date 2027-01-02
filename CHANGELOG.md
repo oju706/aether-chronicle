@@ -1,5 +1,13 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》更新记录（Changelog）
 
+## v7.1.1
+
+- **专项压力测试与 390×844 真机排查 9 项缺陷全面修复**：
+  - **纯 EJS 独立核心 100% 对齐原典唯一真相源**：构建期直接自 `src/data_v434.js` 提取真实十国与全部 42 座城邦地标表与原典前史节点，彻底消除虚构政权名与错配地标（如白焰港精准归属精灵王庭、珍珠湾/银帆城归属索伦蒂斯王国、艾瑟嘉德/铁炉堡归属奥古斯提姆帝国、雾晶港归属伯伦斯法环等）；
+  - **纯 EJS 健壮性全面加固**：结案状态过滤完整覆盖 `已结案 / 已击碎 / 已截胡 / 已吸纳 / 已收编 / 已收束 / 完结 / 结束`；全部数值字段（阶段 / 渗漏度 / 侵蚀度 / 声望）接入统一 `safeNum` 清洗（去 `%` + `Number.isFinite` 兜底 + 范围钳位，杜绝 `NaN`/`undefined`）；`window.__aetherChronicleArchive()` 正常返回（含显式 `null`）严守 0 调用 `getvar` 契约，仅在抛异常时优雅降级；新增 JSON 字符串 `stat_data` 解析与 `YYYY-MM-DD` / `YYYY/MM/DD` / `YYYY.MM.DD` 日期格式兼容；
+  - **特异点阶段 3 异象与平行未来首屏日期修复**：`renderRift()` 特异点观测台改为优先展示最新 `sing.omen`（仅空时回退 `sing.omenStage2`），确保阶段 3 临界异象与自定义异象完整呈现；`live`/`demo` 初始化、重置及 `differences()`/`renderRift()` 全面接入 `sanitizeWorldData` / `ensureBranchExactDates` 双保险，彻底根治首次切入「时空 → 平行未来」时分支编年史出现空日期的问题；
+  - **引擎空存档崩溃与 MVU 空串归零修复**：`sanitizeWorldData()` 补齐缺失容器初始化、`simulateIfLocally()` 防御空 `chronicle`，`syncTemporalQuestsFromMvu()` 使用严格数值解析过滤空串/`null`/`boolean`，杜绝把活跃渗漏度误归零。
+
 ## v7.1.0
 
 - **全新「主动世界线特异点（星界分岔录）」系统（三源 × 六大西幻母题反同质化 + 四轨保底触发 + 三阶段四结局）**：

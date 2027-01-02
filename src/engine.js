@@ -313,7 +313,13 @@ const AETHER_ENGINE_MODULE = (() => {
 
   function sanitizeWorldData(world) {
     if (!world || typeof world !== "object") return world;
-    for (const key of ["relics", "timelineChanges", "temporalAdversaries", "polityConspiracies", "crossHouseLinks"]) if (!Array.isArray(world[key])) world[key] = [];
+    for (const key of ["polities", "planes", "chronicle", "branches", "diplomacy", "lineageEdges", "ripples", "relics", "timelineChanges", "temporalAdversaries", "polityConspiracies", "crossHouseLinks"]) {
+      if (!Array.isArray(world[key])) world[key] = [];
+    }
+    if (!world.characters || typeof world.characters !== "object" || Array.isArray(world.characters)) world.characters = {};
+    if (!Number.isFinite(Number(world.currentYear))) world.currentYear = 488;
+    if (!Number.isFinite(Number(world.currentDayTotal))) world.currentDayTotal = Math.trunc(Number(world.currentYear)) * 365;
+    if (!Number.isFinite(Number(world.divergencePct))) world.divergencePct = 0;
     world.polityTurnCursor = Number.isFinite(Number(world.polityTurnCursor)) ? Math.max(0, Math.trunc(Number(world.polityTurnCursor))) : 0;
     world.politySyncCount = Number.isFinite(Number(world.politySyncCount)) ? Math.max(0, Math.trunc(Number(world.politySyncCount))) : 0;
     if (!world.polityClock || typeof world.polityClock !== "object") {
@@ -5551,7 +5557,7 @@ const AETHER_ENGINE_MODULE = (() => {
   }
 
   function simulateIfLocally(world, hypothesis, event, parentBranch = null) {
-    const fork = event || world.chronicle.at(-1);
+    const fork = event || (world.chronicle || []).at(-1);
     const focus = activePolities(world).find(p => hypothesis.includes(p.name))
       || activePolities(world).find(p => fork?.polityIds?.includes(p.id))
       || activePolities(world).find(p => p.changed) || activePolities(world)[0];
@@ -5577,7 +5583,7 @@ const AETHER_ENGINE_MODULE = (() => {
       };
       summary = `${parentBranch ? `承接「${parentBranch.name}」再度分叉：` : ""}${hypothesis.replace(/[。？?]+$/, "")}，${name}的命运随之改写。${status}。`;
     }
-    const people = Object.values(world.characters);
+    const people = Object.values(world.characters || {});
     for (const ch of people) {
       if (ch.id === "player") continue;
       characterFates[ch.id] = inferRigorousCharacterFate(world, ch, { worldLabel: eraName, placeName: focus.name });
@@ -11065,6 +11071,15 @@ const AETHER_ENGINE_MODULE = (() => {
     const sd = statData && typeof statData === "object" ? statData : {};
     const activeFigs = (world.temporalAdversaries || []).filter(a => a && a.status === "active").map(a => normalizeTemporalFigure(world, a));
 
+    const parseStrictNumeric = (raw) => {
+      if (raw == null || typeof raw === "boolean") return NaN;
+      if (typeof raw === "number") return Number.isFinite(raw) ? raw : NaN;
+      const s = String(raw).trim().replace(/%$/, "").trim();
+      if (!s) return NaN;
+      const n = Number(s);
+      return Number.isFinite(n) ? n : NaN;
+    };
+
     // 1. 反向吸收主 MVU 账本 stat_data.事件.虚海纪年（v7 统一账本）及兼容旧键 stat_data.事件.虚海纪年任务！
     const mvuChronicleNode = sd["事件"]?.["虚海纪年"];
     if (mvuChronicleNode && typeof mvuChronicleNode === "object") {
@@ -11077,9 +11092,10 @@ const AETHER_ENGINE_MODULE = (() => {
           const pol = resolvePolityRef(pols, polName);
           if (!pol) continue;
           const rawVal = typeof val === "object" ? (val["声望值"] ?? val["声望"]) : val;
-          if (!Number.isFinite(Number(rawVal))) continue;
+          const numVal = parseStrictNumeric(rawVal);
+          if (!Number.isFinite(numVal)) continue;
           const curRep = Number(pol.playerRep) || 0;
-          const diff = clamp(Math.round(Number(rawVal)) - curRep, -25, 25);
+          const diff = clamp(Math.round(numVal) - curRep, -25, 25);
           if (diff !== 0) {
             pol.playerRep = clamp(curRep + diff, -100, 100);
             pol.playerStanding = derivePolityStanding(pol.playerRep);
@@ -11091,12 +11107,12 @@ const AETHER_ENGINE_MODULE = (() => {
       }
       const resState = mvuChronicleNode["所在国态势"];
       const resName = resState && typeof resState === "object" ? (resState["国家"] || resState["国名"]) : "";
-      const resRepRaw = resState && typeof resState === "object" ? (resState["声望值"] ?? resState["声望"]) : undefined;
-      if (resName && Number.isFinite(Number(resRepRaw))) {
+      const resRepNum = resState && typeof resState === "object" ? parseStrictNumeric(resState["声望值"] ?? resState["声望"]) : NaN;
+      if (resName && Number.isFinite(resRepNum)) {
         const pol = resolvePolityRef(pols, resName);
         if (pol) {
           const curRep = Number(pol.playerRep) || 0;
-          const diff = clamp(Math.round(Number(resRepRaw)) - curRep, -25, 25);
+          const diff = clamp(Math.round(resRepNum) - curRep, -25, 25);
           if (diff !== 0) {
             pol.playerRep = clamp(curRep + diff, -100, 100);
             pol.playerStanding = derivePolityStanding(pol.playerRep);
@@ -11109,6 +11125,7 @@ const AETHER_ENGINE_MODULE = (() => {
       const ancNode = mvuChronicleNode["先祖因果"];
       if (ancNode && typeof ancNode === "object" && world.ancestorTamper && world.ancestorTamper.status === "active") {
         const stStr = String(ancNode["状态"] || "").trim();
+        const ancErNum = parseStrictNumeric(ancNode["侵蚀度"]);
         if (/已击退|护守击退|击退/.test(stStr)) {
           resolveAncestorCausality(world, "defend");
           notes.push("MVU 先祖因果危机已护守击退");
@@ -11121,8 +11138,8 @@ const AETHER_ENGINE_MODULE = (() => {
           resolveAncestorCausality(world, "solidify");
           notes.push("MVU 先祖因果危机已侵蚀定格");
           changed++;
-        } else if (Number.isFinite(Number(ancNode["侵蚀度"]))) {
-          const targetEr = clamp(Math.round(Number(ancNode["侵蚀度"])), 0, 100);
+        } else if (Number.isFinite(ancErNum)) {
+          const targetEr = clamp(Math.round(ancErNum), 0, 100);
           const curEr = Number(world.ancestorTamper.erosion) || 0;
           if (targetEr > curEr) {
             const step = clamp(targetEr - curEr, 1, 25);
@@ -11142,24 +11159,26 @@ const AETHER_ENGINE_MODULE = (() => {
       if (warNode && typeof warNode === "object" && world.dimensionalWar?.active) {
         const wObj = world.dimensionalWar;
         for (const [cnK, enK] of [["城防", "defense"], ["裂隙", "breach"], ["和谈", "accord"]]) {
-          if (!Number.isFinite(Number(warNode[cnK]))) continue;
+          const wNum = parseStrictNumeric(warNode[cnK]);
+          if (!Number.isFinite(wNum)) continue;
           const curV = Number(wObj[enK]) || 0;
-          const diff = clamp(Math.round(Number(warNode[cnK])) - curV, -20, 20);
+          const diff = clamp(Math.round(wNum) - curV, -20, 20);
           if (diff !== 0) {
             wObj[enK] = clamp(curV + diff, 0, 100);
             changed++;
           }
         }
       }
-      // 1d. 世界线特异点渗漏度与结局状态反向吸收（单楼推进钳位 +25）
+      // 1d. 世界线特异点渗漏度与结局状态反向吸收（单楼推进钳位 +25，严防 ""/null 误转 0 清零）
       const singNode = mvuChronicleNode["世界线特异点"];
       if (singNode && typeof singNode === "object" && world.activeSingularity && world.activeSingularity.status === "active") {
         const stStr = String(singNode["状态"] || "").trim();
+        const seepNum = parseStrictNumeric(singNode["渗漏度"]);
         if (/已击碎|击碎破命|破命/.test(stStr)) {
           resolveWorldlineSingularity(world, "shatter");
           notes.push("MVU 世界线特异点已击碎破命");
           changed++;
-        } else if (/已截胡|截胡吸纳|吸纳/.test(stStr)) {
+        } else if (/已截胡|截胡吸纳|已吸纳|吸纳/.test(stStr)) {
           resolveWorldlineSingularity(world, "absorb");
           notes.push("MVU 世界线特异点已截胡吸纳");
           changed++;
@@ -11171,8 +11190,8 @@ const AETHER_ENGINE_MODULE = (() => {
           resolveWorldlineSingularity(world, "converge");
           notes.push("MVU 世界线特异点已满溢收束");
           changed++;
-        } else if (Number.isFinite(Number(singNode["渗漏度"]))) {
-          const targetSeep = clamp(Math.round(Number(singNode["渗漏度"])), 0, 100);
+        } else if (Number.isFinite(seepNum)) {
+          const targetSeep = clamp(Math.round(seepNum), 0, 100);
           const curSeep = Number(world.activeSingularity.seepage) || 18;
           if (targetSeep > curSeep) {
             const step = clamp(targetSeep - curSeep, 1, 25);

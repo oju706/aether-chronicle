@@ -3,9 +3,10 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import vm from "node:vm";
 
 const dir = import.meta.dirname;
-const VERSION = "7.1.0";
+const VERSION = "7.1.1";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +87,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 新增「主动世界线特异点（星界分岔录）」三源六母题反同质化与四轨保底触发（7日/10轮双轨冷却 + 首次破冰 + 4日递增保底 + 三阶段四结局）；独立联动世界书 uid 6/7/8 全面升级为「高贵双模纯 EJS 核心」（脱离脚本亦可直读 stat_data 独立自驱全功能）；新增第 7 套暖羊皮纸星蓝正则（<ac_singularity>）与特异点观测台面板。`,
+  notes: `${TAG} · 紧急修复 v7.1.0 压力测试与 390×844 真机排查发现的全部 9 项缺陷：纯 EJS 独立核 100% 对齐 data_v434 原典十国与全部城邦地标、全结案状态过滤、全数值 NaN 清洗、window 异常优雅降级、JSON 字符串 stat_data 与 ISO 日期兼容；修复特异点阶段 3 异象被旧文案覆盖及首次进入「平行未来」编年史空日期问题；engine 修复空白存档崩溃与 MVU 空串归零陷阱。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
@@ -366,29 +367,99 @@ const makeWorldbookEntry = (uid, comment, content, { constant = true, keys = [],
   cooldown: 0,
   delay: 0
 });
-function pureEjsStandaloneCore(KIND) {
+// 从唯一真相源 src/data_v434.js 提取纯 EJS 独立核使用的真实十国地标表与原典前史节点
+const canonDataCtx = {};
+vm.runInNewContext(`${dataJs}\nthis.__CANON_DATA = AETHER_DATA_MODULE;`, canonDataCtx);
+const CANON_DATA = canonDataCtx.__CANON_DATA || {};
+const expandCanonLocTokens = (rawList) => {
+  const out = [];
+  const push = s => {
+    const t = String(s || "").trim();
+    if (t.length >= 2 && !out.includes(t)) out.push(t);
+  };
+  for (const item of rawList) {
+    const str = String(item || "").trim();
+    if (!str) continue;
+    push(str);
+    for (const seg of str.split(/[\/／、（）()「」]/)) {
+      const clean = seg.replace(/^(?:含|诸国)/, "").trim();
+      if (clean.length >= 2 && !/^(?:网络|公国|圣域|联盟|王国|联邦)$/.test(clean)) push(clean);
+    }
+  }
+  return out;
+};
+const PURE_EJS_POLITY_HINTS = (CANON_DATA.INITIAL_POLITIES || []).map(p => {
+  const sts = (CANON_DATA.INITIAL_SETTLEMENTS_BY_POLITY?.[p.id] || []).map(s => s.name);
+  const allKws = expandCanonLocTokens([p.name, ...(p.locations || []), ...sts]);
+  const genericSet = new Set(["帝国", "圣都", "封印区"]);
+  return [p.name, allKws.filter(k => !genericSet.has(k)), allKws.filter(k => genericSet.has(k))];
+});
+const PURE_EJS_CANON_NODES = (CANON_DATA.OFFICIAL_PREHISTORY || [])
+  .filter(e => [-230, -5, 1, 37, 145, 273].includes(e.year))
+  .map(e => `${e.title}（${e.dateLabel}）`);
+
+function pureEjsStandaloneCore(KIND, POLITY_HINTS, CANON_NODES) {
   try {
+    // 1) 脚本已挂载：正常返回（含显式 null）直接返回且 0 次调用 getvar；仅在抛异常时安全降级到 getvar/纯 EJS
     if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") {
-      const fromWin = window.__aetherChronicleArchive()?.prompt?.[KIND];
-      return typeof fromWin === "string" ? fromWin : "";
+      let winOk = false;
+      let winVal = undefined;
+      try {
+        winVal = window.__aetherChronicleArchive();
+        winOk = true;
+      } catch {
+        winOk = false;
+      }
+      if (winOk) {
+        const fromWin = winVal?.prompt?.[KIND];
+        return typeof fromWin === "string" ? fromWin : "";
+      }
     }
     if (typeof getvar !== "function") return "";
     const fromVar = getvar("aether_chronicle.prompt." + KIND, { defaults: "" });
     if (typeof fromVar === "string" && fromVar.trim()) return fromVar;
 
     // ===== 纯 EJS 独立自驱模式（脚本未挂载且楼层镜像为空时，直读 stat_data 独立运行） =====
-    const sd = getvar("stat_data", { defaults: {} });
-    if (!sd || typeof sd !== "object" || Array.isArray(sd)) return "";
-    const wObj = sd["世界"] && typeof sd["世界"] === "object" ? sd["世界"] : {};
-    const hero = sd["主角"] && typeof sd["主角"] === "object" ? sd["主角"] : {};
-    const rels = sd["关系列表"] && typeof sd["关系列表"] === "object" ? sd["关系列表"] : {};
-    const evObj = sd["事件"] && typeof sd["事件"] === "object" ? sd["事件"] : {};
-    const ledger = evObj["虚海纪年"] && typeof evObj["虚海纪年"] === "object" ? evObj["虚海纪年"] : {};
-    const legacyTasks = evObj["虚海纪年任务"] && typeof evObj["虚海纪年任务"] === "object" ? evObj["虚海纪年任务"] : {};
+    const isPlainObj = v => Boolean(v && typeof v === "object" && !Array.isArray(v));
+    const safeNum = (v, fb, min, max) => {
+      if (v === "" || v === null || v === undefined || typeof v === "boolean") return fb;
+      const cleaned = typeof v === "string" ? v.replace(/[%％\s]/g, "") : v;
+      if (cleaned === "") return fb;
+      const n = Number(cleaned);
+      if (!Number.isFinite(n)) return fb;
+      let r = Math.trunc(n);
+      if (typeof min === "number" && r < min) r = min;
+      if (typeof max === "number" && r > max) r = max;
+      return r;
+    };
+    const safeStr = (v, fb = "") => {
+      if (v === null || v === undefined) return fb;
+      const s = String(v).trim();
+      return (!s || s === "undefined" || s === "null" || s === "NaN") ? fb : s;
+    };
 
-    const timeStr = String(wObj["时间"] || sd["当前时间"] || "").trim();
-    const locStr = String(wObj["当前地点"] || wObj["地点"] || sd["当前地点"] || "").trim();
-    const hasLedger = Object.keys(ledger).length > 0 || (legacyTasks["进行中"] && Object.keys(legacyTasks["进行中"]).length > 0);
+    let sd = getvar("stat_data", { defaults: {} });
+    if (typeof sd === "string") {
+      const trimmed = sd.trim();
+      if (trimmed.startsWith("{")) {
+        try { sd = JSON.parse(trimmed); } catch { sd = null; }
+      } else {
+        sd = null;
+      }
+    }
+    if (!isPlainObj(sd)) return "";
+    const wObj = isPlainObj(sd["世界"]) ? sd["世界"] : {};
+    const hero = isPlainObj(sd["主角"]) ? sd["主角"] : {};
+    const rels = isPlainObj(sd["关系列表"]) ? sd["关系列表"] : {};
+    const evObj = isPlainObj(sd["事件"]) ? sd["事件"] : {};
+    const ledger = isPlainObj(evObj["虚海纪年"]) ? evObj["虚海纪年"] : {};
+    const legacyTasks = isPlainObj(evObj["虚海纪年任务"]) ? evObj["虚海纪年任务"] : {};
+
+    const timeStr = safeStr(wObj["时间"] || sd["当前时间"], "");
+    const locStr = safeStr(wObj["当前地点"] || wObj["地点"] || sd["当前地点"], "");
+    const legacyInProg = legacyTasks["进行中"];
+    const hasLegacyTasks = Array.isArray(legacyInProg) ? legacyInProg.length > 0 : (isPlainObj(legacyInProg) && Object.keys(legacyInProg).length > 0);
+    const hasLedger = Object.keys(ledger).length > 0 || hasLegacyTasks;
     const hasTimeLoc = Boolean(timeStr && locStr);
     if (!hasLedger && !hasTimeLoc) return "";
 
@@ -402,52 +473,51 @@ function pureEjsStandaloneCore(KIND) {
     };
     const isCombat = Boolean(
       sd["战斗中"] === true || wObj["战斗中"] === true || evObj["战斗中"] === true ||
-      (sd["战斗"] && typeof sd["战斗"] === "object" && (sd["战斗"]["进行中"] || sd["战斗"]["开启"] || sd["战斗"]["回合"])) ||
+      (isPlainObj(sd["战斗"]) && (sd["战斗"]["进行中"] || sd["战斗"]["开启"] || sd["战斗"]["回合"])) ||
       (sd["战斗状态"] && sd["战斗状态"] !== "无" && sd["战斗状态"] !== "非战斗" && sd["战斗状态"] !== "结束") ||
       combatRe.test(flatText(hero["状态"] || hero["战斗状态"] || "")) ||
       Object.values(rels).some(r => combatRe.test(flatText(r)))
     );
-    const isMainClimax = Boolean(evObj["开启"] === true || evObj["主线高潮"] === true || (evObj["主线"] && evObj["主线"]["高潮"] === true));
+    const isMainClimax = Boolean(evObj["开启"] === true || evObj["主线高潮"] === true || (isPlainObj(evObj["主线"]) && evObj["主线"]["高潮"] === true));
     const isTaskEndgame = endgameRe.test(flatText(evObj["任务情报板"] || sd["任务情报板"] || ""));
     if (isCombat || isMainClimax || isTaskEndgame) return "";
 
-    // 2) 日历解析与所在国/声望推导
+    // 2) 日历解析（支持中文纪年 / YYYY-MM-DD / YYYY/MM/DD / YYYY.MM.DD / 第N天）与所在国/声望推导
     const parseDay = (ts, rawDay) => {
-      const nDay = Number(rawDay);
-      if (Number.isFinite(nDay) && nDay > 0) return Math.floor(nDay);
-      const m = /(-?\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/.exec(ts);
+      const nDay = safeNum(rawDay, 0, 0, 99999999);
+      if (nDay > 0) return nDay;
+      const s = String(ts || "");
+      const m = /(-?\d+)\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/.exec(s);
       if (m) return Math.max(1, (parseInt(m[1], 10) || 0) * 365 + (parseInt(m[2], 10) || 1) * 30 + (parseInt(m[3], 10) || 1));
-      const m2 = /第\s*(\d+)\s*[天日]/.exec(ts);
+      const mIso = /(-?\d+)[-\/.](\d{1,2})[-\/.](\d{1,2})/.exec(s);
+      if (mIso) return Math.max(1, (parseInt(mIso[1], 10) || 0) * 365 + (parseInt(mIso[2], 10) || 1) * 30 + (parseInt(mIso[3], 10) || 1));
+      const m2 = /第\s*(\d+)\s*[天日]/.exec(s);
       if (m2) return Math.max(1, parseInt(m2[1], 10) || 1);
       return 0;
     };
     const dayNum = parseDay(timeStr, wObj["天数"] ?? sd["天数"]);
-    const tierStr = String(hero["生命层级"] || hero["层级"] || hero["阶位"] || "").trim();
+    const tierStr = safeStr(hero["生命层级"] || hero["层级"] || hero["阶位"], "");
 
-    const POLITY_HINTS = [
-      ["阿斯塔利亚自由联邦", ["阿斯塔利亚", "白焰港", "星辉", "自由联邦", "翡翠湾"]],
-      ["奥古斯提姆帝国", ["奥古斯提姆", "铁棘", "帝都", "皇都", "赤钢"]],
-      ["索伦蒂斯联合王国", ["索伦蒂斯", "三塔", "银冠", "联合王国"]],
-      ["翡翠银月议会", ["翡翠林", "银月", "世界树", "古森"]],
-      ["卡斯特尔商业同盟", ["卡斯特尔", "黄金港", "自由港", "商盟"]],
-      ["北境霜原诸部", ["北境", "寒霜", "冻原", "冰峡"]],
-      ["灼沙圣域", ["灼沙", "烈日", "赤漠", "圣域"]],
-      ["群岛海盟", ["群岛", "潮汐港", "外海"]],
-      ["深渊边疆防线", ["深渊", "焦土", "裂隙边疆"]],
-      ["星环中立领", ["星环", "公理", "法环高塔", "观测站"]]
-    ];
     const pStateRaw = ledger["所在国态势"] || ledger["国态"] || null;
     const inferPolity = () => {
-      if (pStateRaw && typeof pStateRaw === "object" && pStateRaw["国家"]) return String(pStateRaw["国家"]);
-      for (const [name, kws] of POLITY_HINTS) {
+      if (isPlainObj(pStateRaw) && safeStr(pStateRaw["国家"])) return safeStr(pStateRaw["国家"]);
+      if (!locStr || !Array.isArray(POLITY_HINTS)) return "";
+      for (const entry of POLITY_HINTS) {
+        const name = entry[0];
+        const kws = entry[1] || [];
         if (kws.some(k => locStr.includes(k))) return name;
+      }
+      for (const entry of POLITY_HINTS) {
+        const name = entry[0];
+        const genKws = entry[2] || [];
+        if (genKws.some(k => locStr.includes(k))) return name;
       }
       return "";
     };
     const residentPolity = inferPolity();
-    const macroLabel = (pStateRaw && typeof pStateRaw === "object"
-      ? String(pStateRaw["国态"] || pStateRaw["态势"] || "")
-      : (typeof pStateRaw === "string" ? pStateRaw : "")) || "和平稳态";
+    const macroLabel = (isPlainObj(pStateRaw)
+      ? safeStr(pStateRaw["国态"] || pStateRaw["态势"], "")
+      : (typeof pStateRaw === "string" ? safeStr(pStateRaw, "") : "")) || "和平稳态";
     const MACRO_GUIDE = {
       "和平稳态": "物价基准100%，城门例检、传送阵常规开放，街巷商队与旅人往来如常。",
       "改制新生": "物价+10%~15%，新旧徽章并检、跨国文书须加盖新政厅印鉴，街头可见新政宣讲与旧纪元流亡者（公共空间至少落地2项细节）。",
@@ -456,10 +526,10 @@ function pureEjsStandaloneCore(KIND) {
       "全面交战": "军需口粮+30%~45%，战时严检铭牌与宵禁、民用跨国传送受限，神殿与城门聚集难民、伤兵与征召车队（至少落地2项细节）。",
       "战区戒严": "常规商铺大半歇业、物价+40%~60%，最高军管宵禁且民用传送封锁，随处可见负伤守军、法环结界师与战地传令骑手（至少落地2项细节）。"
     };
-    const repMap = ledger["诸国声望"] && typeof ledger["诸国声望"] === "object" ? ledger["诸国声望"] : {};
+    const repMap = isPlainObj(ledger["诸国声望"]) ? ledger["诸国声望"] : {};
     const repValueOf = v => {
-      if (v && typeof v === "object") return Number(v["声望值"] ?? v["声望"] ?? v["值"] ?? 0) || 0;
-      return Number(v) || 0;
+      if (isPlainObj(v)) return safeNum(v["声望值"] ?? v["声望"] ?? v["值"], 0, -100, 100);
+      return safeNum(v, 0, -100, 100);
     };
     const repTierInfo = v => {
       const n = repValueOf(v);
@@ -472,30 +542,29 @@ function pureEjsStandaloneCore(KIND) {
     };
 
     const conspiracies = Array.isArray(ledger["发酵暗战"]) ? ledger["发酵暗战"] : [];
-    const ancestor = ledger["先祖因果"] && typeof ledger["先祖因果"] === "object" ? ledger["先祖因果"] : null;
-    const warFront = ledger["活跃战线"] && typeof ledger["活跃战线"] === "object" ? ledger["活跃战线"] : null;
-    const rawTasks = ledger["时空任务"] || legacyTasks["进行中"] || [];
-    const tList = Array.isArray(rawTasks) ? rawTasks : (rawTasks && typeof rawTasks === "object" ? Object.values(rawTasks) : []);
+    const ancestor = isPlainObj(ledger["先祖因果"]) ? ledger["先祖因果"] : null;
+    const warFront = isPlainObj(ledger["活跃战线"]) ? ledger["活跃战线"] : null;
+    const rawTasks = ledger["时空任务"] || legacyInProg || [];
+    const tList = Array.isArray(rawTasks) ? rawTasks : (isPlainObj(rawTasks) ? Object.values(rawTasks) : []);
+    const SING_DONE_RE = /已结案|已击碎|已截胡|已吸纳|已收编|已收束|完结|结束/;
     const singRaw = ledger["世界线特异点"];
-    const activeSing = singRaw && typeof singRaw === "object" &&
-      singRaw["状态"] !== "已结案" && (singRaw["标题"] || singRaw["母题"]) ? singRaw : null;
+    const activeSing = isPlainObj(singRaw) &&
+      !SING_DONE_RE.test(safeStr(singRaw["状态"], "")) &&
+      Boolean(safeStr(singRaw["标题"]) || safeStr(singRaw["母题"]))
+      ? singRaw : null;
 
     // 3) 主动世界线特异点（7日/10轮双轨冷却 + 首次破冰 + 4日递增保底 + 三源×六母题反同质化）
-    const singRec = ledger["特异点记录"] && typeof ledger["特异点记录"] === "object" ? ledger["特异点记录"] : {};
-    const histCount = Number(singRec["累计次数"] ?? singRec["已触发数"] ?? 0) || 0;
-    const lastDay = Number(singRec["上次结案日"] ?? -999);
-    const curSync = Number(ledger["累计轮次"] ?? singRec["当前轮次"] ?? 0) || 0;
-    const lastSync = Number(singRec["上次结案轮次"] ?? 0) || 0;
-    const lastSource = String(singRec["上次锚点源"] || "");
-    const recentMotifs = Array.isArray(singRec["近期母题"]) ? singRec["近期母题"].map(String) : [];
+    const singRec = isPlainObj(ledger["特异点记录"]) ? ledger["特异点记录"] : {};
+    const histCount = safeNum(singRec["累计次数"] ?? singRec["已触发数"], 0, 0, 9999);
+    const lastDay = safeNum(singRec["上次结案日"], -999, -999999, 99999999);
+    const curSync = safeNum(ledger["累计轮次"] ?? singRec["当前轮次"], 0, 0, 999999);
+    const lastSync = safeNum(singRec["上次结案轮次"], 0, 0, 999999);
+    const lastSource = safeStr(singRec["上次锚点源"], "");
+    const recentMotifs = Array.isArray(singRec["近期母题"]) ? singRec["近期母题"].map(x => safeStr(x, "")).filter(Boolean) : [];
     const relNames = Object.keys(rels).filter(k => k && !/^主角|玩家|player$/i.test(k));
-    const CANON_NODES = [
-      "第二次位面交汇（复兴前230年）",
-      "公理圣球降世与奥术法环立约",
-      "白焰港自由联邦立宪纪元",
-      "奥古斯提姆北境铸铁盟约",
-      "翡翠林银月议会封林旧誓",
-      "索伦蒂斯三塔星轨观测站落成"
+    const canonList = Array.isArray(CANON_NODES) && CANON_NODES.length ? CANON_NODES : [
+      "第二次位面交汇与南部古国悲歌（复兴前 230–1 年）",
+      "「公理圣球」于无尽虚海铸造落成（复兴纪元 37 年）"
     ];
     const MOTIFS = [
       { id: "lost_pact", name: "失落旧约", desc: "被典籍抹去的古老条约或尘封密档浮出水面，撼动现世正当性" },
@@ -542,7 +611,7 @@ function pureEjsStandaloneCore(KIND) {
         ? relNames[(hash >>> 6) % relNames.length]
         : srcType === "location"
           ? locStr
-          : CANON_NODES[(hash >>> 6) % CANON_NODES.length];
+          : canonList[(hash >>> 6) % canonList.length];
       const srcLabel = srcType === "character" ? "原典人物" : srcType === "location" ? "城邦地标" : "历史事件";
       const availMotifs = MOTIFS.filter(m => !recentMotifs.slice(-2).includes(m.id) && !recentMotifs.slice(-2).includes(m.name));
       const mList = availMotifs.length ? availMotifs : MOTIFS;
@@ -570,10 +639,15 @@ function pureEjsStandaloneCore(KIND) {
       }
       const activeSummary = [];
       if (conspiracies.length) activeSummary.push("发酵暗战 " + conspiracies.length + " 起");
-      if (ancestor) activeSummary.push("先祖因果波动（侵蚀 " + (ancestor["侵蚀度"] ?? 0) + "%）");
-      if (warFront) activeSummary.push("活跃战线：" + (warFront["战役"] || warFront["战役名"] || "前线交锋"));
+      if (ancestor) activeSummary.push("先祖因果波动（侵蚀 " + safeNum(ancestor["侵蚀度"], 0, 0, 100) + "%）");
+      if (warFront) activeSummary.push("活跃战线：" + safeStr(warFront["战役"] || warFront["战役名"], "前线交锋"));
       if (tList.length) activeSummary.push("时空任务 " + tList.length + " 席");
-      if (activeSing) activeSummary.push("世界线特异点【" + (activeSing["标题"] || activeSing["母题"]) + "】（阶段" + (activeSing["阶段"] || 1) + "/3 · 渗漏" + (activeSing["渗漏度"] ?? 0) + "%）");
+      if (activeSing) {
+        const sTitle = safeStr(activeSing["标题"] || activeSing["母题"], "星界异象");
+        const sStage = safeNum(activeSing["阶段"], 1, 1, 3);
+        const sSeep = safeNum(activeSing["渗漏度"], 20, 0, 100);
+        activeSummary.push("世界线特异点【" + sTitle + "】（阶段" + sStage + "/3 · 渗漏" + sSeep + "%）");
+      }
       if (activeSummary.length) lines.push("- 活跃事件摘要：" + activeSummary.join("；"));
       return lines.join("\n");
     }
@@ -592,24 +666,27 @@ function pureEjsStandaloneCore(KIND) {
         lines.push("3. 【发酵暗战边界】：仅可呈现街巷风声、货单异常与可查证物证，严禁未查证提前点破幕后黑手。");
       }
       if (ancestor) {
-        lines.push("4. 【先祖因果推进】：当前涉事家族「" + (ancestor["涉事氏族"] || ancestor["家族"] || "涉事氏族") + "」（阶段" + (ancestor["阶段"] || 1) + "/3，侵蚀" + (ancestor["侵蚀度"] ?? 0) + "%），严禁让伙伴失忆，须区分现世本心与氏族压力。");
+        const ancHouse = safeStr(ancestor["涉事氏族"] || ancestor["家族"], "涉事氏族");
+        const ancStage = safeNum(ancestor["阶段"], 1, 1, 3);
+        const ancErosion = safeNum(ancestor["侵蚀度"], 0, 0, 100);
+        lines.push("4. 【先祖因果推进】：当前涉事家族「" + ancHouse + "」（阶段" + ancStage + "/3，侵蚀" + ancErosion + "%），严禁让伙伴失忆，须区分现世本心与氏族压力。");
       }
       if (tList.length) {
         lines.push("5. 【时空任务】：当前活跃 " + tList.length + " 席，严格按回响/代理/降临递进，严禁提前剧透来历与弱点。");
       }
       if (activeSing) {
-        const stg = Number(activeSing["阶段"] || 1);
-        const seep = Number(activeSing["渗漏度"] ?? 20);
-        const mName = String(activeSing["母题"] || "星界奇遇");
-        const sTitle = String(activeSing["标题"] || "未命名异象");
-        const sAnchor = String(activeSing["锚点"] || locStr || "当地");
-        const sOmen = String(activeSing["现世异象"] || "局部出现难以按常理解释的旧物、碑文或星光重影");
+        const stg = safeNum(activeSing["阶段"], 1, 1, 3);
+        const seep = safeNum(activeSing["渗漏度"], 20, 0, 100);
+        const mName = safeStr(activeSing["母题"], "异界机缘");
+        const sTitle = safeStr(activeSing["标题"], "星界异象");
+        const sAnchor = safeStr(activeSing["锚点"], locStr || "当地城邦");
+        const sOmen = safeStr(activeSing["现世异象"], "局部出现难以按常理解释的旧物、碑文或星光重影");
         lines.push("6. 【活跃世界线特异点 · 推进与四结局】：当前「" + sTitle + "」（母题：" + mName + "｜锚点：" + sAnchor + "｜阶段" + stg + "/3｜渗漏" + seep + "%）。现世可见异象：" + sOmen + "。严禁直接剧透平行因果全貌；玩家可在正文中实地查证、击碎破命、截胡吸纳或收编观测（渗漏满100%按母题自然收束）。若本楼推进阶段或结案，须在对应段落末另起一行附带标签：");
         lines.push("<ac_singularity>" + mName + "｜阶段" + stg + "｜" + sTitle + "｜" + sAnchor + "｜" + sOmen.slice(0, 58) + "｜查证异象根源或择机干预</ac_singularity>");
       } else if (shouldSeedSing) {
         const seed = pickSingSeed();
-        lines.push("6. 【世界线特异点初现结晶指令（" + seedReason + "）】：当前非高潮礼让期，请在本幕自然结晶 1 条阶段 1（微光初现）的世界线特异点！锚定来源：【" + seed.srcLabel + " · " + seed.anchor + "】，指定母题：【" + seed.motif.name + "（" + seed.motif.desc + "）】。严禁一口气剧透平行因果全貌，仅呈现 1 处清晰可观测、可交互的现世异象，并在该段末尾另起一行严格输出以下标签（禁放代码块或折叠块）：");
-        lines.push("<ac_singularity>" + seed.motif.name + "｜阶段1·初现｜请拟定西幻标题｜" + seed.anchor + "｜请写≤60字现世可见异象｜请写1条可循方向</ac_singularity>");
+        lines.push("6. 【世界线特异点初现结晶指令（" + seedReason + "）】：当前非高潮礼让期，请在本幕自然结晶 1 条阶段 1（残影微澜）的世界线特异点！锚定来源：【" + seed.srcLabel + " · " + seed.anchor + "】，指定母题：【" + seed.motif.name + "（" + seed.motif.desc + "）】。严禁一口气剧透平行因果全貌，仅呈现 1 处清晰可观测、可交互的现世异象，并在该段末尾另起一行严格输出以下标签（禁放代码块或折叠块）：");
+        lines.push("<ac_singularity>" + seed.motif.name + "｜阶段1·残影微澜｜请拟定西幻标题｜" + seed.anchor + "｜请写≤60字现世可见异象｜请写1条可循方向</ac_singularity>");
       }
       return lines.join("\n");
     }
@@ -622,7 +699,7 @@ function pureEjsStandaloneCore(KIND) {
         "- 单楼数值硬上限（严禁越界）：",
         "  1) `/事件/虚海纪年/诸国声望/<国名>`：常规协助 ±8，重大功绩/背叛 ±25（总区间 -100 ~ +100，无实绩则 0 变动）；",
         "  2) `/事件/虚海纪年/先祖因果/侵蚀度`：单楼至多 +25（总区间 0 ~ 100）；",
-        "  3) `/事件/虚海纪年/世界线特异点/渗漏度`：单楼至多 +25（总区间 0 ~ 100；1~33阶段1 / 34~79阶段2 / 80~99阶段3 / 100自然收束）；结案后将 `状态` 置为 `已结案` 并递增 `/事件/虚海纪年/特异点记录/累计次数`、记录 `上次结案日` 与 `上次锚点源`；",
+        "  3) `/事件/虚海纪年/世界线特异点/渗漏度`：单楼至多 +25（总区间 0 ~ 100；1~33阶段1 / 34~79阶段2 / 80~99阶段3 / 100自然收束）；结案后将 `状态` 置为 `已结案`（或 `已击碎`/`已吸纳`/`已收编`/`已收束`）并递增 `/事件/虚海纪年/特异点记录/累计次数`、记录 `上次结案日` 与 `上次锚点源`；",
         "  4) `/事件/虚海纪年/活跃战线`（城防/裂隙/和谈三轨）：单楼每轨至多 ±20。",
         "- 若本楼初现或推进世界线特异点，请同步写入 `/事件/虚海纪年/世界线特异点`（含 `母题`、`锚点`、`标题`、`阶段`、`渗漏度`、`现世异象`、`状态`）。"
       ].join("\n");
@@ -634,7 +711,9 @@ function pureEjsStandaloneCore(KIND) {
 }
 const buildPureEjsStandaloneBody = (kind, noteDesc) => {
   const safeKind = JSON.stringify(kind);
-  return `<%- (() => { /* 【自动数据槽·无需修改】${noteDesc}（高贵双模纯 EJS 核心：脚本已挂载优先读 window 实时态且返回 null 时绝不调用 getvar；未挂载先回退楼层镜像 getvar("aether_chronicle.prompt.${kind}")；脱脚本且镜像为空时直读 stat_data 独立自驱全功能；空态或战斗高潮期 0 Token） */ return (${pureEjsStandaloneCore.toString()})(${safeKind}); })() %>`;
+  const safePolities = JSON.stringify(PURE_EJS_POLITY_HINTS);
+  const safeCanon = JSON.stringify(PURE_EJS_CANON_NODES);
+  return `<%- (() => { /* 【自动数据槽·无需修改】${noteDesc}（高贵双模纯 EJS 核心：脚本已挂载优先读 window 实时态且返回 null 时绝不调用 getvar，仅抛异常时安全降级；未挂载先回退楼层镜像 getvar("aether_chronicle.prompt.${kind}")；脱脚本且镜像为空时直读 stat_data 独立自驱全功能；空态或战斗高潮期 0 Token） */ return (${pureEjsStandaloneCore.toString()})(${safeKind}, ${safePolities}, ${safeCanon}); })() %>`;
 };
 const makeStandaloneEntry = (uid, comment, kind, noteDesc, posOpts) => makeWorldbookEntry(
   uid,
@@ -803,7 +882,7 @@ const RULE_VOL6_TAGS = `【虚海纪年仪 · 卷六·美化：七大专属标�
    范例：\`<ac_echo>隔空回响｜友军｜星环密使｜白焰港｜潮汐钟声里银片浮现微光星砂纹路｜向老船长打听银片来历</ac_echo>\`
 2. \`<ac_envoy>\`【大陆公报 · 火漆简报】— 必出条件：正文提及或听闻诸国外交、新法案、贸易禁运、边境军情或暗战公开风声：
    格式：\`<ac_envoy>势力名｜当前局势｜近期法案、军情或外部见闻（≤70字）｜可顺势介入的方向</ac_envoy>\`
-   范例：\`<ac_envoy>阿斯塔利亚自由联邦｜议会新令｜白焰港宣布加派魔导巡舰护航东湾商道｜前往港务执政厅接洽护航委托</ac_envoy>\`
+   范例：\`<ac_envoy>精灵王庭（卢森提亚）｜王庭新令｜白焰港宣布加派魔导巡舰护航星冕商道｜前往港务执政厅接洽护航委托</ac_envoy>\`
 3. \`<ac_front>\`【前线军情 · 战地简报】— 必出条件：次元战线或全面交战前线发生实质攻防、补给或和谈推进：
    格式：\`<ac_front>战役名｜城防X · 裂隙Y · 和谈Z｜本轮战线战况简述（≤70字）｜阵前焦点</ac_front>\`
    范例：\`<ac_front>白焰港防线保卫战｜城防78 · 裂隙34 · 和谈20｜法环结界师稳住外港魔导灯塔，击退首批异界斥候｜加固灯塔结界或突袭裂隙锚点</ac_front>\`
@@ -818,7 +897,7 @@ const RULE_VOL6_TAGS = `【虚海纪年仪 · 卷六·美化：七大专属标�
    范例：\`<ac_award>索伦蒂斯声望晋阶｜荣誉贵宾徽记｜入城免盘查，当地跨国商会常规物资享九折优待，每幕可免费打听一条政局实情</ac_award>\`
 7. \`<ac_singularity>\`【世界线特异点 · 星界分岔录】— 必出条件：主动世界线特异点初现结晶、渗漏阶段跃升，或完成击碎破命/截胡吸纳/收编星图/满100%自然收束四结局：
    格式：\`<ac_singularity>母题｜阶段｜特异点标题｜锚点｜现世可见异象（≤60字）｜可循方向</ac_singularity>\`
-   范例：\`<ac_singularity>星界奇遇｜阶段1·初现｜白焰潮汐下的沉没星匣｜白焰港｜退潮石阶间浮出一只镌刻陌生星历的银铜秘匣，潮声里隐约回荡古法环钟鸣｜查验秘匣封印或送往法环星象塔</ac_singularity>\``;
+   范例：\`<ac_singularity>异界机缘｜阶段1·残影微澜｜白焰潮汐下的沉没星匣｜白焰港｜退潮石阶间浮出一只镌刻陌生星历的银铜秘匣，潮声里隐约回荡古法环钟鸣｜查验秘匣封印或送往法环星象塔</ac_singularity>\``;
 
 const standaloneWorldbook = {
   name: "【虚海纪年仪】动态现世书",

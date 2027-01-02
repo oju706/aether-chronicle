@@ -1,8 +1,8 @@
 {
-  "version": "7.1.0",
-  "tag": "v7.1.0",
+  "version": "7.1.1",
+  "tag": "v7.1.1",
   "releasedAt": "2027-01-02",
-  "notes": "v7.1.0 · 新增「主动世界线特异点（星界分岔录）」三源六母题反同质化与四轨保底触发（7日/10轮双轨冷却 + 首次破冰 + 4日递增保底 + 三阶段四结局）；独立联动世界书 uid 6/7/8 全面升级为「高贵双模纯 EJS 核心」（脱离脚本亦可直读 stat_data 独立自驱全功能）；新增第 7 套暖羊皮纸星蓝正则（<ac_singularity>）与特异点观测台面板。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v7.1.0/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v7.1.0.json"
+  "notes": "v7.1.1 · 紧急修复 v7.1.0 压力测试与 390×844 真机排查发现的全部 9 项缺陷：纯 EJS 独立核 100% 对齐 data_v434 原典十国与全部城邦地标、全结案状态过滤、全数值 NaN 清洗、window 异常优雅降级、JSON 字符串 stat_data 与 ISO 日期兼容；修复特异点阶段 3 异象被旧文案覆盖及首次进入「平行未来」编年史空日期问题；engine 修复空白存档崩溃与 MVU 空串归零陷阱。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v7.1.1/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v7.1.1.json"
 }
