@@ -1,11 +1,11 @@
 // build.mjs
-// 将 v5.0 源码打包成角色脚本、可读 JS 和独立离线预览。
+// 将 v6.0 源码打包成角色脚本、可读 JS 和独立离线预览。
 
 import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "5.2.2";
+const VERSION = "6.0.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 新增正文主动写出跨时代人物/隔空信物的「原句实证识别通道」（0 冷却、不受随机数限制、防幻觉硬校验），自动升格为原卡 MVU 时空变量任务并点亮未来互动星轨图。`,
+  notes: `${TAG} · 原生 DLC 双核工作区重做：升级 depth:1 双轨世界书协议与正文内星轨纪年铭牌无损渲染，实装诸国自主外交与情报暗战轮转、位面裂隙探索改造，以及三态就绪对账防漏楼机制。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
@@ -287,42 +287,46 @@ fs.writeFileSync(path.join(dir, loaderFileName), JSON.stringify(loaderJson, null
 
 // 独立联动世界书（标准 SillyTavern World Info JSON）：导入后仅绑定给目标角色卡（附加世界书），原卡主世界书 0 修改、切其他卡绝不误启动！
 const worldbookFileName = `世界书-虚海纪年仪-动态联动书-${TAG}.json`;
+const makeStandaloneEntry = (uid, comment, kind, { order, position, depth, role = 0 }) => ({
+  uid,
+  key: [],
+  keysecondary: [],
+  comment,
+  content: `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt?.${kind}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? getvar("aether_chronicle.prompt.${kind}") : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`,
+  constant: true,
+  vectorized: false,
+  selective: false,
+  selectiveLogic: 0,
+  addMemo: true,
+  order,
+  position,
+  disable: false,
+  ignoreBudget: true,
+  excludeRecursion: true,
+  preventRecursion: true,
+  delayUntilRecursion: false,
+  probability: 100,
+  useProbability: true,
+  depth,
+  group: "",
+  groupOverride: false,
+  groupWeight: 100,
+  scanDepth: null,
+  caseSensitive: null,
+  matchWholeWords: null,
+  useGroupScoring: null,
+  automationId: "",
+  role,
+  sticky: 0,
+  cooldown: 0,
+  delay: 0
+});
 const standaloneWorldbook = {
   name: "【虚海纪年仪】动态现世书",
   entries: {
-    "0": {
-      uid: 0,
-      key: [],
-      keysecondary: [],
-      comment: "[虚海纪年仪]现世概况与法则",
-      content: `<%- (() => { try { const aether_chronicle = typeof window !== "undefined" && window.__aetherChronicleArchive?.(); const text = aether_chronicle?.prompt?.overview; return typeof text === "string" ? text : ""; } catch { return ""; } })() %>`,
-      constant: true,
-      vectorized: false,
-      selective: false,
-      selectiveLogic: 0,
-      addMemo: true,
-      order: 99700,
-      position: 1,
-      disable: false,
-      excludeRecursion: true,
-      preventRecursion: true,
-      delayUntilRecursion: false,
-      probability: 100,
-      useProbability: true,
-      depth: 4,
-      group: "",
-      groupOverride: false,
-      groupWeight: 100,
-      scanDepth: null,
-      caseSensitive: null,
-      matchWholeWords: null,
-      useGroupScoring: null,
-      automationId: "",
-      role: 0,
-      sticky: 0,
-      cooldown: 0,
-      delay: 0
-    }
+    "0": makeStandaloneEntry(0, "[虚海纪年仪]现世概况与法则", "overview", { order: 99700, position: 1, depth: 4, role: 0 }),
+    "1": makeStandaloneEntry(1, "[mvu_plot][虚海纪年仪]剧情与正文表现协议", "mvuPlot", { order: 1170, position: 4, depth: 1, role: 0 }),
+    "2": makeStandaloneEntry(2, "[mvu_plot][虚海纪年仪]变量更新协议", "mvuUpdate", { order: 99997, position: 4, depth: 1, role: 0 })
   }
 };
 fs.writeFileSync(path.join(dir, worldbookFileName), JSON.stringify(standaloneWorldbook, null, 2), "utf8");

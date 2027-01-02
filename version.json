@@ -1,8 +1,8 @@
 {
-  "version": "5.2.2",
-  "tag": "v5.2.2",
-  "releasedAt": "2027-01-01",
-  "notes": "v5.2.2 · 新增正文主动写出跨时代人物/隔空信物的「原句实证识别通道」（0 冷却、不受随机数限制、防幻觉硬校验），自动升格为原卡 MVU 时空变量任务并点亮未来互动星轨图。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v5.2.2/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v5.2.2.json"
+  "version": "6.0.0",
+  "tag": "v6.0.0",
+  "releasedAt": "2027-01-02",
+  "notes": "v6.0.0 · 原生 DLC 双核工作区重做：升级 depth:1 双轨世界书协议与正文内星轨纪年铭牌无损渲染，实装诸国自主外交与情报暗战轮转、位面裂隙探索改造，以及三态就绪对账防漏楼机制。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v6.0.0/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v6.0.0.json"
 }

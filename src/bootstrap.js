@@ -1,5 +1,5 @@
 // src/bootstrap.js
-// 《虚海纪年仪 · AETHER CHRONICLE v5.0》TavernHelper / SillyTavern 宿主桥接与幂等热更层
+// 《虚海纪年仪 · AETHER CHRONICLE v6.0》TavernHelper / SillyTavern 宿主桥接与幂等热更层
 
 (() => {
   "use strict";
@@ -132,7 +132,7 @@
   const ALLOWED_CARDS_KEY = "aether_chronicle_allowed_cards_v1";
   const DESTINY_CARD_RE = /命定之诗|黄昏之歌|阿斯塔利亚|奥古斯提姆|卢森提亚|伯伦斯法环|索伦蒂斯|梵尼亚|白焰港|复兴纪元/;
   const messageOption = id => ({ type: "message", message_id: id });
-  let disposed = false, busyDepth = 0, settling = false, settleTimer, cleaned = false;
+  let disposed = false, busyDepth = 0, settling = false, settleTimer, busyTimer, cleaned = false;
   let activeBook = null, lastBookSignature = "", lastPrune = null;
   function isMvuBusy() {
     try { return busyDepth > 0 || settling || !!getThApi("Mvu")?.isDuringExtraAnalysis?.(); }
@@ -389,13 +389,17 @@
   };
   function dynamicTemplate(kind, id) {
     // id 只作为 JSON 字符串常量使用，封住模板结束符和宿主宏。
-    const key = JSON.stringify(String(id || "")).replace(/[<>{}%]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
-    const path = kind === "overview" ? "?.overview"
-      : kind === "temporal" ? "?.temporal"
-      : kind === "mvuPlot" ? "?.mvuPlot"
-      : kind === "mvuUpdate" ? "?.mvuUpdate"
-      : `?.${kind}?.[${key}]?.text`;
-    return `<%- (() => { try { const aether_chronicle = typeof window !== "undefined" && window.__aetherChronicleArchive?.(); const text = aether_chronicle?.prompt${path}; return typeof text === "string" ? text : ""; } catch { return ""; } })() %>`;
+    const esc = s => JSON.stringify(String(s || "")).replace(/[<>{}%]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    const key = esc(id);
+    const isSimple = kind === "overview" || kind === "temporal" || kind === "mvuPlot" || kind === "mvuUpdate";
+    const path = isSimple ? `?.${kind}` : `?.${kind}?.[${key}]?.text`;
+    const varPath = isSimple
+      ? esc(`aether_chronicle.prompt.${kind}`)
+      : esc(`aether_chronicle.prompt.${kind}.${String(id || "")}.text`);
+    const fallbackExpr = isSimple
+      ? `getvar(${varPath})`
+      : `(getvar(${varPath}) ?? getvar("aether_chronicle.prompt")?.[${esc(kind)}]?.[${key}]?.text)`;
+    return `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt${path}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? ${fallbackExpr} : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`;
   }
   function worldbookPlan(bundle, opts) {
     const rows = [[BOOK_PREFIX + "现世概况与法则", "constant", [], "overview"]];
@@ -403,18 +407,18 @@
       rows.push([BOOK_PREFIX + "时空异动与战局", "constant", [], "temporal"]);
     }
     if (opts.mvuQuestSync !== false && bundle.mvuPlot && String(bundle.mvuPlot).trim()) {
-      rows.push(["[mvu_plot]" + BOOK_PREFIX + "时空任务引导", "constant", [], "mvuPlot"]);
+      rows.push(["[mvu_plot]" + BOOK_PREFIX + "剧情与正文表现协议", "constant", [], "mvuPlot", "", { type: "at_depth", role: "system", depth: 1, order: 1170 }]);
     }
     if (opts.mvuQuestSync !== false && bundle.mvuUpdate && String(bundle.mvuUpdate).trim()) {
-      rows.push(["[mvu_update]" + BOOK_PREFIX + "时空任务更新", "constant", [], "mvuUpdate"]);
+      rows.push(["[mvu_plot]" + BOOK_PREFIX + "变量更新协议", "constant", [], "mvuUpdate", "", { type: "at_depth", role: "system", depth: 1, order: 99997 }]);
     }
     for (const p of Object.values(bundle.polities)) rows.push([BOOK_PREFIX + "政权·" + p.name, opts.polityTrigger === "constant" ? "constant" : "selective", p.keys, "polities", p.id]);
     if (opts.enableCharEntries !== false) for (const c of Object.values(bundle.characters)) rows.push([BOOK_PREFIX + "人物·" + c.name, "selective", c.keys, "characters", c.id]);
-    return rows.map(([fullName, type, keys, kind, id], i) => ({
+    return rows.map(([fullName, type, keys, kind, id, customPos], i) => ({
       name: fullName, enabled: true,
       strategy: { type, keys, keys_secondary: { logic: "and_any", keys: [] }, scan_depth: "same_as_global" },
       content: dynamicTemplate(kind, id),
-      position: { type: "after_character_definition", role: "system", depth: 4, order: 99700 + i },
+      position: customPos || { type: "after_character_definition", role: "system", depth: 4, order: 99700 + i },
       probability: 100, recursion: { prevent_incoming: true, prevent_outgoing: true, delay_until: null },
       effect: { sticky: null, cooldown: null, delay: null }
     }));
@@ -1053,12 +1057,16 @@
     if (payload?.dryRun || String(payload?.generation_id || "").startsWith("ac_gen_")) return;
     memory = { chatId: getChatIdSafe(), text: AETHER_ENGINE_MODULE.collectPromptMemory(payload) };
   }));
-  bindEvent(tEv.MESSAGE_SENT || "message_sent", external(() => app.handleGenerationStart()));
-  bindEvent(tEv.GENERATION_AFTER_COMMANDS || "generation_after_commands", external(() => app.handleGenerationStart()));
+  bindEvent(tEv.MESSAGE_SENT || "message_sent", external(() => app.handleGenerationStart("message_sent")));
+  bindEvent(tEv.GENERATION_AFTER_COMMANDS || "generation_after_commands", external(() => app.handleGenerationStart("generation_after_commands")));
+  bindEvent(tEv.GENERATION_STARTED || "generation_started", external(() => app.handleGenerationStart("generation_started")));
+  bindEvent(tEv.MESSAGE_RECEIVED || "message_received", external(() => app.handleMessageReceived?.()));
+  bindEvent(tEv.CHARACTER_MESSAGE_RENDERED || "character_message_rendered", () => { if (!disposed) app.handleMessageRendered?.(); });
+  bindEvent(tEv.MESSAGE_UPDATED || "message_updated", () => { if (!disposed) app.handleMessageRendered?.(); });
   bindEvent(tEv.GENERATION_ENDED || "generation_ended", external(() => app.handleGenerationEnded(true)));
   bindEvent(tEv.GENERATION_STOPPED || "generation_stopped", external(() => app.handleGenerationEnded(false)));
   bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => {
-    busyDepth = 0; settling = false; clearTimeout(settleTimer);
+    busyDepth = 0; settling = false; clearTimeout(settleTimer); clearTimeout(busyTimer);
     activeBook = lastPrune = null; lastBookSignature = ""; lastMvuQuestSig = "";
     cancelOwnCalls(); clearMemory(); app.handleChatChanged();
   });
@@ -1088,6 +1096,23 @@
       }
     }
   } catch (_) {}
+  const scheduleBusyWatchdog = (left = 3) => {
+    clearTimeout(busyTimer);
+    if (disposed || busyDepth <= 0) return;
+    busyTimer = setTimeout(() => {
+      if (disposed || busyDepth <= 0) return;
+      if (left > 1) {
+        scheduleBusyWatchdog(left - 1);
+        return;
+      }
+      busyDepth = 0;
+      settling = false;
+      if (!cleaned) {
+        app.safeSyncMvu();
+        app.handleFloorSettled?.("mvu_timeout");
+      }
+    }, 5000);
+  };
   const variableEvents = new Set();
   function monitorVariables(events) {
     const on = (ev, handler) => {
@@ -1095,17 +1120,24 @@
       variableEvents.add(ev);
       bindEvent(ev, handler);
     };
-    on(events?.VARIABLE_UPDATE_STARTED, () => { busyDepth++; });
+    on(events?.VARIABLE_UPDATE_STARTED, () => {
+      busyDepth++;
+      scheduleBusyWatchdog(3);
+    });
     on(events?.VARIABLE_UPDATE_ENDED, (after, before) => {
       if (!cleaned && app.mirroring() && before?.aether_chronicle && after && typeof after === "object" && !after.aether_chronicle) {
         try { after.aether_chronicle = before.aether_chronicle; } catch (_) {}
       }
       busyDepth = Math.max(0, busyDepth - 1);
+      if (busyDepth === 0) clearTimeout(busyTimer);
       settling = true;
       clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
         settling = false;
-        if (!disposed && !cleaned) app.safeSyncMvu();
+        if (!disposed && !cleaned) {
+          app.safeSyncMvu();
+          app.handleFloorSettled?.("mvu_ended");
+        }
       }, 180);
     });
   }
@@ -1118,6 +1150,7 @@
     if (disposed) return;
     disposed = true;
     clearTimeout(settleTimer);
+    clearTimeout(busyTimer);
     clearTimeout(historyTimer);
     activeBook = null;
     if (hostWin.__aetherChronicleArchive === readActivePrompt) delete hostWin.__aetherChronicleArchive;

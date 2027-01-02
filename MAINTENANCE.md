@@ -1,6 +1,6 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》开发与维护手册
 
-> 适用版本：`v5.2.0` 及后续 `v5.x` 演进  
+> 适用版本：`v6.0.0` 及后续 `v6.x` 演进  
 > 仓库：`oju706/aether-chronicle`  
 > 本地工作目录：`E:\Antigravity\projects\destiny-chronicle-plugin\`
 
@@ -13,13 +13,13 @@
 | 文件 | 模块名 | 核心职责 |
 | :--- | :--- | :--- |
 | `src/data_v434.js` | `AETHER_DATA_MODULE` | 《命定之诗》v4.3.4 原典静态数据：10 大势力、42 座城邦领主、18 条三万年因果前史、位面定义、战争剧本、沙盒示范存档。 |
-| `src/engine.js` | `AETHER_ENGINE_MODULE` | 纯逻辑与数据引擎（零 DOM 依赖）：世界状态机、政权生命周期、人物双向关系簿、百年血谱、世界书分桶扫描（`selectWorldbookBuckets`）、生态礼让探测（`detectEcosystemYield`）、原卡 MVU 时空变量任务（`spawnTemporalAdversary` / `interactTemporalFigure` / `buildMvuTemporalQuestPayload` / `syncTemporalQuestsFromMvu`）、动态提示词编译（`compileWorldbookPromptBundle`）、独立 API 请求与 JSON 容错修复。 |
+| `src/engine.js` | `AETHER_ENGINE_MODULE` | 纯逻辑与数据引擎（零 DOM 依赖）：世界状态机、政权生命周期、诸国自主外交与双层防全知阴谋账本（`pickAutonomousPolityFocus` / `applyAutonomousGeopolitics` / `detectResidentPolity` / `interactWithPolity`）、人物双向关系簿、百年血谱、世界书分桶扫描（`selectWorldbookBuckets`）、生态礼让探测（`detectEcosystemYield`）、原卡 MVU 时空变量任务、动态提示词与 `depth: 1` 协议编译（`compileWorldbookPromptBundle`）、独立 API 请求与 JSON 容错修复。 |
 | `src/audio_fx.js` | `AETHER_AUDIO_MODULE` | Web Audio API 程序化轻音效（翻页、印章、裂隙微光、预言破碎），默认静音可开关。 |
 | `src/visuals_light.js` | `AETHER_VISUALS_MODULE` | 纯字符串 SVG 可视化生成器：星图图标、`renderFactionConstellationSvg`、`renderLineageTreeSvg`、`renderChroniclePanoramaSvg`（全景分支星图横/竖双布局）、`renderTemporalOrbitSvg`（未来互动星轨图横/竖双布局）。 |
-| `src/ui.js` | `AETHER_UI_MODULE` | Shadow DOM 完整交互面板、常驻 `.api-hud` API 实时提示胶囊、独立 Shadow DOM 正文微卡（Story Bar）、楼层快照环管理（`FLOOR_RING_PREFIX`）、同步管线调度。 |
-| `src/bootstrap.js` | IIFE 宿主桥接层 | 对接 SillyTavern / TavernHelper：安全 API 探测、防误启动切卡守卫、60 秒世界书采集缓存、动态世界书条目同步（`syncWorldbookEntries`）、楼层镜像读写（`commitFloorArchive` / `readFloorArchive`）、MVU 时空任务隔离节点写入（`syncMvuTemporalQuestNode`）、全事件热更幂等注销（`__aetherChronicleDispose`）。 |
-| `build.mjs` | 构建脚本 | 拼接打包 6 模块并执行 `new Function` 语法预检；自动清理旧版本号产物，生成离线完整包 JSON、云端热更新外壳 JSON（SWR 0ms 秒开 + `Promise.any` 竞速）、独立联动世界书 JSON、`dist/aether-chronicle.js`、`version.json` 与 `preview.html`。 |
-| `test_v37_verify.mjs` | 红队自动化验收 | 20 套端到端与单元测试（覆盖引擎、原典、MVU、动态世界书、删楼回滚、防全知隔离、生态礼让、API 实时提示与原卡 MVU 时空变量任务）。 |
+| `src/ui.js` | `AETHER_UI_MODULE` | Shadow DOM 完整交互面板、正文内 5 类西幻「星轨纪年铭牌」无损 DOM 美化引擎（`decorateChatFolios` + `#aether-chronicle-folio-style`，绝不改写 `chat[i].mes`）、三态就绪对账防漏楼状态机（`genTicket` + `reconcileLatestFloor`）、常驻 `.api-hud` API 实时提示胶囊（含异常重试）、可选旧 `storyBarHost`（默认关闭）、楼层快照环管理（`FLOOR_RING_PREFIX`）。 |
+| `src/bootstrap.js` | IIFE 宿主桥接层 | 对接 SillyTavern / TavernHelper：安全 API 探测、防误启动切卡守卫、60 秒世界书采集缓存、双源 EJS 动态模板（`window` 优先 + 首帧 `getvar` 回退）、动态世界书条目同步（`syncWorldbookEntries`，含 `depth: 1` 双 `[mvu_plot]` 挂载）、全生命周期防漏楼事件绑定与 MVU 15 秒 3 段递进超时自愈锁、楼层镜像读写、MVU 时空任务隔离节点写入与全事件热更幂等注销（`__aetherChronicleDispose`）。 |
+| `build.mjs` | 构建脚本 | 拼接打包 6 模块并执行 `new Function` 语法预检；自动清理旧版本号产物，生成离线完整包 JSON、云端热更新外壳 JSON（SWR 0ms 秒开 + `Promise.any` 竞速）、独立联动世界书 JSON（出厂内置 3 条 `ignoreBudget: true` 动态模板）、`dist/aether-chronicle.js`、`version.json` 与 `preview.html`。 |
+| `test_v37_verify.mjs` | 红队自动化验收 | 21 套端到端与单元测试（覆盖引擎、原典、MVU、动态世界书 `depth: 1` 双核协议、删楼回滚、防全知隔离与双层阴谋账本、诸国自主博弈、位面防误点、五大正文铭牌无损渲染、多插件生态礼让、API 实时提示与三态防漏楼状态机）。 |
 
 ---
 
@@ -39,24 +39,24 @@
 
 仅管理目标世界书（优先独立书 `【虚海纪年仪】动态现世书`，否则角色主书）中由 `ownEntry()` 认领的条目：
 
-| 条目名 | 触发策略 | 输出源字段 | 活跃条件 |
+| 条目名 | 挂载位置与触发策略 | 输出源字段 | 活跃条件 |
 | :--- | :--- | :--- | :--- |
-| `[虚海纪年仪]现世概况与法则` | 蓝灯 `constant` | `bundle.overview` | 始终存在（有世界书数据时） |
-| `[虚海纪年仪]时空异动与战局` | 蓝灯 `constant` | `bundle.temporal` | 仅次元战争、正面现身时空人物或高阶异象时存在 |
-| `[mvu_plot][虚海纪年仪]时空任务引导` | 蓝灯 `constant` | `bundle.mvuPlot` | 仅存在活跃时空变量任务且非高潮礼让期时存在（无任务 0 Token） |
-| `[mvu_update][虚海纪年仪]时空任务更新` | 蓝灯 `constant` | `bundle.mvuUpdate` | 仅存在活跃时空变量任务时存在（标准 JSON Patch 指向 `/事件/虚海纪年任务/进行中/...`） |
-| `[虚海纪年仪]政权·<国名>` | 默认绿灯 `selective`（可切蓝灯） | `bundle.polities[id].text` | 仅现存政权（已覆灭政权不生成活跃条目） |
-| `[虚海纪年仪]人物·<姓名>` | 绿灯 `selective`（自动含全名+简称+关联城邦触发词） | `bundle.characters[id].text` | `enableCharEntries !== false` 时前 18 位重点人物 |
+| `[虚海纪年仪]现世概况与法则` | `after_character_definition (depth:4, order:99700)` 蓝灯 `constant` | `bundle.overview` | 始终存在（有世界书数据时） |
+| `[虚海纪年仪]时空异动与战局` | `after_character_definition (depth:4, order:99701)` 蓝灯 `constant` | `bundle.temporal` | 仅次元战争、正面现身时空人物或高阶异象时存在 |
+| `[mvu_plot][虚海纪年仪]剧情与正文表现协议` | `at_depth (depth:1, role:system, order:1170)` 蓝灯 `constant` | `bundle.mvuPlot` | 仅存在活跃时空任务、`directorCues`、活跃战局/裂隙(`>=2`)/悖论或未播报 `pendingPolityEcho` 时存在（空态 0 Token） |
+| `[mvu_plot][虚海纪年仪]变量更新协议` | `at_depth (depth:1, role:system, order:99997)` 蓝灯 `constant` | `bundle.mvuUpdate` | 与 `mvuPlot` 同条件（显式声明 `OTHER SPECIFIC REQUIREMENTS` 授权隐藏节点 `/事件/虚海纪年任务`，不拼入 `flatFallback`） |
+| `[虚海纪年仪]政权·<国名>` | `after_character_definition` 默认绿灯 `selective`（可切蓝灯） | `bundle.polities[id].text` | 仅现存政权（已覆灭政权不生成活跃条目） |
+| `[虚海纪年仪]人物·<姓名>` | `after_character_definition` 绿灯 `selective`（全名+简称+关联城邦） | `bundle.characters[id].text` | `enableCharEntries !== false` 时前 18 位重点人物 |
 
-> **安全护栏**：世界书模板代码只通过 `window.__aetherChronicleArchive?.()` 读取当前聊天的内存镜像，模板本身不含任何静态剧情数据，切卡或禁用插件时自动返回空字符串。
+> **安全护栏**：世界书模板优先通过 `window.__aetherChronicleArchive?.()` 读取当前聊天的内存镜像；仅当刷新首帧脚本尚未挂载（`typeof window.__aetherChronicleArchive !== "function"`）时才安全回退 `getvar("aether_chronicle.prompt....")`。脚本已就绪但切卡/纯内存/禁用返回 `null` 时直接返回 `""`，绝不误读过期变量。
 
 ---
 
 ## 3. 核心设计红线（维护修改时禁止违背）
 
 1. **零污染与零入侵**：严禁修改聊天记录正文、预设（Preset）、思维链（CoT）或挂载未公开第三方扩展协议；严禁使用原生 `alert/confirm/prompt`、`requestAnimationFrame` 与系统 Emoji（所有图标统一使用 `src/visuals_light.js` 的矢量 SVG）。
-2. **三维防全知隔离**：向正文世界书导出的时空人物内容（`overview`、`temporal`、`mvuPlot`、`characters`）只能包含「角色层」（`characterSetting` / `subjectiveMemory` / `actionGoal` / `observableAnomaly` / `inWorldKnown`）；`normalHistory`、`divergenceCause`、`weakness`、`edge.secret` 与未暴露 `npcUndercurrents` 默认 0 字节写入正文，除非玩家手动点击释出或正文确凿查证。
-3. **文风铁律**：严格保持西幻魔导史诗语境（城邦、议会、王庭、领主、星海、魔导兵器），禁止混入中式古风/武侠/宫廷词汇。
+2. **三维防全知隔离与双层阴谋账本**：向正文世界书导出的时空人物内容（`overview`、`temporal`、`mvuPlot`、`characters`）只能包含「角色层」；`normalHistory`、`divergenceCause`、`weakness`、`edge.secret`、未暴露 `npcUndercurrents`，以及诸国博弈中的未曝光 `polityConspiracies[].hiddenPlot` 与 `diplomacy[].secretAgenda` 均严格 0 字节写入正文，仅公开传闻 `publicRumor` 与现世波及 `spilloverToPlayer` 可进入正文与公报铭牌。
+3. **正统西幻奥术文风铁律**：严格保持西幻魔导史诗语境（政坛与议院、执政厅、皇室、法环评议会、城防卫队、跨国商会、大陆公报、冒险者公会），自动化测试正则拦截一切中式古风/武侠/宫廷词残留。
 4. **多插件生态礼让**：修改世界书过滤或提示词编译时，务必保留 `isOtherPluginEjsEntry()`（过滤外部 EJS 词条防几万字噪声）与 `detectEcosystemYield()`（战斗 / 原卡主线 / 任务助手 100 档终局自动礼让）。
 5. **性能底线**：
    - 云端热更新外壳必须保持「本地缓存 0ms 秒开 + 后台 `Promise.any` 竞速」，禁止改回阻塞式 `Promise.allSettled`；

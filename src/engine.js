@@ -148,9 +148,21 @@ const AETHER_ENGINE_MODULE = (() => {
     return { removedCount: removed.length, removed, keptApi: keepApi };
   }
 
+  function derivePolityStanding(rep) {
+    const n = Number.isFinite(Number(rep)) ? clamp(Math.round(Number(rep)), -100, 100) : 0;
+    if (n <= -60) return "通缉敌视";
+    if (n <= -20) return "警戒盘查";
+    if (n < 20) return "中立旅人";
+    if (n < 50) return "荣誉贵宾";
+    if (n < 80) return "特许盟友";
+    return "执政顾问";
+  }
+
   function sanitizeWorldData(world) {
     if (!world || typeof world !== "object") return world;
-    for (const key of ["relics", "timelineChanges", "temporalAdversaries"]) if (!Array.isArray(world[key])) world[key] = [];
+    for (const key of ["relics", "timelineChanges", "temporalAdversaries", "polityConspiracies"]) if (!Array.isArray(world[key])) world[key] = [];
+    world.polityTurnCursor = Number.isFinite(Number(world.polityTurnCursor)) ? Math.max(0, Math.trunc(Number(world.polityTurnCursor))) : 0;
+    world.pendingPolityEcho ??= null;
     world.autoProgress ||= { turns: 0, lastReply: "" };
     world.dimensionalWar ??= null;
     world.temporalParadox ??= null;
@@ -272,7 +284,9 @@ const AETHER_ENGINE_MODULE = (() => {
       const legacyShift = shifted && !p.lifecycle;
       if (!["active", "reformed", "fallen"].includes(p.lifecycle)) p.lifecycle = shifted ? "reformed" : "active";
       p.fallenYear = p.fallenYear != null && Number.isFinite(+p.fallenYear) ? +p.fallenYear : null;
-      for (const key of ["successorId", "successorName", "fallenNote", "customLore"]) p[key] = String(p[key] || "");
+      for (const key of ["successorId", "successorName", "fallenNote", "customLore", "currentDecree"]) p[key] = String(p[key] || "");
+      p.playerRep = Number.isFinite(Number(p.playerRep)) ? clamp(Math.round(Number(p.playerRep)), -100, 100) : 0;
+      p.playerStanding = derivePolityStanding(p.playerRep);
       p.leaders ||= [];
       p.settlements ||= [];
       if (p.lifecycle === "fallen") {
@@ -569,7 +583,9 @@ const AETHER_ENGINE_MODULE = (() => {
       apiTemperature: 0.35,
       directorCues: [],
       showFloatingSeal: true,
-      showStoryBar: true,
+      showStoryBar: false,
+      inStoryFolio: true,
+      autoPolityDrama: 2, // 诸国自主外交与情报暗战轮转步频（1/2/4 轮，0=仅手动，0 额外 API 请求）
       showApiNotices: true, // 调用 API 与本楼记载完成时在顶部显示轻量实时提示胶囊
       theme: "celestial",
       soundEnabled: false, // 手机端默认静音更省心，可一键开启
@@ -2228,6 +2244,470 @@ const AETHER_ENGINE_MODULE = (() => {
     return { triggered: false, reason: "condition_not_met" };
   }
 
+  // ===== v6.0 全大陆诸国自主外交 · 情报暗战 · 全面战争与玩家涉外互动引擎 =====
+  const GEOPOLITICS_KIND_META = {
+    pact: {
+      family: "同盟与峰会", label: "共同防卫协定", defaultDelta: 16, nextStatus: "ally",
+      powerA: 1, stabilityA: 3, moraleA: 2, powerB: 1, stabilityB: 3, moraleB: 2,
+      fromView: (a, b) => `将「${b.name}」视作战略同盟，愿以联防与奥术资源互通稳固边疆秩序。`,
+      toView: (a, b) => `认可「${a.name}」的盟约价值，正借多边防务协作扩大自身地缘筹码。`,
+      publicStance: (a, b) => `${a.name}与${b.name}互派全权特使签署正式防卫协定，宣布共享边境预警与航道护卫。`,
+      secretAgenda: (a, b) => `两国执政层虽共立盟约，却在暗中争夺联军指挥权与关键魔导补给线的定价权。`
+    },
+    summit: {
+      family: "同盟与峰会", label: "高层外交峰会", defaultDelta: 12, nextStatus: null,
+      powerA: 0, stabilityA: 2, arcanaA: 2, powerB: 0, stabilityB: 2, arcanaB: 2,
+      fromView: (a, b) => `试图借高层会晤拉近与「${b.name}」的关系，在议题设定上争取主动权。`,
+      toView: (a, b) => `对「${a.name}」释放的善意持务实态度，在公开磋商中谨慎试探对方底线。`,
+      publicStance: (a, b) => `${a.name}与${b.name}召开多边外事峰会，就魔导学派交流与边境协防展开会谈。`,
+      secretAgenda: (a, b) => `会场外的闭门密谈远比公开公报激烈，双方都在评估对方的军政虚实。`
+    },
+    trade: {
+      family: "航线通商与魔导垄断", label: "航线通商协定", defaultDelta: 10, nextStatus: null,
+      stabilityA: 2, moraleA: 3, stabilityB: 2, moraleB: 3,
+      fromView: (a, b) => `看重「${b.name}」的港口市场与魔导原料，借免税航线扩充财政收益。`,
+      toView: (a, b) => `欢迎「${a.name}」的跨国商会与货物，同时提防本土行会份额遭到挤压。`,
+      publicStance: (a, b) => `${a.name}与${b.name}签署深水港关税减免协定，联合开放重点商路与晶石配额。`,
+      secretAgenda: (a, b) => `两国大商会正借免税航线暗中摸查对方的仓储储备与军备流向。`
+    },
+    monopoly: {
+      family: "航线通商与魔导垄断", label: "魔导资源竞逐", defaultDelta: -8, nextStatus: null,
+      powerA: 2, arcanaA: 2, stabilityB: -2, moraleB: -1,
+      fromView: (a, b) => `企图掌控核心魔导晶石矿脉与航线定价权，迫使「${b.name}」在贸易上让步。`,
+      toView: (a, b) => `对「${a.name}」的跨国财团扩张深感警觉，已着手联合本土商会构筑反制壁垒。`,
+      publicStance: (a, b) => `${a.name}与${b.name}围绕稀缺魔导晶石与深水港转运权展开激烈商战，市价应声波动。`,
+      secretAgenda: (a, b) => `双方背后均有大型财团游说议院，准备借配额封锁逼迫对手交出关键矿区开采权。`
+    },
+    conspiracy: {
+      family: "情报暗战与内部颠覆", label: "幕后渗透阴谋", defaultDelta: -16, nextStatus: null, isConspiracy: true,
+      stabilityB: -4, moraleB: -3,
+      fromView: (a, b) => `判断正面冲突代价过高，转而以隐蔽情报网与内部派系分化削弱「${b.name}」。`,
+      toView: (a, b) => `察觉境内异动与派系摩擦骤增，对外部势力的渗透高度戒备却暂缺确凿实证。`,
+      publicStance: (a, b) => `双边官方辞令仍维持礼节性克制，但边境治安盘查与港口暗流悄然升温。`,
+      secretAgenda: (a, b) => `${a.name}的情报部门正暗中向${b.name}的反对派与失意旧贵族输送资金与无标军械。`
+    },
+    spy: {
+      family: "情报暗战与内部颠覆", label: "情报渗透与反间", defaultDelta: -14, nextStatus: null, isConspiracy: true,
+      arcanaA: 1, stabilityB: -3,
+      fromView: (a, b) => `持续向「${b.name}」核心城邦安插暗桩，重点窃取魔导防务图与议院表决风向。`,
+      toView: (a, b) => `已收紧城防卫队与秘术审讯网，誓要拔除「${a.name}」安插在境内的眼线。`,
+      publicStance: (a, b) => `两国使团往来明显冷淡，边关频繁传出可疑密使被盘查扣押的消息。`,
+      secretAgenda: (a, b) => `双方秘术情报司正在港口酒馆与商会账房之间展开无声的反间谍绞杀。`
+    },
+    embargo: {
+      family: "外交决裂与贸易禁运", label: "航道封锁与禁运", defaultDelta: -22, nextStatus: "embargo",
+      stabilityA: -1, moraleA: -2, stabilityB: -4, moraleB: -4,
+      fromView: (a, b) => `决意以战略物资禁运与海峡封锁施压，切断「${b.name}」的魔导补给链。`,
+      toView: (a, b) => `公开斥责「${a.name}」的封锁霸权，一边筹谋对等反制，一边默许灰市开辟替代航线。`,
+      publicStance: (a, b) => `${a.name}宣布对${b.name}实施魔导原料与海运禁运，双边关税壁垒骤然升起。`,
+      secretAgenda: (a, b) => `禁运令催生了巨额黑市价差，私掠船与跨国走私财团正借机牟取暴利。`
+    },
+    rupture: {
+      family: "外交决裂与贸易禁运", label: "使团撤离与断交", defaultDelta: -26, nextStatus: "embargo",
+      stabilityA: -2, stabilityB: -3, moraleB: -3,
+      fromView: (a, b) => `认定与「${b.name}」的政治互信已彻底破产，召回大使以示强硬姿态。`,
+      toView: (a, b) => `针锋相对驱逐「${a.name}」驻节使团，全面进入战备警戒与边境封控。`,
+      publicStance: (a, b) => `${a.name}与${b.name}宣布中止常规外交往来，各自召回常驻使节并提高边防戒备。`,
+      secretAgenda: (a, b) => `两国鹰派势力借断交危机大举扩充军费预算，边境驻军已悄然前压。`
+    },
+    skirmish: {
+      family: "边境冲突与佣兵代理战", label: "边境武装摩擦", defaultDelta: -24, nextStatus: null,
+      powerA: -1, stabilityA: -2, powerB: -2, stabilityB: -3, moraleB: -2,
+      fromView: (a, b) => `以有限边境交火试探「${b.name}」的防线响应速度与奥术炮火储备。`,
+      toView: (a, b) => `怒斥「${a.name}」蓄意挑衅，已下令边疆骑士团与城防军进入实弹戒备。`,
+      publicStance: (a, b) => `${a.name}与${b.name}在争议边疆爆发短促交火，双方互相指责对方越界挑衅。`,
+      secretAgenda: (a, b) => `前线指挥官正测试新型魔导武装的实战效能，随时准备借擦枪走火扩大战果。`
+    },
+    proxy: {
+      family: "边境冲突与佣兵代理战", label: "佣兵代理冲突", defaultDelta: -20, nextStatus: null, isConspiracy: true,
+      powerB: -2, stabilityB: -4,
+      fromView: (a, b) => `不愿直接背负宣战骂名，暗中雇佣战团与私掠舰队消耗「${b.name}」的边疆防务。`,
+      toView: (a, b) => `面对突如其来的高装备雇佣战团袭扰疲于奔命，高度怀疑幕后金主正是「${a.name}」。`,
+      publicStance: (a, b) => `争议航道与边境商路频遭精锐雇佣战团与私掠舰队袭扰，当地冒险者公会挂出紧急护航悬赏。`,
+      secretAgenda: (a, b) => `袭扰舰队与战团所持的新式魔导军械实由${a.name}秘密经由离岸商会转手供应。`
+    },
+    war: {
+      family: "全面宣战与停战条约", label: "全面战争爆发", defaultDelta: -38, nextStatus: "war",
+      powerA: -3, stabilityA: -4, moraleA: -3, powerB: -4, stabilityB: -5, moraleB: -4,
+      fromView: (a, b) => `已将「${b.name}」列为头号死敌并发布全国动员令，决心以铁血重划大陆势力版图。`,
+      toView: (a, b) => `视「${a.name}」的宣战为生死存亡之战，举国动员骑士团与法环军团死守要塞并筹谋反攻。`,
+      publicStance: (a, b) => `${a.name}与${b.name}正式互下宣战布告，主力军团与浮空魔导舰队已在前线全面交火。`,
+      secretAgenda: (a, b) => `双方最高统帅部都在秘密联络中立强权，企图以战后领土承诺换取第三方介入或切断敌方外援。`
+    },
+    treaty: {
+      family: "全面宣战与停战条约", label: "停战与和约谈判", defaultDelta: 32, nextStatus: "neutral",
+      stabilityA: 4, moraleA: 4, stabilityB: 4, moraleB: 4,
+      fromView: (a, b) => `权衡长期消耗成本后决定与「${b.name}」缔结停战协定，借喘息期重整国库与军备。`,
+      toView: (a, b) => `接受与「${a.name}」的停战条约以止损休养，但仍对边境暗流保持高度警觉。`,
+      publicStance: (a, b) => `${a.name}与${b.name}在中立城邦签署停战和约，双方撤回前线主力并逐步恢复商旅通行。`,
+      secretAgenda: (a, b) => `和约条款中暗藏多项未决领土与关税附件，两国都在暗中为下一轮博弈积蓄力量。`
+    }
+  };
+
+  function tensionStageLabel(tension) {
+    const abs = Math.abs(Number(tension) || 0);
+    if (abs >= 75) return "决断";
+    if (abs >= 45) return "升级";
+    if (abs >= 20) return "试探";
+    return "酝酿";
+  }
+
+  function pickAutonomousPolityFocus(world, opts = {}) {
+    const pols = activePolities(world);
+    const cursor = Number.isFinite(Number(world?.polityTurnCursor)) ? Math.max(0, Math.trunc(Number(world.polityTurnCursor))) : 0;
+    if (pols.length < 2) return { pairs: [], focusText: "", cursor };
+    const recent = String(opts.recentText || "");
+    const maxPairs = clamp(Number(opts.maxPairs) || 2, 1, 3);
+    const isMentioned = p => {
+      if (!recent) return false;
+      const kws = [p.name, p.originalName, ...(p.locations || []), ...(p.settlements || []).map(s => s?.name)].filter(k => typeof k === "string" && k.trim().length >= 2);
+      return kws.some(k => recent.includes(k.trim()));
+    };
+    const unmentioned = pols.filter(p => !isMentioned(p));
+    const pool = unmentioned.length >= 2 ? unmentioned : [...unmentioned, ...pols.filter(p => !unmentioned.includes(p))];
+    const dips = activeDiplomacy(world);
+    const conspiracies = Array.isArray(world.polityConspiracies) ? world.polityConspiracies : [];
+    const usedIds = new Set();
+    const pairs = [];
+
+    for (let slot = 0; slot < maxPairs && usedIds.size + 1 < pool.length; slot++) {
+      let a = null;
+      for (let off = 0; off < pool.length; off++) {
+        const cand = pool[(cursor + slot * 2 + off) % pool.length];
+        if (cand && !usedIds.has(cand.id)) { a = cand; break; }
+      }
+      if (!a) break;
+      const candidatesB = pool.filter(p => p.id !== a.id && !usedIds.has(p.id));
+      if (!candidatesB.length) break;
+      // 优先结合现有外交张力（正在交战、禁运、有活跃阴谋或强同盟的对手）
+      let b = null;
+      let bestScore = -1;
+      for (let i = 0; i < candidatesB.length; i++) {
+        const cand = candidatesB[i];
+        const dip = dips.find(d => (d.fromId === a.id && d.toId === cand.id) || (d.fromId === cand.id && d.toId === a.id));
+        const activeConsp = conspiracies.find(c => c && c.status !== "resolved" && ((c.fromId === a.id && c.toId === cand.id) || (c.fromId === cand.id && c.toId === a.id)));
+        const t = Number.isFinite(Number(dip?.tension)) ? Math.abs(Number(dip.tension)) : 0;
+        let sc = (activeConsp ? 60 : 0) + (dip?.status === "war" ? 50 : dip?.status === "embargo" ? 40 : dip?.status === "ally" ? 25 : 0) + Math.round(t / 3);
+        if (i === (cursor + slot) % candidatesB.length) sc += 12;
+        if (sc > bestScore) { bestScore = sc; b = cand; }
+      }
+      if (!b) b = candidatesB[0];
+      usedIds.add(a.id);
+      usedIds.add(b.id);
+      const dip = dips.find(d => (d.fromId === a.id && d.toId === b.id) || (d.fromId === b.id && d.toId === a.id));
+      const tension = Number.isFinite(Number(dip?.tension)) ? Number(dip.tension) : (dip?.status === "war" ? -85 : dip?.status === "embargo" ? -50 : dip?.status === "ally" ? 60 : 0);
+      const activeConspiracy = conspiracies.find(c => c && c.status !== "resolved" && ((c.fromId === a.id && c.toId === b.id) || (c.fromId === b.id && c.toId === a.id))) || null;
+      pairs.push({
+        fromId: a.id, fromName: a.name,
+        toId: b.id, toName: b.name,
+        status: dip?.status || "neutral",
+        tension,
+        stage: tensionStageLabel(tension),
+        label: dip?.label || "审慎观望",
+        leadersA: (a.leaders || []).map(l => `${l.name}(${l.title || "执政者"})`).join("、") || "执政议会",
+        leadersB: (b.leaders || []).map(l => `${l.name}(${l.title || "执政者"})`).join("、") || "执政议会",
+        activeConspiracy
+      });
+    }
+
+    if (opts.advanceCursor && pairs.length) {
+      world.polityTurnCursor = (cursor + pairs.length) % pols.length;
+    }
+
+    const focusText = pairs.length ? [
+      "--- 本轮诸国自主博弈焦点势力对（优先轮转近期正文未直接描写的存活政权，0 额外请求同步推演）---",
+      ...pairs.map((pr, idx) => {
+        const conspLine = pr.activeConspiracy
+          ? `｜后台在研阴谋(第${pr.activeConspiracy.stage}/3阶段·${pr.activeConspiracy.stageLabel}，严禁提前泄露给公开传闻)：${clipClean(pr.activeConspiracy.hiddenPlot || pr.activeConspiracy.headline, 90)}`
+          : "";
+        return `${idx + 1}. ${pr.fromId}(${pr.fromName}·执政:${pr.leadersA}) <-> ${pr.toId}(${pr.toName}·执政:${pr.leadersB})｜当前外交:${pr.status}(${pr.label})｜张力:${pr.tension}（${pr.stage}）${conspLine}`;
+      })
+    ].join("\n") : "";
+
+    return { pairs, focusText, cursor: world.polityTurnCursor || 0 };
+  }
+
+  function detectResidentPolity(world, locationOverride = "") {
+    const pols = activePolities(world);
+    if (!pols.length) return null;
+    const loc = String(locationOverride || world.currentLocation || "").trim();
+    const hit = resolveActiveSettlement(world, loc);
+    if (hit?.polity && hit.polity.lifecycle !== "fallen") {
+      const p = hit.polity;
+      const rep = Number.isFinite(Number(p.playerRep)) ? clamp(Math.round(Number(p.playerRep)), -100, 100) : 0;
+      const standing = p.playerStanding || derivePolityStanding(rep);
+      return { polity: p, settlement: hit.settlement || null, exact: Boolean(hit.exact), rep, standing };
+    }
+    if (loc) {
+      const byName = pols.find(p => {
+        const aliases = Array.isArray(p.aliases) ? p.aliases : String(p.aliases || "").split(/[,，、]/);
+        return [p.name, p.originalName, ...(p.locations || []), ...aliases]
+          .filter(k => typeof k === "string" && k.trim().length >= 2)
+          .some(k => loc.includes(k.trim()));
+      });
+      if (byName) {
+        const rep = Number.isFinite(Number(byName.playerRep)) ? clamp(Math.round(Number(byName.playerRep)), -100, 100) : 0;
+        return { polity: byName, settlement: byName.settlements?.[0] || null, exact: true, rep, standing: byName.playerStanding || derivePolityStanding(rep) };
+      }
+    }
+    const fallback = pols[0];
+    const rep = Number.isFinite(Number(fallback.playerRep)) ? clamp(Math.round(Number(fallback.playerRep)), -100, 100) : 0;
+    return { polity: fallback, settlement: fallback.settlements?.[0] || null, exact: false, rep, standing: fallback.playerStanding || derivePolityStanding(rep) };
+  }
+
+  function interactWithPolity(world, polityId, actionKey, customNote = "") {
+    const pols = activePolities(world);
+    const pol = (polityId && pols.find(p => p.id === polityId || p.name === polityId)) || detectResidentPolity(world)?.polity;
+    if (!pol) return { ok: false, error: "未找到目标存活政权。" };
+    const standing = pol.playerStanding || derivePolityStanding(pol.playerRep);
+    const decreePart = pol.currentDecree ? `（当期法案/契机：${clipClean(pol.currentDecree, 60)}）` : "";
+    const notePart = String(customNote || "").trim() ? `；附加意图：${clipClean(customNote, 80)}` : "";
+    const leaderName = pol.leaders?.[0]?.name || "执政代表";
+
+    const specs = {
+      inquire: {
+        label: "打听政局动向",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟在当地冒险者公会、港口酒馆或跨国商会打听${pol.name}近期政局动向、物价风声与周边强权外交传闻${decreePart}${notePart}。请借当地见闻自然展开并酌情附带大陆外交公报。`,
+        draft: `我打算去当地的冒险者公会和港口酒馆转转，顺便向相熟的商会掌柜打听一下「${pol.name}」近期的政局风声、法案动向以及大陆各方的外交消息。${customNote ? "（" + customNote + "）" : ""}`
+      },
+      assist: {
+        label: "承接官方委托",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟响应${pol.name}市政厅、议院或法环分部的官方悬赏与当期法案${decreePart}${notePart}，以实际功绩换取官方信赖与声望提升。`,
+        draft: `我前往「${pol.name}」当地的市政厅与公会告示板，查看近期颁布的法案与官方委托，打算承接一项能展现诚意与实力的正式任务。${customNote ? "（" + customNote + "）" : ""}`
+      },
+      negotiate: {
+        label: "外交游说斡旋",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟借已结识的当地贵族、议员或执政代表（如${leaderName}一系）递话交涉，围绕「${pol.name}」的对外立场或争议议题展开外交游说与斡旋${decreePart}${notePart}。`,
+        draft: `我整理好手中的筹码与信息，托人向「${pol.name}」的执政代表递出拜帖，希望能围绕近期的双边局势与合作条件进行一次正式游说与斡旋。${customNote ? "（" + customNote + "）" : ""}`
+      },
+      disrupt: {
+        label: "情报渗透搅局",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟暗中追查「${pol.name}」境内的可疑暗桩、散布试探性风声或介入其双边暗战博弈${decreePart}${notePart}。注意严守角色视角，仅呈现现场查获的真实线索。`,
+        draft: `我换上一身不起眼的旅人装束，准备沿着港口灰市与消息灵通的酒馆暗线，悄然追查「${pol.name}」近期局势背后的可疑暗桩与隐秘交易。${customNote ? "（" + customNote + "）" : ""}`
+      },
+      trade: {
+        label: "申请特许通商",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟围绕紧俏魔导晶石、稀缺炼金素材与航线配额，向「${pol.name}」的跨国商会或港务执政官申请特许通商许可${decreePart}${notePart}。`,
+        draft: `我带上礼单与商路情报，前往「${pol.name}」的港务执政厅与跨国商会驻地，准备洽谈魔导物资与稀缺航线的特许通商配额。${customNote ? "（" + customNote + "）" : ""}`
+      }
+    };
+    const spec = specs[actionKey];
+    if (!spec) return { ok: false, error: `不支持的涉外行动类型：${actionKey}` };
+
+    world.directorCues ||= [];
+    const cue = {
+      id: uid("cue"),
+      text: spec.cue,
+      once: true,
+      kind: "polity_action",
+      polityId: pol.id,
+      actionKey
+    };
+    world.directorCues = world.directorCues.filter(c => !(c && c.kind === "polity_action" && c.polityId === pol.id && c.actionKey === actionKey));
+    world.directorCues.unshift(cue);
+    if (world.directorCues.length > 8) world.directorCues = world.directorCues.slice(0, 8);
+    world.updatedAt = Date.now();
+
+    return {
+      ok: true,
+      polity: pol,
+      cue,
+      draftText: spec.draft,
+      summary: `已为「${pol.name}」挂载涉外行动线索：${spec.label}`
+    };
+  }
+
+  function applyAutonomousGeopolitics(world, rawItems = [], rawStandings = []) {
+    const pols = activePolities(world);
+    const items = Array.isArray(rawItems) ? rawItems.filter(x => x && typeof x === "object") : [];
+    const standings = Array.isArray(rawStandings) ? rawStandings.filter(x => x && typeof x === "object") : [];
+    world.diplomacy ||= [];
+    world.polityConspiracies ||= [];
+    let geoCount = 0;
+    let standingCount = 0;
+    let latestEcho = null;
+
+    for (const item of items.slice(0, 3)) {
+      const a = pols.find(p => p.id === item.fromId || p.name === item.fromId);
+      const b = pols.find(p => p.id === item.toId || p.name === item.toId);
+      if (!a || !b || a.id === b.id) continue;
+      const kind = Object.hasOwn(GEOPOLITICS_KIND_META, item.kind) ? item.kind : "summit";
+      const meta = GEOPOLITICS_KIND_META[kind];
+      const headline = clipClean(String(item.headline || `${a.name}与${b.name}展开${meta.label}`).trim(), 70);
+      const publicRumor = clipClean(String(item.publicRumor || headline).trim(), 180);
+      const hiddenPlot = clipClean(String(item.hiddenPlot || "").trim(), 240);
+      const spillover = clipClean(String(item.spilloverToPlayer || "").trim(), 180);
+      const delta = Number.isFinite(Number(item.tensionDelta)) ? clamp(Math.round(Number(item.tensionDelta)), -45, 45) : meta.defaultDelta;
+
+      let dip = world.diplomacy.find(d => (d.fromId === a.id && d.toId === b.id) || (d.fromId === b.id && d.toId === a.id));
+      const baseTension = Number.isFinite(Number(dip?.tension))
+        ? Number(dip.tension)
+        : (dip?.status === "war" ? -85 : dip?.status === "embargo" ? -50 : dip?.status === "ally" ? 60 : 0);
+      const nextTension = clamp(baseTension + delta, -100, 100);
+      let nextStatus = dip?.status || "neutral";
+      if (kind === "war" || nextTension <= -75) nextStatus = "war";
+      else if (kind === "treaty") nextStatus = "neutral";
+      else if (meta.nextStatus === "embargo" || (nextTension <= -45 && nextStatus !== "war")) nextStatus = "embargo";
+      else if (meta.nextStatus === "ally" || ((kind === "summit" || kind === "trade") && nextTension >= 50)) nextStatus = "ally";
+
+      const explicitFromView = clipClean(String(item.fromView || "").trim(), 120);
+      const explicitToView = clipClean(String(item.toView || "").trim(), 120);
+      const explicitPublicStance = clipClean(String(item.publicStance || "").trim(), 140);
+      const explicitSecretAgenda = clipClean(String(item.secretAgenda || hiddenPlot || "").trim(), 160);
+      const histLine = `${world.currentDateLabel || `复兴纪元 ${world.currentYear || 488} 年`}，${publicRumor}`;
+
+      if (dip) {
+        const sameDir = dip.fromId === a.id;
+        const fromKey = sameDir ? "fromView" : "toView";
+        const toKey = sameDir ? "toView" : "fromView";
+        dip.status = nextStatus;
+        dip.tension = nextTension;
+        dip.stage = tensionStageLabel(nextTension);
+        dip.label = clipClean(headline, 24) || meta.label;
+        if (explicitFromView || !String(dip[fromKey] || "").trim()) dip[fromKey] = explicitFromView || meta.fromView(a, b);
+        if (explicitToView || !String(dip[toKey] || "").trim()) dip[toKey] = explicitToView || meta.toView(a, b);
+        if (explicitPublicStance || !String(dip.publicStance || "").trim()) dip.publicStance = explicitPublicStance || meta.publicStance(a, b);
+        if (explicitSecretAgenda || !String(dip.secretAgenda || "").trim()) dip.secretAgenda = explicitSecretAgenda || meta.secretAgenda(a, b);
+        dip.historyNote = histLine;
+      } else {
+        dip = {
+          id: uid("dip"),
+          fromId: a.id,
+          toId: b.id,
+          status: nextStatus,
+          tension: nextTension,
+          stage: tensionStageLabel(nextTension),
+          label: clipClean(headline, 24) || meta.label,
+          fromView: explicitFromView || meta.fromView(a, b),
+          toView: explicitToView || meta.toView(a, b),
+          publicStance: explicitPublicStance || meta.publicStance(a, b),
+          secretAgenda: explicitSecretAgenda || meta.secretAgenda(a, b),
+          historyNote: histLine
+        };
+        world.diplomacy.push(dip);
+      }
+
+      // 联动两国四维态势与公开国史（严禁把 hiddenPlot / secretAgenda 写入公开国史与街头风貌！）
+      for (const [pol, suffix] of [[a, "A"], [b, "B"]]) {
+        for (const stat of ["power", "stability", "arcana", "morale"]) {
+          const dVal = meta[stat + suffix];
+          if (Number.isFinite(dVal) && dVal !== 0) pol[stat] = clamp((pol[stat] ?? 60) + dVal, 5, 99);
+        }
+        pol.ambientFacets = [publicRumor].concat((pol.ambientFacets || []).filter(x => x !== publicRumor).slice(0, 1));
+        pol.changed = true;
+        appendPolityHistory(world, pol.id, `${headline}：${publicRumor}`);
+      }
+
+      // 双层防全知阴谋账本：publicRumor（公开传闻）vs hiddenPlot（机密黑幕，3阶段演进）
+      if (meta.isConspiracy || hiddenPlot) {
+        const existing = world.polityConspiracies.find(c =>
+          c && c.status !== "resolved" && ((c.fromId === a.id && c.toId === b.id) || (c.fromId === b.id && c.toId === a.id))
+        );
+        const stageLabels = ["潜伏", "发酵", "全面引爆"];
+        if (existing) {
+          const nextStage = clamp(Math.max((existing.stage || 1) + 1, Number(item.conspiracyStage) || 1), 1, 3);
+          existing.stage = nextStage;
+          existing.stageLabel = stageLabels[nextStage - 1];
+          existing.headline = headline;
+          existing.publicRumor = publicRumor;
+          if (hiddenPlot) existing.hiddenPlot = hiddenPlot;
+          if (spillover) existing.spilloverToPlayer = spillover;
+          existing.exposed = nextStage >= 3;
+          existing.status = nextStage >= 3 ? "detonated" : "active";
+          existing.updatedAt = Date.now();
+          if (nextStage >= 3) {
+            dip.tension = clamp((dip.tension || 0) - 25, -100, 100);
+            if (dip.tension <= -75) dip.status = "war";
+          }
+        } else {
+          const initStage = clamp(Number(item.conspiracyStage) || 1, 1, 3);
+          world.polityConspiracies.push({
+            id: uid("consp"),
+            fromId: a.id, fromName: a.name,
+            toId: b.id, toName: b.name,
+            kind,
+            headline,
+            publicRumor,
+            hiddenPlot: hiddenPlot || secretAgenda,
+            stage: initStage,
+            stageLabel: stageLabels[initStage - 1],
+            exposed: initStage >= 3,
+            status: initStage >= 3 ? "detonated" : "active",
+            spilloverToPlayer: spillover,
+            createdAt: world.currentDateLabel || `复兴纪元 ${world.currentYear || 488} 年`,
+            updatedAt: Date.now()
+          });
+          if (world.polityConspiracies.length > 16) world.polityConspiracies = world.polityConspiracies.slice(-16);
+        }
+      }
+
+      // 写入仅含公开信息的现世波及公报（绝不携带 hiddenPlot / secretAgenda！）
+      latestEcho = {
+        id: uid("echo"),
+        polityId: a.id,
+        polityName: a.name,
+        partnerId: b.id,
+        partnerName: b.name,
+        kind,
+        family: meta.family,
+        headline,
+        publicRumor,
+        spilloverToPlayer: spillover || `远方「${a.name}」与「${b.name}」的${meta.label}正通过跨国商会与冒险者公会传遍大陆，各地魔导物资行情与护航委托随之波动。`,
+        standingNote: "",
+        createdAt: world.currentDateLabel || `复兴纪元 ${world.currentYear || 488} 年`
+      };
+      geoCount++;
+    }
+
+    if (geoCount > 0 && pols.length > 0) {
+      world.polityTurnCursor = ((Number(world.polityTurnCursor) || 0) + geoCount) % pols.length;
+    }
+
+    // 处理玩家在各国的声望与法案更新
+    const standingNotes = [];
+    for (const su of standings.slice(0, 6)) {
+      const pol = pols.find(p => p.id === su.polityId || p.name === su.polityId);
+      if (!pol) continue;
+      const oldStanding = pol.playerStanding || derivePolityStanding(pol.playerRep);
+      const repDelta = Number.isFinite(Number(su.repDelta)) ? clamp(Math.round(Number(su.repDelta)), -30, 30) : 0;
+      const nextRep = clamp((Number(pol.playerRep) || 0) + repDelta, -100, 100);
+      const nextStanding = derivePolityStanding(nextRep);
+      const decree = clipClean(String(su.currentDecree || "").trim(), 120);
+      if (!repDelta && !decree) continue;
+      pol.playerRep = nextRep;
+      pol.playerStanding = nextStanding;
+      if (decree) pol.currentDecree = decree;
+      pol.changed = true;
+      if (nextStanding !== oldStanding) {
+        standingNotes.push(`你在「${pol.name}」的声望阶位已由【${oldStanding}】变为【${nextStanding}】${su.reason ? "（" + clipClean(su.reason, 40) + "）" : ""}`);
+      }
+      standingCount++;
+    }
+
+    if (latestEcho) {
+      if (standingNotes.length) latestEcho.standingNote = standingNotes.join("；");
+      world.pendingPolityEcho = latestEcho;
+    } else if (standingNotes.length) {
+      const firstPol = pols.find(p => p.id === standings[0]?.polityId || p.name === standings[0]?.polityId) || pols[0];
+      world.pendingPolityEcho = {
+        id: uid("echo"),
+        polityId: firstPol?.id || "",
+        polityName: firstPol?.name || "大陆政局",
+        partnerId: "",
+        partnerName: "",
+        kind: "standing",
+        family: "声望跨阶",
+        headline: `${firstPol?.name || "当地"}声望阶位变动`,
+        publicRumor: standingNotes.join("；"),
+        spilloverToPlayer: standingNotes.join("；"),
+        standingNote: standingNotes.join("；"),
+        createdAt: world.currentDateLabel || `复兴纪元 ${world.currentYear || 488} 年`
+      };
+    }
+
+    return { geoCount, standingCount };
+  }
+
   function buildArchivePrompts(world, sources, options = {}) {
     const forceFull = Boolean(options.fullRebuild);
     const initial = forceFull || !world.archiveInitialized || !!sources.pasted;
@@ -2237,6 +2717,16 @@ const AETHER_ENGINE_MODULE = (() => {
     const activeAdvs = (world.temporalAdversaries || []).filter(a => a && a.status === "active").map(a => normalizeTemporalFigure(world, a));
     const yieldState = options.yieldState || null;
     const wantDrama = options.turnDrama !== false && !yieldState?.shouldQuietDrama;
+    const dramaStep = options.autoPolityDrama === false ? 0 : (options.autoPolityDrama === true ? 1 : (Number.isFinite(Number(options.autoPolityDrama)) ? Math.max(0, Math.trunc(Number(options.autoPolityDrama))) : 2));
+    const polityDue = !initial && dramaStep > 0 && !yieldState?.shouldQuietDrama && (
+      options.forcePolityDrama === true ||
+      dramaStep === 1 ||
+      ((Number(world.autoProgress?.turns || 0) + 1) % dramaStep === 0) ||
+      Number(options.calendarDaysAdvanced || 0) >= 2
+    );
+    const polityFocus = polityDue ? pickAutonomousPolityFocus(world, { recentText: sources.recent || "", maxPairs: 2 }) : { pairs: [], focusText: "" };
+    const wantAutoPolity = polityDue && polityFocus.pairs.length > 0;
+    const residentPol = wantAutoPolity ? detectResidentPolity(world) : null;
     const organicRoll = initial ? { triggered: false } : (options.organicRoll || rollOrganicTemporalEvent(world, options));
     const canBrewOrganic = Boolean(organicRoll?.triggered);
     const canBrewAllyCounter = organicRoll?.pool === "ally_counter";
@@ -2254,9 +2744,10 @@ const AETHER_ENGINE_MODULE = (() => {
       "- 若某个原典国家（如精灵王庭等）已在剧情中灭亡、瓦解、被推翻或被新政权取代，**必须**为旧国家输出 `{\"id\":\"旧国id\",\"lifecycle\":\"fallen\",\"successorName\":\"新国名\",\"transferSettlementsTo\":\"新国id\",\"fallenNote\":\"覆灭经过\"}`，并另起一项为新政权建档；严禁继续把已灭亡国家当作现存国家写进 `nationLogs`！",
       "事件 parentIds 引用已有节点 ID，polityIds 仅列受影响国家。补齐本轮出场人物 characterUpdates 与非对称双向态度 relations，尊重器灵人格。禁止从好感数字虚构关系。仅更新有依据的城邦与领主，写清地方暗流、国史和任务进度。",
       wantDrama ? "按人设演化一条有因果依据的幕后暗流。" : "本次不要新增幕后暗流。",
+      wantAutoPolity ? "【诸国自主地缘博弈（0额外请求）】针对下方焦点势力对，基于各国执政领袖性格、地缘利益与外交张力，自主推演 1~2 项真实发生的西幻地缘动态（同盟峰会/航线通商与魔导垄断/情报渗透阴谋/贸易禁运决裂/佣兵代理冲突/全面战争或和约）；严守双层防全知——publicRumor 与 spilloverToPlayer 只写港口/公会可见的公开传闻与现世波及，hiddenPlot 与 secretAgenda 锁在后台账本，并同步写出双边不对等的 fromView 与 toView。" : "",
       yieldState?.synergy?.archiveGuide ? `【生态分工与宏观协同】${yieldState.synergy.archiveGuide}` : "",
       "以下字段可省略。evidence 必须逐字摘录本轮正文单句，禁止把设想、未遂、旧战史或玩家指令当成战果。仅确定易主时填 lord。战时使用原 warId，战术 action 只填已完成的行动，结局 outcome 仅在确已封隙凯旋、双界共存、战区沦陷时三选一。时空变迁仅在后果已落定时 settle。位面时间为当地日数。交汇增减每次不超过25。",
-      '{"eraName":"时代名","divergenceTotal":35,"events":[{"year":488,"month":6,"day":14,"dateLabel":"复兴纪元 488 年 · 6月14日","title":"事件标题","parentIds":["既有节点id"],"polityIds":["受影响政权id"],"level":"地域级|大陆级|位面级","planeId":"astaria","loreAnchor":"80-200字原典背景","summary":"280-600字充实饱满的纪传体事件详述（写清前因、人物交锋、转折细节与最终定局）","aftermath":"100-240字朝堂震荡与民间格局余波"}],',
+      '{"eraName":"时代名","divergenceTotal":35,"events":[{"year":488,"month":6,"day":14,"dateLabel":"复兴纪元 488 年 · 6月14日","title":"事件标题","parentIds":["既有节点id"],"polityIds":["受影响政权id"],"level":"地域级|大陆级|位面级","planeId":"astaria","loreAnchor":"80-200字原典背景","summary":"280-600字充实饱满的纪传体事件详述（写清前因、人物交锋、转折细节与最终定局）","aftermath":"100-240字政坛震荡与民间格局余波"}],',
       '"settlementUpdates":[{"polityId":"政权id","settlementId":"城邦id","rumor":"地方暗流","status":"局势","lord":"新领主","lordTitle":"头衔","house":"家族","evidence":"易主的正文原句","orderDelta":0,"garrisonDelta":0,"prosperityDelta":0}],',
       '"riftProgress":{"planeId":"位面id","delta":0,"evidence":"原句"},"warProgress":{"warId":"当前战争id","action":"guard|raid|parley|retreat","outcome":"victory|fusion|defeat","evidence":"原句"},',
       '"temporalProgress":{"id":"当前异动id","action":"settle","evidence":"原句"},"planeTravel":{"action":"enter|return","planeId":"位面id","localDays":0,"evidence":"原句"},',
@@ -2268,6 +2759,7 @@ const AETHER_ENGINE_MODULE = (() => {
       '"nationStories":[{"polityId":"政权id","characterName":"人物名或主角","roleTag":"如缔造者/通缉犯/忠臣","title":"≤36字家国故事标题","story":"180-400字该个人与该国家的真实纠葛","impact":"≤140字现实影响"}],',
       '"undercurrent":{"charNames":["人物A","人物B"],"title":"≤36字背着主角的私下互动标题","detail":"160-360字NPC私下密谈/交易/争执/吃醋经过","cueHint":"≤110字下幕可自然露出的蛛丝马迹"},',
       '"questProgress":[{"id":"活跃任务线id","action":"advance|complete","note":"本轮达成的剧情进展"}]'
+        + (wantAutoPolity ? ', "autonomousGeopolitics":[{"fromId":"政权A的id","toId":"政权B的id","kind":"pact|summit|trade|monopoly|conspiracy|spy|embargo|rupture|skirmish|proxy|war|treaty","headline":"≤40字大陆地缘动态标题","publicRumor":"≤120字港口/公会可见的公开传闻（严禁泄露幕后黑手与机密黑幕）","hiddenPlot":"≤150字机密黑幕与真实图谋（仅存后台账本，conspiracy/spy/proxy必填）","conspiracyStage":1,"tensionDelta":-15,"spilloverToPlayer":"≤110字传抵主角所在地的现世波及（物价、委托或同伴来信）","publicStance":"≤80字双边台面姿态","secretAgenda":"≤90字双边暗中盘算","fromView":"≤70字A对B的不对等算计","toView":"≤70字B对A的不对等算计"}], "polityStandingUpdates":[{"polityId":"政权id","repDelta":5,"reason":"≤40字声望变动依据","currentDecree":"≤70字该国当期法案或官方委托契机"}]' : '')
         + (activeAdvs.length ? ', "adversaryIntelUpdates":[{"id":"强敌id或姓名","stage":"rumor|engaged（若本回合正文已正式照面交锋则填engaged）","newKnown":["本回合正文中现世众人亲眼目睹或亲耳听到的新线索"],"revealOrigin":false,"revealWeakness":false}]' : '')
         + (canDetectStoryTemporal ? ', "storyTemporalTask":null /* 仅当本轮正文已明确主动写出「尚未登记在活跃时空任务中的」来自过去/未来时间线的角色、穿越者、破封古强者、或跨时代隔空信物/残图传讯时填写（普通本土角色务必保持 null！）：{"origin":"past|future","stance":"hostile|ally|neutral","presenceMode":"echo|proxy|manifest（正文已正面照面填manifest，仅传讯/信物/风声填echo，暗线代理填proxy）","futureYear":null,"name":"正文角色名","polityId":"政权id","race":"种族","tier":"阶位","evidence":"必须逐字摘录本轮正文中证明其跨时代身份或隔空传讯的原句","rumorHook":"≤70字风声或信物引子","characterSetting":"80-160字角色层设定","subjectiveMemory":"80-150字内在执念","actionGoal":"60-120字当前动向","observableAnomaly":"50-100字外在异象","normalHistory":"后台原史/原未来","divergenceCause":"后台独立因果","weakness":"后台破绽或条件"} */' : '')
         + (canBrewOrganic ? (() => {
@@ -2284,6 +2776,8 @@ const AETHER_ENGINE_MODULE = (() => {
     const userPrompt = [
       `现世 ${world.currentDateLabel} · ${world.currentEraName} · ${world.currentLocation} · Δ${world.divergencePct}%`,
       "--- 当前诸国完整设定与现任领导人卷宗（每次同步必读，严禁张冠李戴领导人）---\n" + buildPolityLoreDossier(world),
+      wantAutoPolity ? polityFocus.focusText : "",
+      residentPol ? `主角当前所在国参考：${residentPol.polity.id}(${residentPol.polity.name})｜声望:${residentPol.rep}（${residentPol.standing}）${residentPol.polity.currentDecree ? "｜当期法案:" + residentPol.polity.currentDecree : ""}` : "",
       buildLivingTruthContext(world, options.recentText ?? sources.recent, "", sources.recent),
       "列传 " + Object.values(world.characters).sort((a,b) => Number(!!b.present) - Number(!!a.present)).slice(0, 30).map(c => `${c.name}(${c.currentHistoricalTitle}/${c.relationToPlayer}·${c.present ? "在场" : "离场"}·${shortText(c.objectiveProfile || c.mvuImpression, 70)})`).join("、").slice(0, 3600),
       "当轮城邦 " + activePolities(world).flatMap(p => (p.settlements || []).filter(s => s.warZone || s.id === activeCity || [s.name, s.lord].some(k => k && (world.currentLocation + sources.recent).includes(k)))
@@ -2524,6 +3018,8 @@ const AETHER_ENGINE_MODULE = (() => {
     const yieldState = context.yieldState || null;
     const undercurrents = (context.turnDrama === false || yieldState?.shouldQuietDrama) ? [] : parsed.undercurrent?.title ? [parsed.undercurrent] : list(parsed.undercurrents);
     const questProgress = list(parsed.questProgress).filter((q,i,arr) => q.id && arr.findIndex(x => x.id === q.id) === i && (q.action === "advance" || q.action === "complete"));
+    const autonomousGeopolitics = list(parsed.autonomousGeopolitics).filter(g => g.fromId && g.toId);
+    const polityStandingUpdates = list(parsed.polityStandingUpdates).filter(s => s.polityId);
     const advIntelUpdates = list(parsed.adversaryIntelUpdates);
     const storyTemporalTask = parsed.storyTemporalTask && typeof parsed.storyTemporalTask === "object" && parsed.storyTemporalTask.name ? parsed.storyTemporalTask : null;
     const organicRumor = parsed.organicRumor && typeof parsed.organicRumor === "object" && parsed.organicRumor.name ? parsed.organicRumor : null;
@@ -2534,7 +3030,7 @@ const AETHER_ENGINE_MODULE = (() => {
       known.add(title);
       return true;
     }).slice(0, 20);
-    if (!events.length && !polityChanges.length && !nationLogs.length && !characterUpdates.length && !relations.length && !nationStories.length && !undercurrents.length && !questProgress.length && !advIntelUpdates.length && !storyTemporalTask && !organicRumor && !Array.isArray(parsed.events) && !parsed.settlementUpdates && !parsed.warProgress && !parsed.riftProgress && !parsed.temporalProgress && !parsed.planeTravel && parsed.hasMajorChange !== false) {
+    if (!events.length && !polityChanges.length && !nationLogs.length && !characterUpdates.length && !relations.length && !nationStories.length && !undercurrents.length && !questProgress.length && !autonomousGeopolitics.length && !polityStandingUpdates.length && !advIntelUpdates.length && !storyTemporalTask && !organicRumor && !Array.isArray(parsed.events) && !parsed.settlementUpdates && !parsed.warProgress && !parsed.riftProgress && !parsed.temporalProgress && !parsed.planeTravel && parsed.hasMajorChange !== false) {
       throw new Error("史料缺少 events、人物、关系或政权变动，请重试。");
     }
     if (useArchiveDate) {
@@ -2607,6 +3103,13 @@ const AETHER_ENGINE_MODULE = (() => {
     if (advIntelUpdates.length) {
       advIntelCount = applyAdversaryIntelUpdates(world, advIntelUpdates);
     }
+    let geoCount = 0;
+    let standingCount = 0;
+    if (autonomousGeopolitics.length || polityStandingUpdates.length) {
+      const geoRes = applyAutonomousGeopolitics(world, autonomousGeopolitics, polityStandingUpdates);
+      geoCount = geoRes.geoCount;
+      standingCount = geoRes.standingCount;
+    }
     let storyTaskDetected = 0;
     let storyTaskLabel = "";
     const activeTemporalBefore = (world.temporalAdversaries || []).filter(a => a && a.status === "active");
@@ -2667,13 +3170,13 @@ const AETHER_ENGINE_MODULE = (() => {
         organicBrewLabel = rawStance === "ally" ? "随剧情自然引出1位跨时代友军" : rawStance === "neutral" ? "随剧情自然引出1位摇摆观察者" : "酝酿1条地方风声";
       }
     }
-    const applied = !!(count || polityChanges.length || nlCount || characterUpdates.length || relations.length || nsCount || ucCount || questAdvanced || advIntelCount || storyTaskDetected || organicBrewed || cities || crossings.length);
+    const applied = !!(count || polityChanges.length || nlCount || characterUpdates.length || relations.length || nsCount || ucCount || questAdvanced || geoCount || standingCount || advIntelCount || storyTaskDetected || organicBrewed || cities || crossings.length);
     if (applied && parsed.divergenceTotal != null) {
       world.divergencePct = Math.max(world.divergencePct, clamp(parsed.divergenceTotal, 0, 99.9));
     }
     if (applied) world.archiveInitialized = true;
     return { applied, count, summary: applied
-      ? `已自动更新 · ${[count && `${count}条编年`, (polityChanges.length || nlCount) && `${polityChanges.length + nlCount}条国史政局`, cities && `${cities}座城邦`, characterUpdates.length && `${characterUpdates.length}位人物`, relations.length && `${relations.length}条关系`, nsCount && `${nsCount}篇家国故事`, ucCount && `${ucCount}条幕后暗流`, questAdvanced && `${questAdvanced}项主线推进`, advIntelCount && `${advIntelCount}项现世认知更新`, storyTaskDetected && storyTaskLabel, organicBrewed && (organicBrewLabel || "酝酿1条地方风声"), ...crossings].filter(Boolean).join("，")}`
+      ? `已自动更新 · ${[count && `${count}条编年`, (polityChanges.length || nlCount) && `${polityChanges.length + nlCount}条国史政局`, geoCount && `${geoCount}项诸国地缘博弈`, standingCount && `${standingCount}项政权声望`, cities && `${cities}座城邦`, characterUpdates.length && `${characterUpdates.length}位人物`, relations.length && `${relations.length}条关系`, nsCount && `${nsCount}篇家国故事`, ucCount && `${ucCount}条幕后暗流`, questAdvanced && `${questAdvanced}项主线推进`, advIntelCount && `${advIntelCount}项现世认知更新`, storyTaskDetected && storyTaskLabel, organicBrewed && (organicBrewLabel || "酝酿1条地方风声"), ...crossings].filter(Boolean).join("，")}`
       : "本次没有新的历史记录。" };
   }
 
@@ -2853,11 +3356,42 @@ const AETHER_ENGINE_MODULE = (() => {
       activeSeepages.length > 0 && "边地传闻：部分区域偶有陌生纹章与魔导回响闪现，具体源头尚无定论。"
     ].filter(Boolean).join("\n\n");
 
-    // 标准原卡 MVU 任务双条目（仅当存在活跃时空任务且非高潮礼让期才输出，无活跃任务 = 0 Token！）
+    // 标准原卡 MVU 双向联动双核规则（depth:1，无活跃任务/线索/战局/裂隙/悖论/地缘波及时严格返回 "" = 0 Token！）
     const mvuTasks = activeAdvs.slice(0, MAX_ACTIVE_TEMPORAL_QUESTS);
-    const mvuPlot = (!quietRumor && mvuTasks.length) ? [
-      "以下为阿斯塔利亚当前暗中推进的特别事件脉络（请严格按当前阶段与可见形态自然演绎：观测态暂不在场；隔空回响仅经由信物、残图、旧物或风声传递端倪；隔空代理仅经由当地暗线与旧部显现动向；实体降临后方可在现世正面照面；现世众人仅能知晓已亲眼证实的线索，其余底细成谜）：",
-      ...mvuTasks.map(a => {
+    const pendingEcho = world.pendingPolityEcho && typeof world.pendingPolityEcho === "object" && (world.pendingPolityEcho.publicRumor || world.pendingPolityEcho.spilloverToPlayer || world.pendingPolityEcho.standingNote)
+      ? world.pendingPolityEcho : null;
+    const hasWar = Boolean(war?.active);
+    const hasHighRift = !hasWar && (world.rift?.stage || 0) >= 2;
+    const hasParadox = Boolean(paradox?.active);
+    const hasCue = Boolean(cue);
+    const hasPolityCue = Boolean(cue && (cue.kind === "polity_action" || /涉外行动/.test(cue.text || "")));
+    const hasRiftCue = Boolean(cue && /裂隙|位面/.test(cue.text || ""));
+    const hasPlotPayload = Boolean(mvuTasks.length || hasCue || hasWar || hasHighRift || hasParadox || pendingEcho);
+
+    // 生态礼让期（战斗/主线高潮）压制潜伏期传闻与非紧急外交铭牌，已正面交锋/活跃战局则保留
+    const allowPlotInQuiet = Boolean(hasWar || engagedAdvs.length || hasParadox || hasHighRift || hasCue);
+    const shouldEmitPlot = hasPlotPayload && (!quietRumor || allowPlotInQuiet);
+
+    const protocolHints = [];
+    if (mvuTasks.length && (!quietRumor || engagedAdvs.length)) {
+      protocolHints.push("- 跨世异客或信物回响：<aether_echo>形态｜阵营｜名号｜地点｜现世可见异象｜行动建议1 / 行动建议2</aether_echo>");
+    }
+    if ((pendingEcho || hasPolityCue) && !quietRumor) {
+      protocolHints.push("- 大陆外交公报与声望动向：<aether_envoy>势力名｜当前局势｜近期法案或外部传闻｜涉外行动1 / 涉外行动2</aether_envoy>");
+    }
+    if (hasWar) {
+      protocolHints.push("- 次元战线简报：<aether_front>战役名｜城防-裂隙-停战谈判｜本轮交锋战况｜固守防线 / 突袭裂隙锚点 / 战前交涉</aether_front>");
+    }
+    if (hasHighRift || hasRiftCue) {
+      protocolHints.push("- 位面裂隙观测：<aether_rift>位面或裂隙名｜交汇等级｜周边魔导与法则异常｜测试法则 / 深入探索 / 构筑封印</aether_rift>");
+    }
+    if (hasParadox) {
+      protocolHints.push("- 史册涟漪对照：<aether_ripple>历史节点｜当前世界线变化｜周边人事细节差异</aether_ripple>");
+    }
+
+    const mvuPlot = shouldEmitPlot ? [
+      "以下为阿斯塔利亚当前暗中推进的特别事件与大陆局势脉络（请严格按当前阶段与可见形态自然演绎：观测态暂不在场；隔空回响仅经由信物、残图、旧物或风声传递端倪；隔空代理仅经由当地暗线与旧部显现动向；实体降临后方可在现世正面照面；现世众人仅能知晓已亲眼证实的线索，其余底细成谜）：",
+      ...mvuTasks.filter(a => !quietRumor || a.presenceMode === "manifest" || a.encounterStage === "engaged").map(a => {
         const cl = formatAdversaryCharacterLayer(a);
         const q = a.quest;
         const modeCn = TEMPORAL_MODES[a.presenceMode]?.label || "隔空回响";
@@ -2870,19 +3404,33 @@ const AETHER_ENGINE_MODULE = (() => {
           lastDisp ? `  近期动静：${clipClean(scrubInWorldMeta(lastDisp.text) || lastDisp.text, 100)}` : "",
           cl.inWorldKnown.length ? `  现世已查明线索：${cl.inWorldKnown.join("；")}` : ""
         ].filter(Boolean).join("\n");
-      })
+      }),
+      (!quietRumor && pendingEcho) ? [
+        `- 大陆局势现世波及（${pendingEcho.polityName}${pendingEcho.partnerName ? " ↔ " + pendingEcho.partnerName : ""}）：${clipClean(pendingEcho.publicRumor, 120)}`,
+        pendingEcho.spilloverToPlayer && pendingEcho.spilloverToPlayer !== pendingEcho.publicRumor ? `  传抵本地影响：${clipClean(pendingEcho.spilloverToPlayer, 110)}` : "",
+        pendingEcho.standingNote ? `  声望与待遇反馈：${clipClean(pendingEcho.standingNote, 90)}` : ""
+      ].filter(Boolean).join("\n") : "",
+      hasCue ? `- 当前叙事契机：${clipClean(scrubInWorldMeta(cue.text) || cue.text, 160)}` : "",
+      protocolHints.length ? [
+        "【星轨纪年正文表现协议（按需单条，严禁硬凑）】仅当本楼正文确实演绎到以下对应场面时，于正文末尾（`<UpdateVariable>` 之前）附带至多 1 条管道分隔单行协议块；若本楼未触及对应场面则完全省略：",
+        ...protocolHints
+      ].join("\n") : ""
     ].filter(Boolean).join("\n") : "";
 
-    const mvuUpdate = mvuTasks.length ? [
-      "【MVU 变量更新规则 · 虚海纪年时空任务（仅操作 /事件/虚海纪年任务 路径，严禁改动原卡或任务情报板/群像助手字段）】",
+    const mvuUpdate = hasPlotPayload ? [
+      "【MVU 变量更新规则 · 虚海纪年任务（OTHER SPECIFIC REQUIREMENTS 授权隐藏节点）】",
+      "说明：`/事件/虚海纪年任务` 为 `/事件` 下的独立隐藏扩展节点，属于 `OTHER SPECIFIC REQUIREMENTS` 授权维护范围（即使未出现在 `<status_current_variables>` 展示列表中也须按需维护）；仅可操作 `/事件/虚海纪年任务` 路径，严禁改动原卡或其他插件字段。",
+      "<虚海纪年当前任务快照>",
+      ...(mvuTasks.length
+        ? mvuTasks.map(a => {
+            const ptr = escapeJsonPtr(a.name);
+            const q = a.quest;
+            return `- 任务键「${a.name}」（路径前缀 /事件/虚海纪年任务/进行中/${ptr}）：阵营=${TEMPORAL_STANCES[a.stance]?.label}｜形态=${TEMPORAL_MODES[a.presenceMode]?.label}｜阶段=${q.stage}/4｜线索度=${q.clueProgress}｜敌方根基=${q.enemyBase}｜友军协力=${q.allySupport}`;
+          })
+        : ["- 当前进行中为空（仅当本楼正文明确登场新的跨时代异客时，方可按上限 2 席在 `/事件/虚海纪年任务/进行中/<转义名>` 新建槽位，否则本轮省略）。"]),
+      "</虚海纪年当前任务快照>",
       "每回合请对照本楼已发生的正文，用标准 JSON Patch 更新 `/事件/虚海纪年任务/进行中/<任务名>` 下发生变化的字段（无变化则省略）：",
-      ...mvuTasks.map(a => {
-        const ptr = escapeJsonPtr(a.name);
-        const q = a.quest;
-        return `- 任务键「${a.name}」（路径前缀 /事件/虚海纪年任务/进行中/${ptr}）：当前 阵营=${TEMPORAL_STANCES[a.stance]?.label}、形态=${TEMPORAL_MODES[a.presenceMode]?.label}、阶段=${q.stage}/4、线索度=${q.clueProgress}、敌方根基=${q.enemyBase}、友军协力=${q.allySupport}。`;
-      }),
-      "更新口径：",
-      "1. 角色在正文正面照面/开打或关系列表变为在场时：将 `/形态` replace 为 `实体降临`，`/阶段` 至少推进至 `3`。",
+      "1. 角色在正文正面照面/交锋或关系列表变为在场时：将 `/形态` replace 为 `实体降临`，`/阶段` 至少推进至 `3`。",
       "2. 主角调查、解谜、接触信物或问出实情时：提高 `/线索度`（0-100），并将新查明的简短事实追加至 `/已查明线索`（仅限正文已证实事实，严禁剧透）。",
       "3. 主角在现世破坏其据点/改写城邦或友军牵制时：降低 `/敌方根基`（0-100）；友军协力或拉拢中立时提高 `/友军协力`（0-100）；立场发生明确转变时更新 `/阵营`（敌对/友军/中立）。",
       "4. 若本楼已明确击败、隔空瓦解、感化归附或缔结盟约结案：将 `/阶段` 设为 `4`、`/状态` 设为 `已结案`、`/结案方式` 设为 `击败|隔空瓦解|感化归附|跨时结盟`。"
@@ -3977,12 +4525,12 @@ const AETHER_ENGINE_MODULE = (() => {
     world.diplomacy = world.diplomacy || [];
 
     const statusMeta = {
-      ally: { name: "缔结同盟", delta: 6, dipStatus: "ally", tension: 72, fromView: `将「${b.name}」视作战略同盟与重要外援，愿以互信与防务协同换取长远稳定。`, toView: `将「${a.name}」视作可靠盟友，正借盟约强化自身地缘筹码与边贸安全。`, publicStance: `双方互派常驻使节，宣布建立正式同盟与联防机制。`, secretAgenda: `两国朝野虽共谋互利，却也在暗中权衡盟约主导权与各自的核心利益底线。`, facetA: `与「${b.name}」正式结盟，双方商队与使节往来频繁。`, facetB: `与「${a.name}」缔结同盟，街巷议论新盟约带来的商机。` },
+      ally: { name: "缔结同盟", delta: 6, dipStatus: "ally", tension: 72, fromView: `将「${b.name}」视作战略同盟与重要外援，愿以互信与防务协同换取长远稳定。`, toView: `将「${a.name}」视作可靠盟友，正借盟约强化自身地缘筹码与边贸安全。`, publicStance: `双方互派常驻使节，宣布建立正式同盟与联防机制。`, secretAgenda: `两国政坛与议院虽共谋互利，却也在暗中权衡盟约主导权与各自的核心利益底线。`, facetA: `与「${b.name}」正式结盟，双方商队与使节往来频繁。`, facetB: `与「${a.name}」缔结同盟，街巷议论新盟约带来的商机。` },
       trade: { name: "签署跨海商约与互市", delta: 4, dipStatus: "ally", tension: 58, fromView: `看重「${b.name}」的市场与物资互补，借互免关税拉动本国财税与港口繁荣。`, toView: `欢迎「${a.name}」的商船与奇货，但也密切留意本土商行是否会被对方挤占份额。`, publicStance: `双向削减港口关税，保障对方商队在境内合法通行与贸易。`, secretAgenda: `两国商团正借自由通商渠道顺带打探彼此的军备与物价虚实。`, facetA: `与「${b.name}」互免关税，港口堆满来自对方行省的奇货。`, facetB: `与「${a.name}」互通商路，两地商行联手压低了紧俏物资市价。` },
       spy: { name: "发起暗线策反与渗透", delta: 7, dipStatus: "embargo", tension: -62, fromView: `认为正面硬撼成本过高，决意以密探与分化手段从内部动摇「${b.name}」根基。`, toView: `察觉境内异动与谣言四起，高度怀疑「${a.name}」在背后煽风点火，已收紧边防与暗桩清查。`, publicStance: `表面仍维持冷淡接触，但边境盘查骤然趋严、双边互信跌至冰点。`, secretAgenda: `双方情报司已在暗处展开激烈反间谍与策反拉锯战。`, facetA: `暗中向「${b.name}」派出密探与煽动者，对方边境人心浮动。`, facetB: `境内频现来历不明的密使与谣言，情报司怀疑与「${a.name}」有关。` },
       embargo: { name: "宣布局部禁运与冷战", delta: 5, dipStatus: "embargo", tension: -56, fromView: `决意以贸易封锁与经济施压迫使「${b.name}」让步，阻止关键战略物资流向对方。`, toView: `痛斥「${a.name}」的禁运霸权，一边筹谋对等反制，一边暗中开辟绕开封锁的走私与替代航线。`, publicStance: `正式封锁陆海商关并互指对方破坏秩序，双边公开贸易近乎停摆。`, secretAgenda: `民间走私船与灰市商团正借禁运暴利暗中穿行，两国内部主战派与商派分歧加剧。`, facetA: `宣布对「${b.name}」实施禁运，边境关卡盘查趋严、物价波动。`, facetB: `遭「${a.name}」贸易禁运，民间商人与走私船暗流涌动。` },
       war: { name: "爆发全面战争", delta: 12, dipStatus: "war", tension: -92, fromView: `视「${b.name}」为不共戴天的头号死敌，已进入全面战时动员，誓以铁血分出胜负。`, toView: `将「${a.name}」列为最高战备仇敌，举国调兵遣将死守防线并伺机反扑。`, publicStance: `双方互下宣战布告、撤回全部使节，前线主力已进入全面交火状态。`, secretAgenda: `两军统帅都在评估奇袭补给线与拉拢第三方介入的窗口期。`, facetA: `与「${b.name}」进入战时状态，城内张贴征兵令与战报告示。`, facetB: `与「${a.name}」全面交战，前线军情与物资配给牵动全城。` },
-      merge: { name: "合并组建新联邦/共治体", delta: 16, dipStatus: "vassal", tension: 82, fromView: `将「${b.name}」纳入共同治理框架，着力整合双边法统、军政与航道资源。`, toView: `在并入「${a.name}」共治体系后，本土贵族与民众一边适应新制，一边争取地方自治话语权。`, publicStance: `宣布打破旧界合并为共治共同体，双徽旗帜并悬城头。`, secretAgenda: `旧朝遗老与新兴联治派围绕税权和官职分配仍在暗中博弈。`, facetA: `与「${b.name}」打破旧界合并为共同体，双徽旗帜并悬城头。`, facetB: `已并入「${a.name}」共治体系，旧朝边界逐步消融。` },
+      merge: { name: "合并组建新联邦/共治体", delta: 16, dipStatus: "vassal", tension: 82, fromView: `将「${b.name}」纳入共同治理框架，着力整合双边法统、军政与航道资源。`, toView: `在并入「${a.name}」共治体系后，本土贵族与民众一边适应新制，一边争取地方自治话语权。`, publicStance: `宣布打破旧界合并为共治共同体，双徽旗帜并悬城头。`, secretAgenda: `旧贵族派系与新兴联治派围绕税权和官职分配仍在暗中博弈。`, facetA: `与「${b.name}」打破旧界合并为共同体，双徽旗帜并悬城头。`, facetB: `已并入「${a.name}」共治体系，旧日国界逐步消融。` },
       neutral: { name: "恢复中立与停火", delta: 3, dipStatus: "neutral", tension: 6, fromView: `暂缓与「${b.name}」的正面摩擦，选择休养生息并审慎观察对方后续动向。`, toView: `接受与「${a.name}」的停火休战，但仍未彻底放下戒心，边防暗哨保持常规值守。`, publicStance: `双方宣布停止敌对行动、恢复礼节性通使，商旅重新试探通行。`, secretAgenda: `表面言和之下，两国都在利用停火窗口重整军备与财库。`, facetA: `与「${b.name}」达成停火协议，边境渐归平静。`, facetB: `与「${a.name}」停止敌对，商旅重新试探通行。` }
     }[nextStatus] || { name: "外交调整", delta: 3, dipStatus: "neutral", tension: 0, fromView: "", toView: "", publicStance: "", secretAgenda: "", facetA: "", facetB: "" };
 
@@ -4524,7 +5072,7 @@ const AETHER_ENGINE_MODULE = (() => {
           kind: hotDip.status === "war" ? "skirmish" : "smuggle",
           headline: hotDip.status === "war"
             ? `${a.name}与${b.name}在前线爆发奥术炮火试探，双方补给线承压`
-            : `${a.name}对${b.name}的禁运催生黑市走私潮，边境商帮暗中勾连`,
+            : `${a.name}对${b.name}的禁运催生黑市走私潮，边境跨国商会暗中勾连`,
           effect: `${b.name} 稳定 -3，${a.name} 民心 -2，边境传闻四起`,
           patchA: { morale: clamp(a.morale - 2, 10, 99) },
           patchB: { stability: clamp(b.stability - 3, 10, 99) }
@@ -7375,7 +7923,7 @@ const AETHER_ENGINE_MODULE = (() => {
       tier: "五阶·苍穹执律者",
       originMonth: 6, originDay: 19, divMonth: 8, divDay: 3,
       characterSetting: "高阶星灵裔五阶强者，身披布满古旧星纹的残破白金战甲，神情傲慢冷峻，习惯以居高临下的古军法口吻发号施令，擅长星辉阵列与高阶魔导炮击，绝不屑与“无序之辈”讲仁慈，但仍严格受限于五阶魔力储量。",
-      subjectiveMemory: "在他自己的体感里，不过几周前他才刚下令超载界门星核强行杀出重围；眼前的城邦名号、商帮议会与混血政权在他眼里全是闻所未闻的僭越叛逆，他仍以旧日圣律大军统帅自居。",
+      subjectiveMemory: "在他自己的体感里，不过几周前他才刚下令超载界门星核强行杀出重围；眼前的城邦名号、跨国商会与混血政权在他眼里全是闻所未闻的僭越叛逆，他仍以旧日圣律大军统帅自居。",
       actionGoal: "在现世沿海与要塞一带强行征召或清剿异己、搜寻散落的古代星核碎片，企图以第一纪的铁血军法重新整肃当地秩序。",
       observableAnomaly: "连续催动星辉阵列时，其战甲胸口的古老星核会发出干涩的金属爆裂声并逸散出苍白星屑，护盾光幕也会随之出现短暂脉动。",
       normalHistory: "在正常历史走向中，第一次位面战争尾声（复兴前 1000 年），旧日圣律先遣军团随圣律天穹闭合而彻底失去后援，卡萨里昂在绝境突围中连同旗舰被虚海风暴吞没解体，从此消失在历史长河中。",
@@ -8448,6 +8996,7 @@ const AETHER_ENGINE_MODULE = (() => {
     copy.lastReceipt = null;
     copy.floorChain = [];
     copy.directorCues = [];
+    copy.pendingPolityEcho = null;
     copy.lastSourceHash = "";
     copy.autoProgress = { turns: 0, lastReply: "" };
     if (copy.dimensionalWar) delete copy.dimensionalWar.afterMessageId;
@@ -8686,6 +9235,10 @@ const AETHER_ENGINE_MODULE = (() => {
     upsertCustomSettlement,
     buildPolitySettlementsPrompts,
     mergePolitySettlements,
-    buildChronicleSkillTree
+    buildChronicleSkillTree,
+    derivePolityStanding,
+    pickAutonomousPolityFocus,
+    detectResidentPolity,
+    interactWithPolity
   };
 })();

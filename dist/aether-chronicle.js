@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v5.2.2
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.0.0
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -1996,9 +1996,21 @@ const AETHER_ENGINE_MODULE = (() => {
     return { removedCount: removed.length, removed, keptApi: keepApi };
   }
 
+  function derivePolityStanding(rep) {
+    const n = Number.isFinite(Number(rep)) ? clamp(Math.round(Number(rep)), -100, 100) : 0;
+    if (n <= -60) return "通缉敌视";
+    if (n <= -20) return "警戒盘查";
+    if (n < 20) return "中立旅人";
+    if (n < 50) return "荣誉贵宾";
+    if (n < 80) return "特许盟友";
+    return "执政顾问";
+  }
+
   function sanitizeWorldData(world) {
     if (!world || typeof world !== "object") return world;
-    for (const key of ["relics", "timelineChanges", "temporalAdversaries"]) if (!Array.isArray(world[key])) world[key] = [];
+    for (const key of ["relics", "timelineChanges", "temporalAdversaries", "polityConspiracies"]) if (!Array.isArray(world[key])) world[key] = [];
+    world.polityTurnCursor = Number.isFinite(Number(world.polityTurnCursor)) ? Math.max(0, Math.trunc(Number(world.polityTurnCursor))) : 0;
+    world.pendingPolityEcho ??= null;
     world.autoProgress ||= { turns: 0, lastReply: "" };
     world.dimensionalWar ??= null;
     world.temporalParadox ??= null;
@@ -2120,7 +2132,9 @@ const AETHER_ENGINE_MODULE = (() => {
       const legacyShift = shifted && !p.lifecycle;
       if (!["active", "reformed", "fallen"].includes(p.lifecycle)) p.lifecycle = shifted ? "reformed" : "active";
       p.fallenYear = p.fallenYear != null && Number.isFinite(+p.fallenYear) ? +p.fallenYear : null;
-      for (const key of ["successorId", "successorName", "fallenNote", "customLore"]) p[key] = String(p[key] || "");
+      for (const key of ["successorId", "successorName", "fallenNote", "customLore", "currentDecree"]) p[key] = String(p[key] || "");
+      p.playerRep = Number.isFinite(Number(p.playerRep)) ? clamp(Math.round(Number(p.playerRep)), -100, 100) : 0;
+      p.playerStanding = derivePolityStanding(p.playerRep);
       p.leaders ||= [];
       p.settlements ||= [];
       if (p.lifecycle === "fallen") {
@@ -2417,7 +2431,9 @@ const AETHER_ENGINE_MODULE = (() => {
       apiTemperature: 0.35,
       directorCues: [],
       showFloatingSeal: true,
-      showStoryBar: true,
+      showStoryBar: false,
+      inStoryFolio: true,
+      autoPolityDrama: 2, // 诸国自主外交与情报暗战轮转步频（1/2/4 轮，0=仅手动，0 额外 API 请求）
       showApiNotices: true, // 调用 API 与本楼记载完成时在顶部显示轻量实时提示胶囊
       theme: "celestial",
       soundEnabled: false, // 手机端默认静音更省心，可一键开启
@@ -4076,6 +4092,470 @@ const AETHER_ENGINE_MODULE = (() => {
     return { triggered: false, reason: "condition_not_met" };
   }
 
+  // ===== v6.0 全大陆诸国自主外交 · 情报暗战 · 全面战争与玩家涉外互动引擎 =====
+  const GEOPOLITICS_KIND_META = {
+    pact: {
+      family: "同盟与峰会", label: "共同防卫协定", defaultDelta: 16, nextStatus: "ally",
+      powerA: 1, stabilityA: 3, moraleA: 2, powerB: 1, stabilityB: 3, moraleB: 2,
+      fromView: (a, b) => `将「${b.name}」视作战略同盟，愿以联防与奥术资源互通稳固边疆秩序。`,
+      toView: (a, b) => `认可「${a.name}」的盟约价值，正借多边防务协作扩大自身地缘筹码。`,
+      publicStance: (a, b) => `${a.name}与${b.name}互派全权特使签署正式防卫协定，宣布共享边境预警与航道护卫。`,
+      secretAgenda: (a, b) => `两国执政层虽共立盟约，却在暗中争夺联军指挥权与关键魔导补给线的定价权。`
+    },
+    summit: {
+      family: "同盟与峰会", label: "高层外交峰会", defaultDelta: 12, nextStatus: null,
+      powerA: 0, stabilityA: 2, arcanaA: 2, powerB: 0, stabilityB: 2, arcanaB: 2,
+      fromView: (a, b) => `试图借高层会晤拉近与「${b.name}」的关系，在议题设定上争取主动权。`,
+      toView: (a, b) => `对「${a.name}」释放的善意持务实态度，在公开磋商中谨慎试探对方底线。`,
+      publicStance: (a, b) => `${a.name}与${b.name}召开多边外事峰会，就魔导学派交流与边境协防展开会谈。`,
+      secretAgenda: (a, b) => `会场外的闭门密谈远比公开公报激烈，双方都在评估对方的军政虚实。`
+    },
+    trade: {
+      family: "航线通商与魔导垄断", label: "航线通商协定", defaultDelta: 10, nextStatus: null,
+      stabilityA: 2, moraleA: 3, stabilityB: 2, moraleB: 3,
+      fromView: (a, b) => `看重「${b.name}」的港口市场与魔导原料，借免税航线扩充财政收益。`,
+      toView: (a, b) => `欢迎「${a.name}」的跨国商会与货物，同时提防本土行会份额遭到挤压。`,
+      publicStance: (a, b) => `${a.name}与${b.name}签署深水港关税减免协定，联合开放重点商路与晶石配额。`,
+      secretAgenda: (a, b) => `两国大商会正借免税航线暗中摸查对方的仓储储备与军备流向。`
+    },
+    monopoly: {
+      family: "航线通商与魔导垄断", label: "魔导资源竞逐", defaultDelta: -8, nextStatus: null,
+      powerA: 2, arcanaA: 2, stabilityB: -2, moraleB: -1,
+      fromView: (a, b) => `企图掌控核心魔导晶石矿脉与航线定价权，迫使「${b.name}」在贸易上让步。`,
+      toView: (a, b) => `对「${a.name}」的跨国财团扩张深感警觉，已着手联合本土商会构筑反制壁垒。`,
+      publicStance: (a, b) => `${a.name}与${b.name}围绕稀缺魔导晶石与深水港转运权展开激烈商战，市价应声波动。`,
+      secretAgenda: (a, b) => `双方背后均有大型财团游说议院，准备借配额封锁逼迫对手交出关键矿区开采权。`
+    },
+    conspiracy: {
+      family: "情报暗战与内部颠覆", label: "幕后渗透阴谋", defaultDelta: -16, nextStatus: null, isConspiracy: true,
+      stabilityB: -4, moraleB: -3,
+      fromView: (a, b) => `判断正面冲突代价过高，转而以隐蔽情报网与内部派系分化削弱「${b.name}」。`,
+      toView: (a, b) => `察觉境内异动与派系摩擦骤增，对外部势力的渗透高度戒备却暂缺确凿实证。`,
+      publicStance: (a, b) => `双边官方辞令仍维持礼节性克制，但边境治安盘查与港口暗流悄然升温。`,
+      secretAgenda: (a, b) => `${a.name}的情报部门正暗中向${b.name}的反对派与失意旧贵族输送资金与无标军械。`
+    },
+    spy: {
+      family: "情报暗战与内部颠覆", label: "情报渗透与反间", defaultDelta: -14, nextStatus: null, isConspiracy: true,
+      arcanaA: 1, stabilityB: -3,
+      fromView: (a, b) => `持续向「${b.name}」核心城邦安插暗桩，重点窃取魔导防务图与议院表决风向。`,
+      toView: (a, b) => `已收紧城防卫队与秘术审讯网，誓要拔除「${a.name}」安插在境内的眼线。`,
+      publicStance: (a, b) => `两国使团往来明显冷淡，边关频繁传出可疑密使被盘查扣押的消息。`,
+      secretAgenda: (a, b) => `双方秘术情报司正在港口酒馆与商会账房之间展开无声的反间谍绞杀。`
+    },
+    embargo: {
+      family: "外交决裂与贸易禁运", label: "航道封锁与禁运", defaultDelta: -22, nextStatus: "embargo",
+      stabilityA: -1, moraleA: -2, stabilityB: -4, moraleB: -4,
+      fromView: (a, b) => `决意以战略物资禁运与海峡封锁施压，切断「${b.name}」的魔导补给链。`,
+      toView: (a, b) => `公开斥责「${a.name}」的封锁霸权，一边筹谋对等反制，一边默许灰市开辟替代航线。`,
+      publicStance: (a, b) => `${a.name}宣布对${b.name}实施魔导原料与海运禁运，双边关税壁垒骤然升起。`,
+      secretAgenda: (a, b) => `禁运令催生了巨额黑市价差，私掠船与跨国走私财团正借机牟取暴利。`
+    },
+    rupture: {
+      family: "外交决裂与贸易禁运", label: "使团撤离与断交", defaultDelta: -26, nextStatus: "embargo",
+      stabilityA: -2, stabilityB: -3, moraleB: -3,
+      fromView: (a, b) => `认定与「${b.name}」的政治互信已彻底破产，召回大使以示强硬姿态。`,
+      toView: (a, b) => `针锋相对驱逐「${a.name}」驻节使团，全面进入战备警戒与边境封控。`,
+      publicStance: (a, b) => `${a.name}与${b.name}宣布中止常规外交往来，各自召回常驻使节并提高边防戒备。`,
+      secretAgenda: (a, b) => `两国鹰派势力借断交危机大举扩充军费预算，边境驻军已悄然前压。`
+    },
+    skirmish: {
+      family: "边境冲突与佣兵代理战", label: "边境武装摩擦", defaultDelta: -24, nextStatus: null,
+      powerA: -1, stabilityA: -2, powerB: -2, stabilityB: -3, moraleB: -2,
+      fromView: (a, b) => `以有限边境交火试探「${b.name}」的防线响应速度与奥术炮火储备。`,
+      toView: (a, b) => `怒斥「${a.name}」蓄意挑衅，已下令边疆骑士团与城防军进入实弹戒备。`,
+      publicStance: (a, b) => `${a.name}与${b.name}在争议边疆爆发短促交火，双方互相指责对方越界挑衅。`,
+      secretAgenda: (a, b) => `前线指挥官正测试新型魔导武装的实战效能，随时准备借擦枪走火扩大战果。`
+    },
+    proxy: {
+      family: "边境冲突与佣兵代理战", label: "佣兵代理冲突", defaultDelta: -20, nextStatus: null, isConspiracy: true,
+      powerB: -2, stabilityB: -4,
+      fromView: (a, b) => `不愿直接背负宣战骂名，暗中雇佣战团与私掠舰队消耗「${b.name}」的边疆防务。`,
+      toView: (a, b) => `面对突如其来的高装备雇佣战团袭扰疲于奔命，高度怀疑幕后金主正是「${a.name}」。`,
+      publicStance: (a, b) => `争议航道与边境商路频遭精锐雇佣战团与私掠舰队袭扰，当地冒险者公会挂出紧急护航悬赏。`,
+      secretAgenda: (a, b) => `袭扰舰队与战团所持的新式魔导军械实由${a.name}秘密经由离岸商会转手供应。`
+    },
+    war: {
+      family: "全面宣战与停战条约", label: "全面战争爆发", defaultDelta: -38, nextStatus: "war",
+      powerA: -3, stabilityA: -4, moraleA: -3, powerB: -4, stabilityB: -5, moraleB: -4,
+      fromView: (a, b) => `已将「${b.name}」列为头号死敌并发布全国动员令，决心以铁血重划大陆势力版图。`,
+      toView: (a, b) => `视「${a.name}」的宣战为生死存亡之战，举国动员骑士团与法环军团死守要塞并筹谋反攻。`,
+      publicStance: (a, b) => `${a.name}与${b.name}正式互下宣战布告，主力军团与浮空魔导舰队已在前线全面交火。`,
+      secretAgenda: (a, b) => `双方最高统帅部都在秘密联络中立强权，企图以战后领土承诺换取第三方介入或切断敌方外援。`
+    },
+    treaty: {
+      family: "全面宣战与停战条约", label: "停战与和约谈判", defaultDelta: 32, nextStatus: "neutral",
+      stabilityA: 4, moraleA: 4, stabilityB: 4, moraleB: 4,
+      fromView: (a, b) => `权衡长期消耗成本后决定与「${b.name}」缔结停战协定，借喘息期重整国库与军备。`,
+      toView: (a, b) => `接受与「${a.name}」的停战条约以止损休养，但仍对边境暗流保持高度警觉。`,
+      publicStance: (a, b) => `${a.name}与${b.name}在中立城邦签署停战和约，双方撤回前线主力并逐步恢复商旅通行。`,
+      secretAgenda: (a, b) => `和约条款中暗藏多项未决领土与关税附件，两国都在暗中为下一轮博弈积蓄力量。`
+    }
+  };
+
+  function tensionStageLabel(tension) {
+    const abs = Math.abs(Number(tension) || 0);
+    if (abs >= 75) return "决断";
+    if (abs >= 45) return "升级";
+    if (abs >= 20) return "试探";
+    return "酝酿";
+  }
+
+  function pickAutonomousPolityFocus(world, opts = {}) {
+    const pols = activePolities(world);
+    const cursor = Number.isFinite(Number(world?.polityTurnCursor)) ? Math.max(0, Math.trunc(Number(world.polityTurnCursor))) : 0;
+    if (pols.length < 2) return { pairs: [], focusText: "", cursor };
+    const recent = String(opts.recentText || "");
+    const maxPairs = clamp(Number(opts.maxPairs) || 2, 1, 3);
+    const isMentioned = p => {
+      if (!recent) return false;
+      const kws = [p.name, p.originalName, ...(p.locations || []), ...(p.settlements || []).map(s => s?.name)].filter(k => typeof k === "string" && k.trim().length >= 2);
+      return kws.some(k => recent.includes(k.trim()));
+    };
+    const unmentioned = pols.filter(p => !isMentioned(p));
+    const pool = unmentioned.length >= 2 ? unmentioned : [...unmentioned, ...pols.filter(p => !unmentioned.includes(p))];
+    const dips = activeDiplomacy(world);
+    const conspiracies = Array.isArray(world.polityConspiracies) ? world.polityConspiracies : [];
+    const usedIds = new Set();
+    const pairs = [];
+
+    for (let slot = 0; slot < maxPairs && usedIds.size + 1 < pool.length; slot++) {
+      let a = null;
+      for (let off = 0; off < pool.length; off++) {
+        const cand = pool[(cursor + slot * 2 + off) % pool.length];
+        if (cand && !usedIds.has(cand.id)) { a = cand; break; }
+      }
+      if (!a) break;
+      const candidatesB = pool.filter(p => p.id !== a.id && !usedIds.has(p.id));
+      if (!candidatesB.length) break;
+      // 优先结合现有外交张力（正在交战、禁运、有活跃阴谋或强同盟的对手）
+      let b = null;
+      let bestScore = -1;
+      for (let i = 0; i < candidatesB.length; i++) {
+        const cand = candidatesB[i];
+        const dip = dips.find(d => (d.fromId === a.id && d.toId === cand.id) || (d.fromId === cand.id && d.toId === a.id));
+        const activeConsp = conspiracies.find(c => c && c.status !== "resolved" && ((c.fromId === a.id && c.toId === cand.id) || (c.fromId === cand.id && c.toId === a.id)));
+        const t = Number.isFinite(Number(dip?.tension)) ? Math.abs(Number(dip.tension)) : 0;
+        let sc = (activeConsp ? 60 : 0) + (dip?.status === "war" ? 50 : dip?.status === "embargo" ? 40 : dip?.status === "ally" ? 25 : 0) + Math.round(t / 3);
+        if (i === (cursor + slot) % candidatesB.length) sc += 12;
+        if (sc > bestScore) { bestScore = sc; b = cand; }
+      }
+      if (!b) b = candidatesB[0];
+      usedIds.add(a.id);
+      usedIds.add(b.id);
+      const dip = dips.find(d => (d.fromId === a.id && d.toId === b.id) || (d.fromId === b.id && d.toId === a.id));
+      const tension = Number.isFinite(Number(dip?.tension)) ? Number(dip.tension) : (dip?.status === "war" ? -85 : dip?.status === "embargo" ? -50 : dip?.status === "ally" ? 60 : 0);
+      const activeConspiracy = conspiracies.find(c => c && c.status !== "resolved" && ((c.fromId === a.id && c.toId === b.id) || (c.fromId === b.id && c.toId === a.id))) || null;
+      pairs.push({
+        fromId: a.id, fromName: a.name,
+        toId: b.id, toName: b.name,
+        status: dip?.status || "neutral",
+        tension,
+        stage: tensionStageLabel(tension),
+        label: dip?.label || "审慎观望",
+        leadersA: (a.leaders || []).map(l => `${l.name}(${l.title || "执政者"})`).join("、") || "执政议会",
+        leadersB: (b.leaders || []).map(l => `${l.name}(${l.title || "执政者"})`).join("、") || "执政议会",
+        activeConspiracy
+      });
+    }
+
+    if (opts.advanceCursor && pairs.length) {
+      world.polityTurnCursor = (cursor + pairs.length) % pols.length;
+    }
+
+    const focusText = pairs.length ? [
+      "--- 本轮诸国自主博弈焦点势力对（优先轮转近期正文未直接描写的存活政权，0 额外请求同步推演）---",
+      ...pairs.map((pr, idx) => {
+        const conspLine = pr.activeConspiracy
+          ? `｜后台在研阴谋(第${pr.activeConspiracy.stage}/3阶段·${pr.activeConspiracy.stageLabel}，严禁提前泄露给公开传闻)：${clipClean(pr.activeConspiracy.hiddenPlot || pr.activeConspiracy.headline, 90)}`
+          : "";
+        return `${idx + 1}. ${pr.fromId}(${pr.fromName}·执政:${pr.leadersA}) <-> ${pr.toId}(${pr.toName}·执政:${pr.leadersB})｜当前外交:${pr.status}(${pr.label})｜张力:${pr.tension}（${pr.stage}）${conspLine}`;
+      })
+    ].join("\n") : "";
+
+    return { pairs, focusText, cursor: world.polityTurnCursor || 0 };
+  }
+
+  function detectResidentPolity(world, locationOverride = "") {
+    const pols = activePolities(world);
+    if (!pols.length) return null;
+    const loc = String(locationOverride || world.currentLocation || "").trim();
+    const hit = resolveActiveSettlement(world, loc);
+    if (hit?.polity && hit.polity.lifecycle !== "fallen") {
+      const p = hit.polity;
+      const rep = Number.isFinite(Number(p.playerRep)) ? clamp(Math.round(Number(p.playerRep)), -100, 100) : 0;
+      const standing = p.playerStanding || derivePolityStanding(rep);
+      return { polity: p, settlement: hit.settlement || null, exact: Boolean(hit.exact), rep, standing };
+    }
+    if (loc) {
+      const byName = pols.find(p => {
+        const aliases = Array.isArray(p.aliases) ? p.aliases : String(p.aliases || "").split(/[,，、]/);
+        return [p.name, p.originalName, ...(p.locations || []), ...aliases]
+          .filter(k => typeof k === "string" && k.trim().length >= 2)
+          .some(k => loc.includes(k.trim()));
+      });
+      if (byName) {
+        const rep = Number.isFinite(Number(byName.playerRep)) ? clamp(Math.round(Number(byName.playerRep)), -100, 100) : 0;
+        return { polity: byName, settlement: byName.settlements?.[0] || null, exact: true, rep, standing: byName.playerStanding || derivePolityStanding(rep) };
+      }
+    }
+    const fallback = pols[0];
+    const rep = Number.isFinite(Number(fallback.playerRep)) ? clamp(Math.round(Number(fallback.playerRep)), -100, 100) : 0;
+    return { polity: fallback, settlement: fallback.settlements?.[0] || null, exact: false, rep, standing: fallback.playerStanding || derivePolityStanding(rep) };
+  }
+
+  function interactWithPolity(world, polityId, actionKey, customNote = "") {
+    const pols = activePolities(world);
+    const pol = (polityId && pols.find(p => p.id === polityId || p.name === polityId)) || detectResidentPolity(world)?.polity;
+    if (!pol) return { ok: false, error: "未找到目标存活政权。" };
+    const standing = pol.playerStanding || derivePolityStanding(pol.playerRep);
+    const decreePart = pol.currentDecree ? `（当期法案/契机：${clipClean(pol.currentDecree, 60)}）` : "";
+    const notePart = String(customNote || "").trim() ? `；附加意图：${clipClean(customNote, 80)}` : "";
+    const leaderName = pol.leaders?.[0]?.name || "执政代表";
+
+    const specs = {
+      inquire: {
+        label: "打听政局动向",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟在当地冒险者公会、港口酒馆或跨国商会打听${pol.name}近期政局动向、物价风声与周边强权外交传闻${decreePart}${notePart}。请借当地见闻自然展开并酌情附带大陆外交公报。`,
+        draft: `我打算去当地的冒险者公会和港口酒馆转转，顺便向相熟的商会掌柜打听一下「${pol.name}」近期的政局风声、法案动向以及大陆各方的外交消息。${customNote ? "（" + customNote + "）" : ""}`
+      },
+      assist: {
+        label: "承接官方委托",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟响应${pol.name}市政厅、议院或法环分部的官方悬赏与当期法案${decreePart}${notePart}，以实际功绩换取官方信赖与声望提升。`,
+        draft: `我前往「${pol.name}」当地的市政厅与公会告示板，查看近期颁布的法案与官方委托，打算承接一项能展现诚意与实力的正式任务。${customNote ? "（" + customNote + "）" : ""}`
+      },
+      negotiate: {
+        label: "外交游说斡旋",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟借已结识的当地贵族、议员或执政代表（如${leaderName}一系）递话交涉，围绕「${pol.name}」的对外立场或争议议题展开外交游说与斡旋${decreePart}${notePart}。`,
+        draft: `我整理好手中的筹码与信息，托人向「${pol.name}」的执政代表递出拜帖，希望能围绕近期的双边局势与合作条件进行一次正式游说与斡旋。${customNote ? "（" + customNote + "）" : ""}`
+      },
+      disrupt: {
+        label: "情报渗透搅局",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟暗中追查「${pol.name}」境内的可疑暗桩、散布试探性风声或介入其双边暗战博弈${decreePart}${notePart}。注意严守角色视角，仅呈现现场查获的真实线索。`,
+        draft: `我换上一身不起眼的旅人装束，准备沿着港口灰市与消息灵通的酒馆暗线，悄然追查「${pol.name}」近期局势背后的可疑暗桩与隐秘交易。${customNote ? "（" + customNote + "）" : ""}`
+      },
+      trade: {
+        label: "申请特许通商",
+        cue: `【涉外行动 · ${pol.name}】玩家（当前声望阶位：${standing}）拟围绕紧俏魔导晶石、稀缺炼金素材与航线配额，向「${pol.name}」的跨国商会或港务执政官申请特许通商许可${decreePart}${notePart}。`,
+        draft: `我带上礼单与商路情报，前往「${pol.name}」的港务执政厅与跨国商会驻地，准备洽谈魔导物资与稀缺航线的特许通商配额。${customNote ? "（" + customNote + "）" : ""}`
+      }
+    };
+    const spec = specs[actionKey];
+    if (!spec) return { ok: false, error: `不支持的涉外行动类型：${actionKey}` };
+
+    world.directorCues ||= [];
+    const cue = {
+      id: uid("cue"),
+      text: spec.cue,
+      once: true,
+      kind: "polity_action",
+      polityId: pol.id,
+      actionKey
+    };
+    world.directorCues = world.directorCues.filter(c => !(c && c.kind === "polity_action" && c.polityId === pol.id && c.actionKey === actionKey));
+    world.directorCues.unshift(cue);
+    if (world.directorCues.length > 8) world.directorCues = world.directorCues.slice(0, 8);
+    world.updatedAt = Date.now();
+
+    return {
+      ok: true,
+      polity: pol,
+      cue,
+      draftText: spec.draft,
+      summary: `已为「${pol.name}」挂载涉外行动线索：${spec.label}`
+    };
+  }
+
+  function applyAutonomousGeopolitics(world, rawItems = [], rawStandings = []) {
+    const pols = activePolities(world);
+    const items = Array.isArray(rawItems) ? rawItems.filter(x => x && typeof x === "object") : [];
+    const standings = Array.isArray(rawStandings) ? rawStandings.filter(x => x && typeof x === "object") : [];
+    world.diplomacy ||= [];
+    world.polityConspiracies ||= [];
+    let geoCount = 0;
+    let standingCount = 0;
+    let latestEcho = null;
+
+    for (const item of items.slice(0, 3)) {
+      const a = pols.find(p => p.id === item.fromId || p.name === item.fromId);
+      const b = pols.find(p => p.id === item.toId || p.name === item.toId);
+      if (!a || !b || a.id === b.id) continue;
+      const kind = Object.hasOwn(GEOPOLITICS_KIND_META, item.kind) ? item.kind : "summit";
+      const meta = GEOPOLITICS_KIND_META[kind];
+      const headline = clipClean(String(item.headline || `${a.name}与${b.name}展开${meta.label}`).trim(), 70);
+      const publicRumor = clipClean(String(item.publicRumor || headline).trim(), 180);
+      const hiddenPlot = clipClean(String(item.hiddenPlot || "").trim(), 240);
+      const spillover = clipClean(String(item.spilloverToPlayer || "").trim(), 180);
+      const delta = Number.isFinite(Number(item.tensionDelta)) ? clamp(Math.round(Number(item.tensionDelta)), -45, 45) : meta.defaultDelta;
+
+      let dip = world.diplomacy.find(d => (d.fromId === a.id && d.toId === b.id) || (d.fromId === b.id && d.toId === a.id));
+      const baseTension = Number.isFinite(Number(dip?.tension))
+        ? Number(dip.tension)
+        : (dip?.status === "war" ? -85 : dip?.status === "embargo" ? -50 : dip?.status === "ally" ? 60 : 0);
+      const nextTension = clamp(baseTension + delta, -100, 100);
+      let nextStatus = dip?.status || "neutral";
+      if (kind === "war" || nextTension <= -75) nextStatus = "war";
+      else if (kind === "treaty") nextStatus = "neutral";
+      else if (meta.nextStatus === "embargo" || (nextTension <= -45 && nextStatus !== "war")) nextStatus = "embargo";
+      else if (meta.nextStatus === "ally" || ((kind === "summit" || kind === "trade") && nextTension >= 50)) nextStatus = "ally";
+
+      const explicitFromView = clipClean(String(item.fromView || "").trim(), 120);
+      const explicitToView = clipClean(String(item.toView || "").trim(), 120);
+      const explicitPublicStance = clipClean(String(item.publicStance || "").trim(), 140);
+      const explicitSecretAgenda = clipClean(String(item.secretAgenda || hiddenPlot || "").trim(), 160);
+      const histLine = `${world.currentDateLabel || `复兴纪元 ${world.currentYear || 488} 年`}，${publicRumor}`;
+
+      if (dip) {
+        const sameDir = dip.fromId === a.id;
+        const fromKey = sameDir ? "fromView" : "toView";
+        const toKey = sameDir ? "toView" : "fromView";
+        dip.status = nextStatus;
+        dip.tension = nextTension;
+        dip.stage = tensionStageLabel(nextTension);
+        dip.label = clipClean(headline, 24) || meta.label;
+        if (explicitFromView || !String(dip[fromKey] || "").trim()) dip[fromKey] = explicitFromView || meta.fromView(a, b);
+        if (explicitToView || !String(dip[toKey] || "").trim()) dip[toKey] = explicitToView || meta.toView(a, b);
+        if (explicitPublicStance || !String(dip.publicStance || "").trim()) dip.publicStance = explicitPublicStance || meta.publicStance(a, b);
+        if (explicitSecretAgenda || !String(dip.secretAgenda || "").trim()) dip.secretAgenda = explicitSecretAgenda || meta.secretAgenda(a, b);
+        dip.historyNote = histLine;
+      } else {
+        dip = {
+          id: uid("dip"),
+          fromId: a.id,
+          toId: b.id,
+          status: nextStatus,
+          tension: nextTension,
+          stage: tensionStageLabel(nextTension),
+          label: clipClean(headline, 24) || meta.label,
+          fromView: explicitFromView || meta.fromView(a, b),
+          toView: explicitToView || meta.toView(a, b),
+          publicStance: explicitPublicStance || meta.publicStance(a, b),
+          secretAgenda: explicitSecretAgenda || meta.secretAgenda(a, b),
+          historyNote: histLine
+        };
+        world.diplomacy.push(dip);
+      }
+
+      // 联动两国四维态势与公开国史（严禁把 hiddenPlot / secretAgenda 写入公开国史与街头风貌！）
+      for (const [pol, suffix] of [[a, "A"], [b, "B"]]) {
+        for (const stat of ["power", "stability", "arcana", "morale"]) {
+          const dVal = meta[stat + suffix];
+          if (Number.isFinite(dVal) && dVal !== 0) pol[stat] = clamp((pol[stat] ?? 60) + dVal, 5, 99);
+        }
+        pol.ambientFacets = [publicRumor].concat((pol.ambientFacets || []).filter(x => x !== publicRumor).slice(0, 1));
+        pol.changed = true;
+        appendPolityHistory(world, pol.id, `${headline}：${publicRumor}`);
+      }
+
+      // 双层防全知阴谋账本：publicRumor（公开传闻）vs hiddenPlot（机密黑幕，3阶段演进）
+      if (meta.isConspiracy || hiddenPlot) {
+        const existing = world.polityConspiracies.find(c =>
+          c && c.status !== "resolved" && ((c.fromId === a.id && c.toId === b.id) || (c.fromId === b.id && c.toId === a.id))
+        );
+        const stageLabels = ["潜伏", "发酵", "全面引爆"];
+        if (existing) {
+          const nextStage = clamp(Math.max((existing.stage || 1) + 1, Number(item.conspiracyStage) || 1), 1, 3);
+          existing.stage = nextStage;
+          existing.stageLabel = stageLabels[nextStage - 1];
+          existing.headline = headline;
+          existing.publicRumor = publicRumor;
+          if (hiddenPlot) existing.hiddenPlot = hiddenPlot;
+          if (spillover) existing.spilloverToPlayer = spillover;
+          existing.exposed = nextStage >= 3;
+          existing.status = nextStage >= 3 ? "detonated" : "active";
+          existing.updatedAt = Date.now();
+          if (nextStage >= 3) {
+            dip.tension = clamp((dip.tension || 0) - 25, -100, 100);
+            if (dip.tension <= -75) dip.status = "war";
+          }
+        } else {
+          const initStage = clamp(Number(item.conspiracyStage) || 1, 1, 3);
+          world.polityConspiracies.push({
+            id: uid("consp"),
+            fromId: a.id, fromName: a.name,
+            toId: b.id, toName: b.name,
+            kind,
+            headline,
+            publicRumor,
+            hiddenPlot: hiddenPlot || secretAgenda,
+            stage: initStage,
+            stageLabel: stageLabels[initStage - 1],
+            exposed: initStage >= 3,
+            status: initStage >= 3 ? "detonated" : "active",
+            spilloverToPlayer: spillover,
+            createdAt: world.currentDateLabel || `复兴纪元 ${world.currentYear || 488} 年`,
+            updatedAt: Date.now()
+          });
+          if (world.polityConspiracies.length > 16) world.polityConspiracies = world.polityConspiracies.slice(-16);
+        }
+      }
+
+      // 写入仅含公开信息的现世波及公报（绝不携带 hiddenPlot / secretAgenda！）
+      latestEcho = {
+        id: uid("echo"),
+        polityId: a.id,
+        polityName: a.name,
+        partnerId: b.id,
+        partnerName: b.name,
+        kind,
+        family: meta.family,
+        headline,
+        publicRumor,
+        spilloverToPlayer: spillover || `远方「${a.name}」与「${b.name}」的${meta.label}正通过跨国商会与冒险者公会传遍大陆，各地魔导物资行情与护航委托随之波动。`,
+        standingNote: "",
+        createdAt: world.currentDateLabel || `复兴纪元 ${world.currentYear || 488} 年`
+      };
+      geoCount++;
+    }
+
+    if (geoCount > 0 && pols.length > 0) {
+      world.polityTurnCursor = ((Number(world.polityTurnCursor) || 0) + geoCount) % pols.length;
+    }
+
+    // 处理玩家在各国的声望与法案更新
+    const standingNotes = [];
+    for (const su of standings.slice(0, 6)) {
+      const pol = pols.find(p => p.id === su.polityId || p.name === su.polityId);
+      if (!pol) continue;
+      const oldStanding = pol.playerStanding || derivePolityStanding(pol.playerRep);
+      const repDelta = Number.isFinite(Number(su.repDelta)) ? clamp(Math.round(Number(su.repDelta)), -30, 30) : 0;
+      const nextRep = clamp((Number(pol.playerRep) || 0) + repDelta, -100, 100);
+      const nextStanding = derivePolityStanding(nextRep);
+      const decree = clipClean(String(su.currentDecree || "").trim(), 120);
+      if (!repDelta && !decree) continue;
+      pol.playerRep = nextRep;
+      pol.playerStanding = nextStanding;
+      if (decree) pol.currentDecree = decree;
+      pol.changed = true;
+      if (nextStanding !== oldStanding) {
+        standingNotes.push(`你在「${pol.name}」的声望阶位已由【${oldStanding}】变为【${nextStanding}】${su.reason ? "（" + clipClean(su.reason, 40) + "）" : ""}`);
+      }
+      standingCount++;
+    }
+
+    if (latestEcho) {
+      if (standingNotes.length) latestEcho.standingNote = standingNotes.join("；");
+      world.pendingPolityEcho = latestEcho;
+    } else if (standingNotes.length) {
+      const firstPol = pols.find(p => p.id === standings[0]?.polityId || p.name === standings[0]?.polityId) || pols[0];
+      world.pendingPolityEcho = {
+        id: uid("echo"),
+        polityId: firstPol?.id || "",
+        polityName: firstPol?.name || "大陆政局",
+        partnerId: "",
+        partnerName: "",
+        kind: "standing",
+        family: "声望跨阶",
+        headline: `${firstPol?.name || "当地"}声望阶位变动`,
+        publicRumor: standingNotes.join("；"),
+        spilloverToPlayer: standingNotes.join("；"),
+        standingNote: standingNotes.join("；"),
+        createdAt: world.currentDateLabel || `复兴纪元 ${world.currentYear || 488} 年`
+      };
+    }
+
+    return { geoCount, standingCount };
+  }
+
   function buildArchivePrompts(world, sources, options = {}) {
     const forceFull = Boolean(options.fullRebuild);
     const initial = forceFull || !world.archiveInitialized || !!sources.pasted;
@@ -4085,6 +4565,16 @@ const AETHER_ENGINE_MODULE = (() => {
     const activeAdvs = (world.temporalAdversaries || []).filter(a => a && a.status === "active").map(a => normalizeTemporalFigure(world, a));
     const yieldState = options.yieldState || null;
     const wantDrama = options.turnDrama !== false && !yieldState?.shouldQuietDrama;
+    const dramaStep = options.autoPolityDrama === false ? 0 : (options.autoPolityDrama === true ? 1 : (Number.isFinite(Number(options.autoPolityDrama)) ? Math.max(0, Math.trunc(Number(options.autoPolityDrama))) : 2));
+    const polityDue = !initial && dramaStep > 0 && !yieldState?.shouldQuietDrama && (
+      options.forcePolityDrama === true ||
+      dramaStep === 1 ||
+      ((Number(world.autoProgress?.turns || 0) + 1) % dramaStep === 0) ||
+      Number(options.calendarDaysAdvanced || 0) >= 2
+    );
+    const polityFocus = polityDue ? pickAutonomousPolityFocus(world, { recentText: sources.recent || "", maxPairs: 2 }) : { pairs: [], focusText: "" };
+    const wantAutoPolity = polityDue && polityFocus.pairs.length > 0;
+    const residentPol = wantAutoPolity ? detectResidentPolity(world) : null;
     const organicRoll = initial ? { triggered: false } : (options.organicRoll || rollOrganicTemporalEvent(world, options));
     const canBrewOrganic = Boolean(organicRoll?.triggered);
     const canBrewAllyCounter = organicRoll?.pool === "ally_counter";
@@ -4102,9 +4592,10 @@ const AETHER_ENGINE_MODULE = (() => {
       "- 若某个原典国家（如精灵王庭等）已在剧情中灭亡、瓦解、被推翻或被新政权取代，**必须**为旧国家输出 `{\"id\":\"旧国id\",\"lifecycle\":\"fallen\",\"successorName\":\"新国名\",\"transferSettlementsTo\":\"新国id\",\"fallenNote\":\"覆灭经过\"}`，并另起一项为新政权建档；严禁继续把已灭亡国家当作现存国家写进 `nationLogs`！",
       "事件 parentIds 引用已有节点 ID，polityIds 仅列受影响国家。补齐本轮出场人物 characterUpdates 与非对称双向态度 relations，尊重器灵人格。禁止从好感数字虚构关系。仅更新有依据的城邦与领主，写清地方暗流、国史和任务进度。",
       wantDrama ? "按人设演化一条有因果依据的幕后暗流。" : "本次不要新增幕后暗流。",
+      wantAutoPolity ? "【诸国自主地缘博弈（0额外请求）】针对下方焦点势力对，基于各国执政领袖性格、地缘利益与外交张力，自主推演 1~2 项真实发生的西幻地缘动态（同盟峰会/航线通商与魔导垄断/情报渗透阴谋/贸易禁运决裂/佣兵代理冲突/全面战争或和约）；严守双层防全知——publicRumor 与 spilloverToPlayer 只写港口/公会可见的公开传闻与现世波及，hiddenPlot 与 secretAgenda 锁在后台账本，并同步写出双边不对等的 fromView 与 toView。" : "",
       yieldState?.synergy?.archiveGuide ? `【生态分工与宏观协同】${yieldState.synergy.archiveGuide}` : "",
       "以下字段可省略。evidence 必须逐字摘录本轮正文单句，禁止把设想、未遂、旧战史或玩家指令当成战果。仅确定易主时填 lord。战时使用原 warId，战术 action 只填已完成的行动，结局 outcome 仅在确已封隙凯旋、双界共存、战区沦陷时三选一。时空变迁仅在后果已落定时 settle。位面时间为当地日数。交汇增减每次不超过25。",
-      '{"eraName":"时代名","divergenceTotal":35,"events":[{"year":488,"month":6,"day":14,"dateLabel":"复兴纪元 488 年 · 6月14日","title":"事件标题","parentIds":["既有节点id"],"polityIds":["受影响政权id"],"level":"地域级|大陆级|位面级","planeId":"astaria","loreAnchor":"80-200字原典背景","summary":"280-600字充实饱满的纪传体事件详述（写清前因、人物交锋、转折细节与最终定局）","aftermath":"100-240字朝堂震荡与民间格局余波"}],',
+      '{"eraName":"时代名","divergenceTotal":35,"events":[{"year":488,"month":6,"day":14,"dateLabel":"复兴纪元 488 年 · 6月14日","title":"事件标题","parentIds":["既有节点id"],"polityIds":["受影响政权id"],"level":"地域级|大陆级|位面级","planeId":"astaria","loreAnchor":"80-200字原典背景","summary":"280-600字充实饱满的纪传体事件详述（写清前因、人物交锋、转折细节与最终定局）","aftermath":"100-240字政坛震荡与民间格局余波"}],',
       '"settlementUpdates":[{"polityId":"政权id","settlementId":"城邦id","rumor":"地方暗流","status":"局势","lord":"新领主","lordTitle":"头衔","house":"家族","evidence":"易主的正文原句","orderDelta":0,"garrisonDelta":0,"prosperityDelta":0}],',
       '"riftProgress":{"planeId":"位面id","delta":0,"evidence":"原句"},"warProgress":{"warId":"当前战争id","action":"guard|raid|parley|retreat","outcome":"victory|fusion|defeat","evidence":"原句"},',
       '"temporalProgress":{"id":"当前异动id","action":"settle","evidence":"原句"},"planeTravel":{"action":"enter|return","planeId":"位面id","localDays":0,"evidence":"原句"},',
@@ -4116,6 +4607,7 @@ const AETHER_ENGINE_MODULE = (() => {
       '"nationStories":[{"polityId":"政权id","characterName":"人物名或主角","roleTag":"如缔造者/通缉犯/忠臣","title":"≤36字家国故事标题","story":"180-400字该个人与该国家的真实纠葛","impact":"≤140字现实影响"}],',
       '"undercurrent":{"charNames":["人物A","人物B"],"title":"≤36字背着主角的私下互动标题","detail":"160-360字NPC私下密谈/交易/争执/吃醋经过","cueHint":"≤110字下幕可自然露出的蛛丝马迹"},',
       '"questProgress":[{"id":"活跃任务线id","action":"advance|complete","note":"本轮达成的剧情进展"}]'
+        + (wantAutoPolity ? ', "autonomousGeopolitics":[{"fromId":"政权A的id","toId":"政权B的id","kind":"pact|summit|trade|monopoly|conspiracy|spy|embargo|rupture|skirmish|proxy|war|treaty","headline":"≤40字大陆地缘动态标题","publicRumor":"≤120字港口/公会可见的公开传闻（严禁泄露幕后黑手与机密黑幕）","hiddenPlot":"≤150字机密黑幕与真实图谋（仅存后台账本，conspiracy/spy/proxy必填）","conspiracyStage":1,"tensionDelta":-15,"spilloverToPlayer":"≤110字传抵主角所在地的现世波及（物价、委托或同伴来信）","publicStance":"≤80字双边台面姿态","secretAgenda":"≤90字双边暗中盘算","fromView":"≤70字A对B的不对等算计","toView":"≤70字B对A的不对等算计"}], "polityStandingUpdates":[{"polityId":"政权id","repDelta":5,"reason":"≤40字声望变动依据","currentDecree":"≤70字该国当期法案或官方委托契机"}]' : '')
         + (activeAdvs.length ? ', "adversaryIntelUpdates":[{"id":"强敌id或姓名","stage":"rumor|engaged（若本回合正文已正式照面交锋则填engaged）","newKnown":["本回合正文中现世众人亲眼目睹或亲耳听到的新线索"],"revealOrigin":false,"revealWeakness":false}]' : '')
         + (canDetectStoryTemporal ? ', "storyTemporalTask":null /* 仅当本轮正文已明确主动写出「尚未登记在活跃时空任务中的」来自过去/未来时间线的角色、穿越者、破封古强者、或跨时代隔空信物/残图传讯时填写（普通本土角色务必保持 null！）：{"origin":"past|future","stance":"hostile|ally|neutral","presenceMode":"echo|proxy|manifest（正文已正面照面填manifest，仅传讯/信物/风声填echo，暗线代理填proxy）","futureYear":null,"name":"正文角色名","polityId":"政权id","race":"种族","tier":"阶位","evidence":"必须逐字摘录本轮正文中证明其跨时代身份或隔空传讯的原句","rumorHook":"≤70字风声或信物引子","characterSetting":"80-160字角色层设定","subjectiveMemory":"80-150字内在执念","actionGoal":"60-120字当前动向","observableAnomaly":"50-100字外在异象","normalHistory":"后台原史/原未来","divergenceCause":"后台独立因果","weakness":"后台破绽或条件"} */' : '')
         + (canBrewOrganic ? (() => {
@@ -4132,6 +4624,8 @@ const AETHER_ENGINE_MODULE = (() => {
     const userPrompt = [
       `现世 ${world.currentDateLabel} · ${world.currentEraName} · ${world.currentLocation} · Δ${world.divergencePct}%`,
       "--- 当前诸国完整设定与现任领导人卷宗（每次同步必读，严禁张冠李戴领导人）---\n" + buildPolityLoreDossier(world),
+      wantAutoPolity ? polityFocus.focusText : "",
+      residentPol ? `主角当前所在国参考：${residentPol.polity.id}(${residentPol.polity.name})｜声望:${residentPol.rep}（${residentPol.standing}）${residentPol.polity.currentDecree ? "｜当期法案:" + residentPol.polity.currentDecree : ""}` : "",
       buildLivingTruthContext(world, options.recentText ?? sources.recent, "", sources.recent),
       "列传 " + Object.values(world.characters).sort((a,b) => Number(!!b.present) - Number(!!a.present)).slice(0, 30).map(c => `${c.name}(${c.currentHistoricalTitle}/${c.relationToPlayer}·${c.present ? "在场" : "离场"}·${shortText(c.objectiveProfile || c.mvuImpression, 70)})`).join("、").slice(0, 3600),
       "当轮城邦 " + activePolities(world).flatMap(p => (p.settlements || []).filter(s => s.warZone || s.id === activeCity || [s.name, s.lord].some(k => k && (world.currentLocation + sources.recent).includes(k)))
@@ -4372,6 +4866,8 @@ const AETHER_ENGINE_MODULE = (() => {
     const yieldState = context.yieldState || null;
     const undercurrents = (context.turnDrama === false || yieldState?.shouldQuietDrama) ? [] : parsed.undercurrent?.title ? [parsed.undercurrent] : list(parsed.undercurrents);
     const questProgress = list(parsed.questProgress).filter((q,i,arr) => q.id && arr.findIndex(x => x.id === q.id) === i && (q.action === "advance" || q.action === "complete"));
+    const autonomousGeopolitics = list(parsed.autonomousGeopolitics).filter(g => g.fromId && g.toId);
+    const polityStandingUpdates = list(parsed.polityStandingUpdates).filter(s => s.polityId);
     const advIntelUpdates = list(parsed.adversaryIntelUpdates);
     const storyTemporalTask = parsed.storyTemporalTask && typeof parsed.storyTemporalTask === "object" && parsed.storyTemporalTask.name ? parsed.storyTemporalTask : null;
     const organicRumor = parsed.organicRumor && typeof parsed.organicRumor === "object" && parsed.organicRumor.name ? parsed.organicRumor : null;
@@ -4382,7 +4878,7 @@ const AETHER_ENGINE_MODULE = (() => {
       known.add(title);
       return true;
     }).slice(0, 20);
-    if (!events.length && !polityChanges.length && !nationLogs.length && !characterUpdates.length && !relations.length && !nationStories.length && !undercurrents.length && !questProgress.length && !advIntelUpdates.length && !storyTemporalTask && !organicRumor && !Array.isArray(parsed.events) && !parsed.settlementUpdates && !parsed.warProgress && !parsed.riftProgress && !parsed.temporalProgress && !parsed.planeTravel && parsed.hasMajorChange !== false) {
+    if (!events.length && !polityChanges.length && !nationLogs.length && !characterUpdates.length && !relations.length && !nationStories.length && !undercurrents.length && !questProgress.length && !autonomousGeopolitics.length && !polityStandingUpdates.length && !advIntelUpdates.length && !storyTemporalTask && !organicRumor && !Array.isArray(parsed.events) && !parsed.settlementUpdates && !parsed.warProgress && !parsed.riftProgress && !parsed.temporalProgress && !parsed.planeTravel && parsed.hasMajorChange !== false) {
       throw new Error("史料缺少 events、人物、关系或政权变动，请重试。");
     }
     if (useArchiveDate) {
@@ -4455,6 +4951,13 @@ const AETHER_ENGINE_MODULE = (() => {
     if (advIntelUpdates.length) {
       advIntelCount = applyAdversaryIntelUpdates(world, advIntelUpdates);
     }
+    let geoCount = 0;
+    let standingCount = 0;
+    if (autonomousGeopolitics.length || polityStandingUpdates.length) {
+      const geoRes = applyAutonomousGeopolitics(world, autonomousGeopolitics, polityStandingUpdates);
+      geoCount = geoRes.geoCount;
+      standingCount = geoRes.standingCount;
+    }
     let storyTaskDetected = 0;
     let storyTaskLabel = "";
     const activeTemporalBefore = (world.temporalAdversaries || []).filter(a => a && a.status === "active");
@@ -4515,13 +5018,13 @@ const AETHER_ENGINE_MODULE = (() => {
         organicBrewLabel = rawStance === "ally" ? "随剧情自然引出1位跨时代友军" : rawStance === "neutral" ? "随剧情自然引出1位摇摆观察者" : "酝酿1条地方风声";
       }
     }
-    const applied = !!(count || polityChanges.length || nlCount || characterUpdates.length || relations.length || nsCount || ucCount || questAdvanced || advIntelCount || storyTaskDetected || organicBrewed || cities || crossings.length);
+    const applied = !!(count || polityChanges.length || nlCount || characterUpdates.length || relations.length || nsCount || ucCount || questAdvanced || geoCount || standingCount || advIntelCount || storyTaskDetected || organicBrewed || cities || crossings.length);
     if (applied && parsed.divergenceTotal != null) {
       world.divergencePct = Math.max(world.divergencePct, clamp(parsed.divergenceTotal, 0, 99.9));
     }
     if (applied) world.archiveInitialized = true;
     return { applied, count, summary: applied
-      ? `已自动更新 · ${[count && `${count}条编年`, (polityChanges.length || nlCount) && `${polityChanges.length + nlCount}条国史政局`, cities && `${cities}座城邦`, characterUpdates.length && `${characterUpdates.length}位人物`, relations.length && `${relations.length}条关系`, nsCount && `${nsCount}篇家国故事`, ucCount && `${ucCount}条幕后暗流`, questAdvanced && `${questAdvanced}项主线推进`, advIntelCount && `${advIntelCount}项现世认知更新`, storyTaskDetected && storyTaskLabel, organicBrewed && (organicBrewLabel || "酝酿1条地方风声"), ...crossings].filter(Boolean).join("，")}`
+      ? `已自动更新 · ${[count && `${count}条编年`, (polityChanges.length || nlCount) && `${polityChanges.length + nlCount}条国史政局`, geoCount && `${geoCount}项诸国地缘博弈`, standingCount && `${standingCount}项政权声望`, cities && `${cities}座城邦`, characterUpdates.length && `${characterUpdates.length}位人物`, relations.length && `${relations.length}条关系`, nsCount && `${nsCount}篇家国故事`, ucCount && `${ucCount}条幕后暗流`, questAdvanced && `${questAdvanced}项主线推进`, advIntelCount && `${advIntelCount}项现世认知更新`, storyTaskDetected && storyTaskLabel, organicBrewed && (organicBrewLabel || "酝酿1条地方风声"), ...crossings].filter(Boolean).join("，")}`
       : "本次没有新的历史记录。" };
   }
 
@@ -4701,11 +5204,42 @@ const AETHER_ENGINE_MODULE = (() => {
       activeSeepages.length > 0 && "边地传闻：部分区域偶有陌生纹章与魔导回响闪现，具体源头尚无定论。"
     ].filter(Boolean).join("\n\n");
 
-    // 标准原卡 MVU 任务双条目（仅当存在活跃时空任务且非高潮礼让期才输出，无活跃任务 = 0 Token！）
+    // 标准原卡 MVU 双向联动双核规则（depth:1，无活跃任务/线索/战局/裂隙/悖论/地缘波及时严格返回 "" = 0 Token！）
     const mvuTasks = activeAdvs.slice(0, MAX_ACTIVE_TEMPORAL_QUESTS);
-    const mvuPlot = (!quietRumor && mvuTasks.length) ? [
-      "以下为阿斯塔利亚当前暗中推进的特别事件脉络（请严格按当前阶段与可见形态自然演绎：观测态暂不在场；隔空回响仅经由信物、残图、旧物或风声传递端倪；隔空代理仅经由当地暗线与旧部显现动向；实体降临后方可在现世正面照面；现世众人仅能知晓已亲眼证实的线索，其余底细成谜）：",
-      ...mvuTasks.map(a => {
+    const pendingEcho = world.pendingPolityEcho && typeof world.pendingPolityEcho === "object" && (world.pendingPolityEcho.publicRumor || world.pendingPolityEcho.spilloverToPlayer || world.pendingPolityEcho.standingNote)
+      ? world.pendingPolityEcho : null;
+    const hasWar = Boolean(war?.active);
+    const hasHighRift = !hasWar && (world.rift?.stage || 0) >= 2;
+    const hasParadox = Boolean(paradox?.active);
+    const hasCue = Boolean(cue);
+    const hasPolityCue = Boolean(cue && (cue.kind === "polity_action" || /涉外行动/.test(cue.text || "")));
+    const hasRiftCue = Boolean(cue && /裂隙|位面/.test(cue.text || ""));
+    const hasPlotPayload = Boolean(mvuTasks.length || hasCue || hasWar || hasHighRift || hasParadox || pendingEcho);
+
+    // 生态礼让期（战斗/主线高潮）压制潜伏期传闻与非紧急外交铭牌，已正面交锋/活跃战局则保留
+    const allowPlotInQuiet = Boolean(hasWar || engagedAdvs.length || hasParadox || hasHighRift || hasCue);
+    const shouldEmitPlot = hasPlotPayload && (!quietRumor || allowPlotInQuiet);
+
+    const protocolHints = [];
+    if (mvuTasks.length && (!quietRumor || engagedAdvs.length)) {
+      protocolHints.push("- 跨世异客或信物回响：<aether_echo>形态｜阵营｜名号｜地点｜现世可见异象｜行动建议1 / 行动建议2</aether_echo>");
+    }
+    if ((pendingEcho || hasPolityCue) && !quietRumor) {
+      protocolHints.push("- 大陆外交公报与声望动向：<aether_envoy>势力名｜当前局势｜近期法案或外部传闻｜涉外行动1 / 涉外行动2</aether_envoy>");
+    }
+    if (hasWar) {
+      protocolHints.push("- 次元战线简报：<aether_front>战役名｜城防-裂隙-停战谈判｜本轮交锋战况｜固守防线 / 突袭裂隙锚点 / 战前交涉</aether_front>");
+    }
+    if (hasHighRift || hasRiftCue) {
+      protocolHints.push("- 位面裂隙观测：<aether_rift>位面或裂隙名｜交汇等级｜周边魔导与法则异常｜测试法则 / 深入探索 / 构筑封印</aether_rift>");
+    }
+    if (hasParadox) {
+      protocolHints.push("- 史册涟漪对照：<aether_ripple>历史节点｜当前世界线变化｜周边人事细节差异</aether_ripple>");
+    }
+
+    const mvuPlot = shouldEmitPlot ? [
+      "以下为阿斯塔利亚当前暗中推进的特别事件与大陆局势脉络（请严格按当前阶段与可见形态自然演绎：观测态暂不在场；隔空回响仅经由信物、残图、旧物或风声传递端倪；隔空代理仅经由当地暗线与旧部显现动向；实体降临后方可在现世正面照面；现世众人仅能知晓已亲眼证实的线索，其余底细成谜）：",
+      ...mvuTasks.filter(a => !quietRumor || a.presenceMode === "manifest" || a.encounterStage === "engaged").map(a => {
         const cl = formatAdversaryCharacterLayer(a);
         const q = a.quest;
         const modeCn = TEMPORAL_MODES[a.presenceMode]?.label || "隔空回响";
@@ -4718,19 +5252,33 @@ const AETHER_ENGINE_MODULE = (() => {
           lastDisp ? `  近期动静：${clipClean(scrubInWorldMeta(lastDisp.text) || lastDisp.text, 100)}` : "",
           cl.inWorldKnown.length ? `  现世已查明线索：${cl.inWorldKnown.join("；")}` : ""
         ].filter(Boolean).join("\n");
-      })
+      }),
+      (!quietRumor && pendingEcho) ? [
+        `- 大陆局势现世波及（${pendingEcho.polityName}${pendingEcho.partnerName ? " ↔ " + pendingEcho.partnerName : ""}）：${clipClean(pendingEcho.publicRumor, 120)}`,
+        pendingEcho.spilloverToPlayer && pendingEcho.spilloverToPlayer !== pendingEcho.publicRumor ? `  传抵本地影响：${clipClean(pendingEcho.spilloverToPlayer, 110)}` : "",
+        pendingEcho.standingNote ? `  声望与待遇反馈：${clipClean(pendingEcho.standingNote, 90)}` : ""
+      ].filter(Boolean).join("\n") : "",
+      hasCue ? `- 当前叙事契机：${clipClean(scrubInWorldMeta(cue.text) || cue.text, 160)}` : "",
+      protocolHints.length ? [
+        "【星轨纪年正文表现协议（按需单条，严禁硬凑）】仅当本楼正文确实演绎到以下对应场面时，于正文末尾（`<UpdateVariable>` 之前）附带至多 1 条管道分隔单行协议块；若本楼未触及对应场面则完全省略：",
+        ...protocolHints
+      ].join("\n") : ""
     ].filter(Boolean).join("\n") : "";
 
-    const mvuUpdate = mvuTasks.length ? [
-      "【MVU 变量更新规则 · 虚海纪年时空任务（仅操作 /事件/虚海纪年任务 路径，严禁改动原卡或任务情报板/群像助手字段）】",
+    const mvuUpdate = hasPlotPayload ? [
+      "【MVU 变量更新规则 · 虚海纪年任务（OTHER SPECIFIC REQUIREMENTS 授权隐藏节点）】",
+      "说明：`/事件/虚海纪年任务` 为 `/事件` 下的独立隐藏扩展节点，属于 `OTHER SPECIFIC REQUIREMENTS` 授权维护范围（即使未出现在 `<status_current_variables>` 展示列表中也须按需维护）；仅可操作 `/事件/虚海纪年任务` 路径，严禁改动原卡或其他插件字段。",
+      "<虚海纪年当前任务快照>",
+      ...(mvuTasks.length
+        ? mvuTasks.map(a => {
+            const ptr = escapeJsonPtr(a.name);
+            const q = a.quest;
+            return `- 任务键「${a.name}」（路径前缀 /事件/虚海纪年任务/进行中/${ptr}）：阵营=${TEMPORAL_STANCES[a.stance]?.label}｜形态=${TEMPORAL_MODES[a.presenceMode]?.label}｜阶段=${q.stage}/4｜线索度=${q.clueProgress}｜敌方根基=${q.enemyBase}｜友军协力=${q.allySupport}`;
+          })
+        : ["- 当前进行中为空（仅当本楼正文明确登场新的跨时代异客时，方可按上限 2 席在 `/事件/虚海纪年任务/进行中/<转义名>` 新建槽位，否则本轮省略）。"]),
+      "</虚海纪年当前任务快照>",
       "每回合请对照本楼已发生的正文，用标准 JSON Patch 更新 `/事件/虚海纪年任务/进行中/<任务名>` 下发生变化的字段（无变化则省略）：",
-      ...mvuTasks.map(a => {
-        const ptr = escapeJsonPtr(a.name);
-        const q = a.quest;
-        return `- 任务键「${a.name}」（路径前缀 /事件/虚海纪年任务/进行中/${ptr}）：当前 阵营=${TEMPORAL_STANCES[a.stance]?.label}、形态=${TEMPORAL_MODES[a.presenceMode]?.label}、阶段=${q.stage}/4、线索度=${q.clueProgress}、敌方根基=${q.enemyBase}、友军协力=${q.allySupport}。`;
-      }),
-      "更新口径：",
-      "1. 角色在正文正面照面/开打或关系列表变为在场时：将 `/形态` replace 为 `实体降临`，`/阶段` 至少推进至 `3`。",
+      "1. 角色在正文正面照面/交锋或关系列表变为在场时：将 `/形态` replace 为 `实体降临`，`/阶段` 至少推进至 `3`。",
       "2. 主角调查、解谜、接触信物或问出实情时：提高 `/线索度`（0-100），并将新查明的简短事实追加至 `/已查明线索`（仅限正文已证实事实，严禁剧透）。",
       "3. 主角在现世破坏其据点/改写城邦或友军牵制时：降低 `/敌方根基`（0-100）；友军协力或拉拢中立时提高 `/友军协力`（0-100）；立场发生明确转变时更新 `/阵营`（敌对/友军/中立）。",
       "4. 若本楼已明确击败、隔空瓦解、感化归附或缔结盟约结案：将 `/阶段` 设为 `4`、`/状态` 设为 `已结案`、`/结案方式` 设为 `击败|隔空瓦解|感化归附|跨时结盟`。"
@@ -5825,12 +6373,12 @@ const AETHER_ENGINE_MODULE = (() => {
     world.diplomacy = world.diplomacy || [];
 
     const statusMeta = {
-      ally: { name: "缔结同盟", delta: 6, dipStatus: "ally", tension: 72, fromView: `将「${b.name}」视作战略同盟与重要外援，愿以互信与防务协同换取长远稳定。`, toView: `将「${a.name}」视作可靠盟友，正借盟约强化自身地缘筹码与边贸安全。`, publicStance: `双方互派常驻使节，宣布建立正式同盟与联防机制。`, secretAgenda: `两国朝野虽共谋互利，却也在暗中权衡盟约主导权与各自的核心利益底线。`, facetA: `与「${b.name}」正式结盟，双方商队与使节往来频繁。`, facetB: `与「${a.name}」缔结同盟，街巷议论新盟约带来的商机。` },
+      ally: { name: "缔结同盟", delta: 6, dipStatus: "ally", tension: 72, fromView: `将「${b.name}」视作战略同盟与重要外援，愿以互信与防务协同换取长远稳定。`, toView: `将「${a.name}」视作可靠盟友，正借盟约强化自身地缘筹码与边贸安全。`, publicStance: `双方互派常驻使节，宣布建立正式同盟与联防机制。`, secretAgenda: `两国政坛与议院虽共谋互利，却也在暗中权衡盟约主导权与各自的核心利益底线。`, facetA: `与「${b.name}」正式结盟，双方商队与使节往来频繁。`, facetB: `与「${a.name}」缔结同盟，街巷议论新盟约带来的商机。` },
       trade: { name: "签署跨海商约与互市", delta: 4, dipStatus: "ally", tension: 58, fromView: `看重「${b.name}」的市场与物资互补，借互免关税拉动本国财税与港口繁荣。`, toView: `欢迎「${a.name}」的商船与奇货，但也密切留意本土商行是否会被对方挤占份额。`, publicStance: `双向削减港口关税，保障对方商队在境内合法通行与贸易。`, secretAgenda: `两国商团正借自由通商渠道顺带打探彼此的军备与物价虚实。`, facetA: `与「${b.name}」互免关税，港口堆满来自对方行省的奇货。`, facetB: `与「${a.name}」互通商路，两地商行联手压低了紧俏物资市价。` },
       spy: { name: "发起暗线策反与渗透", delta: 7, dipStatus: "embargo", tension: -62, fromView: `认为正面硬撼成本过高，决意以密探与分化手段从内部动摇「${b.name}」根基。`, toView: `察觉境内异动与谣言四起，高度怀疑「${a.name}」在背后煽风点火，已收紧边防与暗桩清查。`, publicStance: `表面仍维持冷淡接触，但边境盘查骤然趋严、双边互信跌至冰点。`, secretAgenda: `双方情报司已在暗处展开激烈反间谍与策反拉锯战。`, facetA: `暗中向「${b.name}」派出密探与煽动者，对方边境人心浮动。`, facetB: `境内频现来历不明的密使与谣言，情报司怀疑与「${a.name}」有关。` },
       embargo: { name: "宣布局部禁运与冷战", delta: 5, dipStatus: "embargo", tension: -56, fromView: `决意以贸易封锁与经济施压迫使「${b.name}」让步，阻止关键战略物资流向对方。`, toView: `痛斥「${a.name}」的禁运霸权，一边筹谋对等反制，一边暗中开辟绕开封锁的走私与替代航线。`, publicStance: `正式封锁陆海商关并互指对方破坏秩序，双边公开贸易近乎停摆。`, secretAgenda: `民间走私船与灰市商团正借禁运暴利暗中穿行，两国内部主战派与商派分歧加剧。`, facetA: `宣布对「${b.name}」实施禁运，边境关卡盘查趋严、物价波动。`, facetB: `遭「${a.name}」贸易禁运，民间商人与走私船暗流涌动。` },
       war: { name: "爆发全面战争", delta: 12, dipStatus: "war", tension: -92, fromView: `视「${b.name}」为不共戴天的头号死敌，已进入全面战时动员，誓以铁血分出胜负。`, toView: `将「${a.name}」列为最高战备仇敌，举国调兵遣将死守防线并伺机反扑。`, publicStance: `双方互下宣战布告、撤回全部使节，前线主力已进入全面交火状态。`, secretAgenda: `两军统帅都在评估奇袭补给线与拉拢第三方介入的窗口期。`, facetA: `与「${b.name}」进入战时状态，城内张贴征兵令与战报告示。`, facetB: `与「${a.name}」全面交战，前线军情与物资配给牵动全城。` },
-      merge: { name: "合并组建新联邦/共治体", delta: 16, dipStatus: "vassal", tension: 82, fromView: `将「${b.name}」纳入共同治理框架，着力整合双边法统、军政与航道资源。`, toView: `在并入「${a.name}」共治体系后，本土贵族与民众一边适应新制，一边争取地方自治话语权。`, publicStance: `宣布打破旧界合并为共治共同体，双徽旗帜并悬城头。`, secretAgenda: `旧朝遗老与新兴联治派围绕税权和官职分配仍在暗中博弈。`, facetA: `与「${b.name}」打破旧界合并为共同体，双徽旗帜并悬城头。`, facetB: `已并入「${a.name}」共治体系，旧朝边界逐步消融。` },
+      merge: { name: "合并组建新联邦/共治体", delta: 16, dipStatus: "vassal", tension: 82, fromView: `将「${b.name}」纳入共同治理框架，着力整合双边法统、军政与航道资源。`, toView: `在并入「${a.name}」共治体系后，本土贵族与民众一边适应新制，一边争取地方自治话语权。`, publicStance: `宣布打破旧界合并为共治共同体，双徽旗帜并悬城头。`, secretAgenda: `旧贵族派系与新兴联治派围绕税权和官职分配仍在暗中博弈。`, facetA: `与「${b.name}」打破旧界合并为共同体，双徽旗帜并悬城头。`, facetB: `已并入「${a.name}」共治体系，旧日国界逐步消融。` },
       neutral: { name: "恢复中立与停火", delta: 3, dipStatus: "neutral", tension: 6, fromView: `暂缓与「${b.name}」的正面摩擦，选择休养生息并审慎观察对方后续动向。`, toView: `接受与「${a.name}」的停火休战，但仍未彻底放下戒心，边防暗哨保持常规值守。`, publicStance: `双方宣布停止敌对行动、恢复礼节性通使，商旅重新试探通行。`, secretAgenda: `表面言和之下，两国都在利用停火窗口重整军备与财库。`, facetA: `与「${b.name}」达成停火协议，边境渐归平静。`, facetB: `与「${a.name}」停止敌对，商旅重新试探通行。` }
     }[nextStatus] || { name: "外交调整", delta: 3, dipStatus: "neutral", tension: 0, fromView: "", toView: "", publicStance: "", secretAgenda: "", facetA: "", facetB: "" };
 
@@ -6372,7 +6920,7 @@ const AETHER_ENGINE_MODULE = (() => {
           kind: hotDip.status === "war" ? "skirmish" : "smuggle",
           headline: hotDip.status === "war"
             ? `${a.name}与${b.name}在前线爆发奥术炮火试探，双方补给线承压`
-            : `${a.name}对${b.name}的禁运催生黑市走私潮，边境商帮暗中勾连`,
+            : `${a.name}对${b.name}的禁运催生黑市走私潮，边境跨国商会暗中勾连`,
           effect: `${b.name} 稳定 -3，${a.name} 民心 -2，边境传闻四起`,
           patchA: { morale: clamp(a.morale - 2, 10, 99) },
           patchB: { stability: clamp(b.stability - 3, 10, 99) }
@@ -9223,7 +9771,7 @@ const AETHER_ENGINE_MODULE = (() => {
       tier: "五阶·苍穹执律者",
       originMonth: 6, originDay: 19, divMonth: 8, divDay: 3,
       characterSetting: "高阶星灵裔五阶强者，身披布满古旧星纹的残破白金战甲，神情傲慢冷峻，习惯以居高临下的古军法口吻发号施令，擅长星辉阵列与高阶魔导炮击，绝不屑与“无序之辈”讲仁慈，但仍严格受限于五阶魔力储量。",
-      subjectiveMemory: "在他自己的体感里，不过几周前他才刚下令超载界门星核强行杀出重围；眼前的城邦名号、商帮议会与混血政权在他眼里全是闻所未闻的僭越叛逆，他仍以旧日圣律大军统帅自居。",
+      subjectiveMemory: "在他自己的体感里，不过几周前他才刚下令超载界门星核强行杀出重围；眼前的城邦名号、跨国商会与混血政权在他眼里全是闻所未闻的僭越叛逆，他仍以旧日圣律大军统帅自居。",
       actionGoal: "在现世沿海与要塞一带强行征召或清剿异己、搜寻散落的古代星核碎片，企图以第一纪的铁血军法重新整肃当地秩序。",
       observableAnomaly: "连续催动星辉阵列时，其战甲胸口的古老星核会发出干涩的金属爆裂声并逸散出苍白星屑，护盾光幕也会随之出现短暂脉动。",
       normalHistory: "在正常历史走向中，第一次位面战争尾声（复兴前 1000 年），旧日圣律先遣军团随圣律天穹闭合而彻底失去后援，卡萨里昂在绝境突围中连同旗舰被虚海风暴吞没解体，从此消失在历史长河中。",
@@ -10296,6 +10844,7 @@ const AETHER_ENGINE_MODULE = (() => {
     copy.lastReceipt = null;
     copy.floorChain = [];
     copy.directorCues = [];
+    copy.pendingPolityEcho = null;
     copy.lastSourceHash = "";
     copy.autoProgress = { turns: 0, lastReply: "" };
     if (copy.dimensionalWar) delete copy.dimensionalWar.afterMessageId;
@@ -10534,7 +11083,11 @@ const AETHER_ENGINE_MODULE = (() => {
     upsertCustomSettlement,
     buildPolitySettlementsPrompts,
     mergePolitySettlements,
-    buildChronicleSkillTree
+    buildChronicleSkillTree,
+    derivePolityStanding,
+    pickAutonomousPolityFocus,
+    detectResidentPolity,
+    interactWithPolity
   };
 })();
 
@@ -11438,7 +11991,7 @@ const AETHER_VISUALS_MODULE = (() => {
 })();
 
 
-// src/ui.js · 虚海纪年仪 v5.0.1
+// src/ui.js · 虚海纪年仪 v6.0.0
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -11895,8 +12448,11 @@ const AETHER_UI_MODULE = (() => {
     .toast,.busy { position:fixed; left:50%; transform:translateX(-50%); width:max-content; max-width:min(92%,640px); color:var(--ink); background:var(--lift); border:1px solid var(--gold); box-shadow:0 8px 36px #03061355; z-index:2147483647; padding:12px 21px; pointer-events:none; white-space:pre-line }
     .toast { bottom:calc(32px + env(safe-area-inset-bottom)); text-align:center }
     .busy { top:calc(20px + env(safe-area-inset-top)) }
-    .api-hud { position:fixed; top:calc(12px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:2147483646; pointer-events:none; width:max-content; max-width:min(94vw,540px) }
-    .api-pill { display:inline-flex; align-items:center; gap:8px; padding:7px 14px; border-radius:999px; border:1px solid var(--gold); background:var(--lift); color:var(--ink); box-shadow:0 6px 24px rgba(3,6,19,.48); font:12.5px/1.45 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; text-align:left }
+    .api-hud { position:fixed; top:calc(12px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:2147483646; pointer-events:none; width:max-content; max-width:min(94vw,560px) }
+    .api-pill { display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap; padding:7px 14px; border-radius:999px; border:1px solid var(--gold); background:var(--lift); color:var(--ink); box-shadow:0 6px 24px rgba(3,6,19,.48); font:12.5px/1.45 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; text-align:left }
+    .api-pill.has-retry { pointer-events:auto }
+    .api-retry { padding:2px 9px; border-radius:999px; border:1px solid var(--gold); background:rgba(214,183,124,.18); color:var(--gold); font:600 12px/1.35 "PingFang SC","Microsoft YaHei",sans-serif; cursor:pointer; white-space:nowrap }
+    .api-retry:hover { background:var(--gold); color:var(--pressed) }
     .api-pill.ok { border-color:var(--jade) }
     .api-pill.err { border-color:var(--red); color:var(--red) }
     .api-dot { width:8px; height:8px; border-radius:50%; flex:none; background:var(--gold) }
@@ -12003,12 +12559,72 @@ const AETHER_UI_MODULE = (() => {
     .parchment .adv-box { background:rgba(255,250,240,.65) }
     .adv-box b { display:block; margin-bottom:4px; color:var(--gold); font-size:12px; letter-spacing:.04em }
     .nat-pill { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border:1px solid rgba(214,183,124,.45); background:rgba(214,183,124,.1); color:var(--gold); font-size:12px }
+    .pol-resident-card { display:flex; flex-direction:column; gap:10px; padding:16px 18px; margin:0 0 18px; border:1px solid var(--gold); border-left:4px solid var(--gold); background:linear-gradient(112deg,rgba(214,183,124,.14),transparent 62%),var(--stage) }
+    .pol-stand-badge { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border:1px solid var(--gold); background:var(--base); color:var(--gold); font:600 12px/1.35 var(--mono); white-space:nowrap }
+    .pol-stand-badge.hostile { color:var(--red); border-color:var(--red) }
+    .pol-stand-badge.warm { color:var(--jade); border-color:var(--jade) }
+    .pol-act-bar { display:flex; flex-wrap:wrap; gap:8px; margin-top:2px }
+    .pol-drama-board { display:flex; flex-direction:column; gap:12px; padding:15px 17px; margin:0 0 20px; border:1px solid var(--line); border-top:3px solid var(--violet); background:linear-gradient(112deg,rgba(196,178,217,.1),transparent 65%),var(--stage) }
+    .pol-conspiracy-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr)); gap:10px }
+    .pol-conspiracy-item { display:flex; flex-direction:column; gap:6px; padding:11px 13px; border:1px solid var(--line); border-left:3px solid var(--violet); background:var(--base) }
+    .pol-stage-bar { display:flex; gap:4px; margin:2px 0 }
+    .pol-stage-bar i { flex:1; height:4px; background:var(--line); display:block }
+    .pol-stage-bar i.lit { background:var(--violet) }
+    .pol-stage-bar i.boom { background:var(--red) }
     @media (max-width:620px) {
       .front-grid,.adv-compare { grid-template-columns:minmax(0,1fr); gap:9px }
       .rift-steps,.tactics { grid-template-columns:repeat(2,minmax(0,1fr)) }
       .tactics .set-card { padding:10px; font-size:13px }
       .tactics small { font-size:11px }
     }
+  `;
+
+  // 正文内「星轨纪年铭牌」宿主页面 Scoped CSS（仅装饰 .mes_text 视图，0 改 chat[i].mes）
+  const FOLIO_STYLE_ID = "aether-chronicle-folio-style";
+  const folioHostStyles = `
+    .ac-folio-card { margin:12px 0 8px; padding:12px 14px; border-radius:6px; border:1px solid rgba(214,183,124,.45); border-left:3px solid #d6b77c; background:linear-gradient(120deg,rgba(18,28,46,.92),rgba(11,17,30,.96)); color:#f0e8d7; font:13.5px/1.65 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; box-shadow:0 4px 16px rgba(0,0,0,.28); text-align:left }
+    .ac-folio-card.ac-folio-echo { border-left-color:#76c4b0; border-color:rgba(118,196,176,.45); background:linear-gradient(120deg,rgba(14,34,39,.92),rgba(10,18,29,.96)) }
+    .ac-folio-card.ac-folio-envoy { border-left-color:#d6b77c; border-color:rgba(214,183,124,.5); background:linear-gradient(120deg,rgba(32,26,16,.92),rgba(13,18,29,.96)) }
+    .ac-folio-card.ac-folio-front { border-left-color:#d9776c; border-color:rgba(217,119,108,.52); background:linear-gradient(120deg,rgba(42,18,22,.93),rgba(14,15,25,.96)) }
+    .ac-folio-card.ac-folio-rift { border-left-color:#b59cd6; border-color:rgba(181,156,214,.5); background:linear-gradient(120deg,rgba(28,20,44,.93),rgba(12,16,28,.96)) }
+    .ac-folio-card.ac-folio-ripple { border-left-color:#c89b6e; border-color:rgba(200,155,110,.5); background:linear-gradient(120deg,rgba(34,25,18,.92),rgba(13,17,27,.96)) }
+    .ac-folio-card.ac-folio-parchment { color:#39271d; background:linear-gradient(120deg,rgba(249,242,226,.96),rgba(238,227,204,.98)); border-color:rgba(134,88,33,.46); box-shadow:0 3px 12px rgba(57,39,29,.12) }
+    .ac-folio-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px }
+    .ac-folio-badge { font:600 11.5px/1.3 "SFMono-Regular",Consolas,monospace; letter-spacing:.08em; color:#d6b77c }
+    .ac-folio-echo .ac-folio-badge { color:#8fcdbb }
+    .ac-folio-front .ac-folio-badge { color:#eda096 }
+    .ac-folio-rift .ac-folio-badge { color:#c4b2d9 }
+    .ac-folio-parchment .ac-folio-badge { color:#865821 }
+    .ac-folio-jump { appearance:none; padding:2px 9px; border-radius:3px; border:1px solid rgba(214,183,124,.45); background:rgba(214,183,124,.12); color:#d6b77c; font:600 11.5px/1.4 "PingFang SC","Microsoft YaHei",sans-serif; cursor:pointer }
+    .ac-folio-jump:hover { background:#d6b77c; color:#101620 }
+    .ac-folio-parchment .ac-folio-jump { color:#793528; border-color:rgba(121,53,40,.45); background:rgba(121,53,40,.08) }
+    .ac-folio-title { font:600 15.5px/1.4 "Noto Serif SC","Songti SC",Georgia,serif; margin:0 0 4px; color:inherit }
+    .ac-folio-pills { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 7px }
+    .ac-folio-pill { padding:1px 7px; border-radius:3px; border:1px solid rgba(214,183,124,.32); background:rgba(255,255,255,.04); font-size:11.5px; color:#b4bfce }
+    .ac-folio-parchment .ac-folio-pill { color:#614d38; background:rgba(134,88,33,.07); border-color:rgba(134,88,33,.3) }
+    .ac-folio-body { margin:0 0 8px; font-size:13.5px; line-height:1.68; color:#d7dfea }
+    .ac-folio-parchment .ac-folio-body { color:#4a3726 }
+    .ac-folio-note { margin:0 0 8px; padding:5px 9px; border-left:2px solid rgba(214,183,124,.5); background:rgba(255,255,255,.03); font-size:12.5px; color:#b4bfce }
+    .ac-folio-parchment .ac-folio-note { color:#614d38; background:rgba(134,88,33,.06) }
+    .ac-folio-meters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 9px }
+    .ac-folio-meter { padding:5px 7px; border:1px solid rgba(214,183,124,.28); border-radius:4px; background:rgba(0,0,0,.2) }
+    .ac-folio-parchment .ac-folio-meter { background:rgba(255,255,255,.55) }
+    .ac-folio-meter-top { display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px }
+    .ac-folio-bar { height:4px; background:rgba(255,255,255,.12); border-radius:2px; overflow:hidden }
+    .ac-folio-bar i { display:block; height:100%; background:#d6b77c }
+    .ac-folio-bar.breach i { background:#eda096 }
+    .ac-folio-bar.accord i { background:#8fcdbb }
+    .ac-folio-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px }
+    .ac-folio-btn { appearance:none; padding:5px 11px; border-radius:4px; border:1px solid rgba(214,183,124,.45); background:rgba(214,183,124,.11); color:#f0e8d7; font:500 12.5px/1.35 "PingFang SC","Microsoft YaHei",sans-serif; cursor:pointer; transition:background .15s,border-color .15s }
+    .ac-folio-btn:hover { background:rgba(214,183,124,.26); border-color:#d6b77c }
+    .ac-folio-parchment .ac-folio-btn { color:#39271d; background:rgba(134,88,33,.1); border-color:rgba(134,88,33,.42) }
+    .ac-floor-seal { margin:10px 0 4px; border-radius:5px; border:1px solid rgba(214,183,124,.36); background:linear-gradient(108deg,rgba(16,28,45,.88),rgba(11,17,30,.92)); color:#e8dfd0; font:12.5px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; overflow:hidden }
+    .ac-floor-seal.ac-folio-parchment { color:#39271d; background:linear-gradient(108deg,rgba(247,239,220,.95),rgba(238,226,202,.96)); border-color:rgba(134,88,33,.42) }
+    .ac-floor-seal-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 11px; cursor:pointer }
+    .ac-floor-seal-title { color:#d6b77c; font-weight:600 }
+    .ac-floor-seal.ac-folio-parchment .ac-floor-seal-title { color:#865821 }
+    .ac-floor-seal-body { padding:8px 11px 10px; border-top:1px solid rgba(214,183,124,.22); display:flex; flex-direction:column; gap:6px }
+    .ac-floor-seal-item { font-size:12.5px; line-height:1.6; color:inherit; padding-left:8px; border-left:2px solid rgba(143,205,187,.55) }
   `;
 
   // 独立 Shadow DOM 正文特殊互动微卡样式（原创西幻星金美学，0 污染酒馆 CSS）
@@ -12135,7 +12751,7 @@ const AETHER_UI_MODULE = (() => {
         }
       } catch (_) {}
       s.apiProvider = "auto";
-      s.version = 50;
+      s.version = 60;
       s.promptMode = s.promptMode === "inject" ? "inject" : "worldbook";
       s.strictBookOnly = Boolean(s.strictBookOnly);
       s.polityTrigger = s.polityTrigger === "constant" ? "constant" : "selective";
@@ -12146,9 +12762,11 @@ const AETHER_UI_MODULE = (() => {
       s.tokenBudget = Math.trunc(E.clamp(s.tokenBudget, 0, E.MAX_TOKEN_BUDGET || 12000));
       s.autoRealtimeSync = s.autoRealtimeSync !== false;
       s.autoTurnDrama = s.autoTurnDrama !== false;
+      s.autoPolityDrama = [0, 1, 2, 4].includes(Number(s.autoPolityDrama)) ? Number(s.autoPolityDrama) : 2;
       s.ecosystemYield = s.ecosystemYield !== false;
       s.mvuQuestSync = s.mvuQuestSync !== false;
-      s.showStoryBar = s.showStoryBar !== false;
+      s.inStoryFolio = s.inStoryFolio !== false;
+      s.showStoryBar = s.showStoryBar === true;
       s.showApiNotices = s.showApiNotices !== false;
       s.autoSyncEvery = Math.trunc(E.clamp(s.autoSyncEvery ?? 1, 1, 5));
       if (!Array.isArray(s.fetchedModels)) s.fetchedModels = [];
@@ -12255,7 +12873,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "5.2.2";
+    const CURRENT_VERSION = "6.0.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -12285,7 +12903,8 @@ const AETHER_UI_MODULE = (() => {
     const route = () => E.archiveRoute(settings, sandbox() ? { preview: true } : bridge);
     const apiReady = () => route() !== "local";
     const routeLabel = () => ({ custom: "独立 API · " + settings.apiModel, tavern: "酒馆当前主连接", local: "本地正文与变量联动" })[route()];
-    let generation = null;
+    let genTicket = { active: false, session: 0, startedAt: 0, beforeKey: "", source: "", received: false, ended: false };
+    let pendingReconcile = null;
     const pendingReplies = new Set();
     const validReply = key => !!key && !disposed && !cleaning && !sandbox() && !bridge.preview && settings.enabled && settings.autoRealtimeSync &&
       bridge.getChatId() === live.chatId && bridge.hasRealUserTurns?.() === true && bridge.latestReplyKey?.() === key;
@@ -12358,6 +12977,8 @@ const AETHER_UI_MODULE = (() => {
       if (disposed || cleaning || version !== session) return;
       refreshPrompt(true);
       render(true);
+      observeChatFolios();
+      scheduleDecorateFolios();
     }
     doc.getElementById(ROOT_ID)?.remove();
     const host = doc.createElement("div");
@@ -12641,6 +13262,327 @@ const AETHER_UI_MODULE = (() => {
         if (s.targetId) showSheet(s.targetKind === "person" ? "person" : "polity", s.targetId);
       }
     });
+
+    // ===== 模块 D：正文内「星轨纪年铭牌」无损美化引擎（仅操作 .mes_text DOM，绝不改写原始消息字符串） =====
+    const FOLIO_TAGS = ["aether_echo", "aether_envoy", "aether_front", "aether_rift", "aether_ripple"];
+    const FOLIO_TAG_SELECTOR = FOLIO_TAGS.join(",");
+    let chatObserver = null, folioTimer = 0;
+
+    function ensureFolioStyle() {
+      const existing = doc.getElementById(FOLIO_STYLE_ID);
+      if (disposed || cleaning || settings.inStoryFolio === false) {
+        if (existing) existing.remove?.();
+        return false;
+      }
+      if (!existing) {
+        const st = doc.createElement("style");
+        st.id = FOLIO_STYLE_ID;
+        st.textContent = folioHostStyles;
+        (doc.head || doc.body)?.appendChild?.(st);
+      }
+      return true;
+    }
+
+    function cleanupChatFolios() {
+      clearTimeout(folioTimer);
+      folioTimer = 0;
+      try { chatObserver?.disconnect?.(); } catch (_) {}
+      chatObserver = null;
+      doc.getElementById(FOLIO_STYLE_ID)?.remove?.();
+      if (typeof doc.querySelectorAll === "function") {
+        for (const el of Array.from(doc.querySelectorAll('[data-ac-generated="1"]'))) el.remove?.();
+        for (const el of Array.from(doc.querySelectorAll('[data-ac-hidden="1"]'))) {
+          if (el.style) el.style.display = "";
+          el.removeAttribute?.("data-ac-hidden");
+          el.removeAttribute?.("data-ac-rendered");
+        }
+        for (const el of Array.from(doc.querySelectorAll('[data-ac-rendered="1"],[data-ac-text-scanned="1"],[data-ac-has-card="1"]'))) {
+          el.removeAttribute?.("data-ac-rendered");
+          el.removeAttribute?.("data-ac-text-scanned");
+          el.removeAttribute?.("data-ac-has-card");
+        }
+      }
+    }
+
+    function parseFolioDrafts(str, fallback = []) {
+      const list = String(str || "").split(/[/／|｜]/).map(s => s.trim()).filter(Boolean).slice(0, 4);
+      return list.length ? list : fallback;
+    }
+
+    function buildFolioCardNode(tagName, rawText, w) {
+      const parts = String(rawText || "").replace(/\r?\n/g, " ").split(/[｜|]/).map(s => s.trim()).filter(Boolean);
+      const paperCls = settings.theme === "parchment" ? " ac-folio-parchment" : "";
+      let kind = "echo", badge = "◈ 星轨纪年铭牌", title = parts[0] || "星轨异象";
+      let pills = [], body = "", note = "", metersHtml = "", drafts = [];
+      let jumpTab = "overview", jumpSub = "", jumpLabel = "打开纪年仪";
+
+      if (tagName === "aether_echo") {
+        kind = "echo"; badge = "◈ 时空回响铭牌";
+        jumpTab = "rift"; jumpSub = "adversaries"; jumpLabel = "星轨图";
+        const [mode, faction, name, loc, phenom, acts] = parts;
+        title = name || parts[0] || "时空来客回响";
+        pills = [mode, faction, loc].filter(Boolean);
+        body = phenom || parts.slice(1).join(" · ");
+        drafts = parseFolioDrafts(acts, ["顺着现世异象线索暗中查访", "向身旁同伴询问此事的异常之处"]);
+      } else if (tagName === "aether_envoy") {
+        kind = "envoy"; badge = "◈ 大陆外交公报";
+        jumpTab = "nations"; jumpSub = "diplomacy"; jumpLabel = "诸国档案";
+        const [polName, situation, decree, acts] = parts;
+        title = polName || parts[0] || "诸国政局简报";
+        const matchedPol = (w?.polities || []).find(p => p && polName && (p.name === polName || p.name.includes(polName) || polName.includes(p.name)));
+        pills = [situation, matchedPol?.playerStanding ? `声望：${matchedPol.playerStanding}` : ""].filter(Boolean);
+        body = decree || parts.slice(1).join(" · ");
+        drafts = parseFolioDrafts(acts, ["前往当地冒险者公会打听近期政局动向", "向跨国商会探问该国法案与物价风声"]);
+      } else if (tagName === "aether_front") {
+        kind = "front"; badge = "◇ 次元战线简报";
+        jumpTab = "rift"; jumpSub = "war"; jumpLabel = "战局沙盘";
+        const [campaign, metricsStr, report, acts] = parts;
+        title = campaign || w?.dimensionalWar?.name || "次元战线交锋";
+        body = report || parts.slice(1).join(" · ");
+        const war = w?.dimensionalWar;
+        const mNums = String(metricsStr || "").match(/\d+/g) || [];
+        const def = E.clamp(Number(mNums[0] ?? war?.defense ?? 70), 0, 100);
+        const br = E.clamp(Number(mNums[1] ?? war?.breach ?? 35), 0, 100);
+        const acc = E.clamp(Number(mNums[2] ?? war?.accord ?? 10), 0, 100);
+        metersHtml = `<div class="ac-folio-meters">
+          <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>城防</span><b>${def}</b></div><div class="ac-folio-bar"><i style="width:${def}%"></i></div></div>
+          <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>裂隙</span><b>${br}</b></div><div class="ac-folio-bar breach"><i style="width:${br}%"></i></div></div>
+          <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>和谈</span><b>${acc}</b></div><div class="ac-folio-bar accord"><i style="width:${acc}%"></i></div></div>
+        </div>`;
+        drafts = parseFolioDrafts(acts, ["固守城防阵线，协助城防卫队稳住防区", "突袭裂隙锚点，压制异界魔导洪流", "发起战前交涉，试探敌方停战底线"]);
+      } else if (tagName === "aether_rift") {
+        kind = "rift"; badge = "◇ 位面裂隙观测卡";
+        jumpTab = "rift"; jumpSub = "planes"; jumpLabel = "裂隙观测";
+        const [planeName, level, anomaly, acts] = parts;
+        title = planeName || parts[0] || "异界位面裂隙";
+        pills = [level].filter(Boolean);
+        body = anomaly || parts.slice(1).join(" · ");
+        drafts = parseFolioDrafts(acts, ["测试周边魔导法则排异现象", "沿裂隙边缘深入探索异象源头", "协助奥术法环构筑封印结界"]);
+      } else if (tagName === "aether_ripple") {
+        kind = "ripple"; badge = "◈ 时间线涟漪卡";
+        jumpTab = "history"; jumpSub = ""; jumpLabel = "因果树";
+        const [nodeName, changeDesc, detailDiff, acts] = parts;
+        title = nodeName || parts[0] || "历史节点涟漪";
+        body = changeDesc || parts.slice(1).join(" · ");
+        note = detailDiff || "";
+        drafts = parseFolioDrafts(acts, ["留意周遭人事与记忆中的微妙差异"]);
+      }
+
+      const card = doc.createElement("div");
+      card.className = `ac-folio-card ac-folio-${kind}${paperCls}`;
+      card.setAttribute("data-ac-generated", "1");
+      card.setAttribute("data-ac-rendered", "1");
+      card.setAttribute("data-ac-tag", tagName);
+      card.innerHTML = `<div class="ac-folio-head">
+          <span class="ac-folio-badge">${esc(badge)}</span>
+          <button type="button" class="ac-folio-jump" data-ac-jump="${esc(jumpTab)}|${esc(jumpSub)}">${esc(jumpLabel)} ›</button>
+        </div>
+        <div class="ac-folio-title">${esc(title)}</div>
+        ${pills.length ? `<div class="ac-folio-pills">${pills.map(p => `<span class="ac-folio-pill">${esc(p)}</span>`).join("")}</div>` : ""}
+        ${body ? `<div class="ac-folio-body">${esc(body)}</div>` : ""}
+        ${note ? `<div class="ac-folio-note">${esc(note)}</div>` : ""}
+        ${metersHtml}
+        ${drafts.length ? `<div class="ac-folio-actions">${drafts.map(d => `<button type="button" class="ac-folio-btn" data-ac-draft="${esc(d)}">${esc(d)}</button>`).join("")}</div>` : ""}`;
+
+      card.addEventListener?.("click", ev => {
+        const jumpBtn = ev.target?.closest?.("[data-ac-jump]");
+        if (jumpBtn) {
+          ev.stopPropagation?.();
+          const [t, sub] = String(jumpBtn.getAttribute("data-ac-jump") || "").split("|");
+          if (t) ui.tab = t;
+          if (t === "rift" && sub) ui.riftSub = sub;
+          if (t === "nations" && sub) ui.nationsSub = sub;
+          openPanel();
+          return;
+        }
+        const draftBtn = ev.target?.closest?.("[data-ac-draft]");
+        if (draftBtn) {
+          ev.stopPropagation?.();
+          const txt = draftBtn.getAttribute("data-ac-draft") || "";
+          if (txt && bridge.fillChatInput?.(txt)) {
+            toast("已将行动草稿填入输入框，可自由修改后发送。");
+          } else if (txt) {
+            toast("未检测到聊天输入框，已复制行动方向。");
+          }
+        }
+      });
+      return card;
+    }
+
+    function collectFloorSealItems(w) {
+      if (!w) return [];
+      const items = [];
+      const push = s => {
+        const clean = String(s || "").trim();
+        if (clean && !items.includes(clean)) items.push(clean);
+      };
+      const echo = w.pendingPolityEcho;
+      if (echo) {
+        const txt = typeof echo === "string" ? echo : (echo.publicRumor || echo.spillover || echo.summary || echo.text || echo.title || "");
+        if (txt) push("大陆公报：" + E.clipClean(txt, 76));
+      }
+      for (const c of (w.polityConspiracies || []).slice(-2)) {
+        if (c && c.publicRumor && c.status !== "resolved") {
+          push("边境风声：" + E.clipClean(c.publicRumor, 76));
+        }
+      }
+      if (w.lastWorldShift?.title) {
+        push(`纪年变动：${w.lastWorldShift.title} — ${E.clipClean(w.lastWorldShift.summary || "", 56)}`);
+      }
+      const latestLog = (w.syncLogs || [])[0];
+      if (latestLog && latestLog.status === "ok" && latestLog.summary && !items.length) {
+        push("本幕记载：" + E.clipClean(latestLog.summary, 76));
+      }
+      return items.slice(0, 4);
+    }
+
+    function decorateChatFolios() {
+      if (disposed || cleaning || isDormantCard()) return;
+      if (settings.inStoryFolio === false) {
+        cleanupChatFolios();
+        return;
+      }
+      if (!ensureFolioStyle()) return;
+      const chatEl = doc.getElementById("chat");
+      if (!chatEl || typeof chatEl.querySelectorAll !== "function") return;
+      const w = world();
+      const paperCls = settings.theme === "parchment" ? " ac-folio-parchment" : "";
+      const mesTexts = Array.from(chatEl.querySelectorAll(".mes_text"));
+
+      for (const mt of mesTexts) {
+        // 同步暗夜/羊皮主题类
+        if (typeof mt.querySelectorAll === "function") {
+          for (const existing of Array.from(mt.querySelectorAll(".ac-folio-card,.ac-floor-seal"))) {
+            existing.classList?.toggle?.("ac-folio-parchment", settings.theme === "parchment");
+          }
+        }
+        // 形态 1A：直接解析为自定义标签的 <aether_*> 节点
+        const rawNodes = typeof mt.querySelectorAll === "function"
+          ? Array.from(mt.querySelectorAll(FOLIO_TAG_SELECTOR))
+          : [];
+        for (const el of rawNodes) {
+          if (el.getAttribute?.("data-ac-rendered") === "1") continue;
+          const tagName = String(el.tagName || "").toLowerCase();
+          if (!FOLIO_TAGS.includes(tagName)) continue;
+          el.setAttribute?.("data-ac-rendered", "1");
+          el.setAttribute?.("data-ac-hidden", "1");
+          if (el.style) el.style.display = "none";
+          const card = buildFolioCardNode(tagName, el.textContent || "", w);
+          if (el.parentNode?.insertBefore) el.parentNode.insertBefore(card, el.nextSibling);
+          else mt.appendChild?.(card);
+          mt.setAttribute?.("data-ac-has-card", "1");
+        }
+        // 形态 1B：被转义为纯文本 &lt;aether_*&gt;...&lt;/aether_*&gt; 或 mock DOM 内的字符串标签
+        if (mt.getAttribute?.("data-ac-text-scanned") !== "1") {
+          const html = String(mt.innerHTML || "");
+          const re = rawNodes.length
+            ? /&lt;(aether_(?:echo|envoy|front|rift|ripple))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
+            : /(?:&lt;|<)(aether_(?:echo|envoy|front|rift|ripple))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
+          let m, matched = false;
+          while ((m = re.exec(html)) !== null) {
+            matched = true;
+            const card = buildFolioCardNode(m[1].toLowerCase(), m[2], w);
+            mt.appendChild?.(card);
+            mt.setAttribute?.("data-ac-has-card", "1");
+          }
+          if (matched) {
+            mt.setAttribute?.("data-ac-rendered", "1");
+            mt.setAttribute?.("data-ac-text-scanned", "1");
+          }
+        }
+      }
+
+      // 形态 2：最新 AI 楼层无 .ac-folio-card 且本幕有新增世界动态时，挂载单行可展开 .ac-floor-seal
+      let aiTexts = [];
+      try {
+        aiTexts = Array.from(chatEl.querySelectorAll('.mes[is_user="false"] .mes_text'));
+        if (!aiTexts.length) aiTexts = Array.from(chatEl.querySelectorAll('.mes:not([is_user="true"]) .mes_text'));
+      } catch (_) {}
+      if (!aiTexts.length) aiTexts = mesTexts;
+      const latestAiText = aiTexts.at(-1);
+      if (!latestAiText) return;
+
+      const hasCard = Boolean(latestAiText.querySelector?.(".ac-folio-card") || latestAiText.getAttribute?.("data-ac-has-card") === "1");
+      const items = hasCard ? [] : collectFloorSealItems(w);
+      if (!items.length) {
+        latestAiText.querySelector?.(".ac-floor-seal")?.remove?.();
+        return;
+      }
+      const sealKey = E.fastHash(items.join("|"));
+      const curSeal = latestAiText.querySelector?.(".ac-floor-seal");
+      if (curSeal && curSeal.getAttribute?.("data-ac-seal-key") === sealKey) return;
+      for (const old of Array.from(chatEl.querySelectorAll(".ac-floor-seal"))) old.remove?.();
+
+      const seal = doc.createElement("div");
+      seal.className = `ac-floor-seal${paperCls}`;
+      seal.setAttribute("data-ac-generated", "1");
+      seal.setAttribute("data-ac-seal-key", sealKey);
+      const firstDraft = `我留意到近期传来的大陆风声与动态，决定顺藤摸瓜向周边打听详情。`;
+      seal.innerHTML = `<div class="ac-floor-seal-bar" data-ac-seal-toggle="1">
+          <span class="ac-floor-seal-title">◈ 虚海纪年 · 本幕新增 ${items.length} 项世界动态</span>
+          <span class="ac-folio-jump" data-ac-seal-label="1">展开</span>
+        </div>
+        <div class="ac-floor-seal-body" hidden>
+          ${items.map(it => `<div class="ac-floor-seal-item">${esc(it)}</div>`).join("")}
+          <div class="ac-folio-actions">
+            <button type="button" class="ac-folio-btn" data-ac-draft="${esc(firstDraft)}">填入回应草稿</button>
+            <button type="button" class="ac-folio-jump" data-ac-jump="nations|overview">打开诸国档案 ›</button>
+          </div>
+        </div>`;
+      seal.addEventListener?.("click", ev => {
+        const jumpBtn = ev.target?.closest?.("[data-ac-jump]");
+        if (jumpBtn) {
+          ev.stopPropagation?.();
+          ui.tab = "nations"; ui.nationsSub = "overview"; openPanel();
+          return;
+        }
+        const draftBtn = ev.target?.closest?.("[data-ac-draft]");
+        if (draftBtn) {
+          ev.stopPropagation?.();
+          const txt = draftBtn.getAttribute("data-ac-draft") || "";
+          if (txt && bridge.fillChatInput?.(txt)) toast("已将行动草稿填入输入框，可自由修改后发送。");
+          return;
+        }
+        const bar = ev.target?.closest?.("[data-ac-seal-toggle]");
+        if (bar) {
+          ev.stopPropagation?.();
+          const bodyEl = seal.querySelector?.(".ac-floor-seal-body");
+          const lbl = seal.querySelector?.("[data-ac-seal-label]");
+          if (bodyEl) {
+            bodyEl.hidden = !bodyEl.hidden;
+            if (lbl) lbl.textContent = bodyEl.hidden ? "展开" : "收起";
+          }
+        }
+      });
+      latestAiText.appendChild?.(seal);
+    }
+
+    function scheduleDecorateFolios() {
+      if (disposed || cleaning) return;
+      clearTimeout(folioTimer);
+      folioTimer = setTimeout(() => {
+        if (!disposed && !cleaning) decorateChatFolios();
+      }, 120);
+    }
+
+    function observeChatFolios() {
+      if (disposed || cleaning || settings.inStoryFolio === false) return;
+      if (typeof win.MutationObserver !== "function") return;
+      const chatEl = doc.getElementById("chat");
+      if (!chatEl) return;
+      try { chatObserver?.disconnect?.(); } catch (_) {}
+      chatObserver = new win.MutationObserver(mutations => {
+        if (disposed || cleaning || settings.inStoryFolio === false) return;
+        const meaningful = mutations.some(m => {
+          const nodes = [...(m.addedNodes || []), ...(m.removedNodes || [])];
+          if (!nodes.length) return false;
+          return nodes.some(n => n?.getAttribute?.("data-ac-generated") !== "1");
+        });
+        if (meaningful) scheduleDecorateFolios();
+      });
+      try { chatObserver.observe(chatEl, { childList: true, subtree: true }); } catch (_) {}
+    }
+
     const q = selector => root.querySelector(selector);
     const qa = selector => Array.from(root.querySelectorAll(selector));
     const val = name => q(`[name="${name}"]`)?.value?.trim() || "";
@@ -12649,13 +13591,15 @@ const AETHER_UI_MODULE = (() => {
       const cls = "root " + (settings.theme === "parchment" ? "parchment" : "celestial");
       root.className = cls;
       hud.className = cls + " api-hud";
+      if (!disposed && !cleaning && settings.inStoryFolio !== false) scheduleDecorateFolios();
     };
-    function showApiNotice(message, state = "loading", durationMs = 0) {
+    function showApiNotice(message, state = "loading", durationMs = 0, opts = {}) {
       if (disposed || settings.showApiNotices === false) return;
       clearTimeout(ui.apiNoticeTimer);
       ui.apiNoticeState = state;
       const cls = state === "ok" ? "ok" : state === "err" ? "err" : state === "loading" ? "loading" : "";
-      hud.innerHTML = message ? `<div class="api-pill ${cls}"><span class="api-dot"></span><span>${esc(message)}</span></div>` : "";
+      const retryBtn = opts.retry ? `<button type="button" class="api-retry" data-hud-retry="1">点此重试本楼同步</button>` : "";
+      hud.innerHTML = message ? `<div class="api-pill ${cls}${retryBtn ? " has-retry" : ""}"><span class="api-dot"></span><span>${esc(message)}</span>${retryBtn}</div>` : "";
       if (durationMs > 0) {
         ui.apiNoticeTimer = setTimeout(() => {
           if (disposed) return;
@@ -12664,6 +13608,13 @@ const AETHER_UI_MODULE = (() => {
         }, durationMs);
       }
     }
+    hud.addEventListener?.("click", e => {
+      const btn = e.target?.closest?.("[data-hud-retry]");
+      if (!btn || disposed || cleaning) return;
+      e.stopPropagation?.();
+      clearApiNotice();
+      syncArchive("", { silent: false, forceRetry: true });
+    });
     function clearApiNotice() {
       clearTimeout(ui.apiNoticeTimer);
       ui.apiNoticeState = "";
@@ -12948,6 +13899,7 @@ const AETHER_UI_MODULE = (() => {
     function planesPanel(w) {
       const r = w.rift, trip = w.planarTrip, pl = byId(w.planes,trip?.planeId);
       const now = (r.branchId && byId(w.branches,r.branchId)?.name) || byId(w.planes,r.planeId)?.name || "未锁定来源";
+      const foreignPlanes = (w.planes || []).filter(p => p && p.id !== "astaria");
       return `<section class="radar-card ${r.stage === 4 ? "battle" : ""}">
         <span class="rubric">裂隙预警 · ${esc(now)} / 交汇度 ${E.clamp(r.tension,0,100)}%</span>
         <h3>${esc(D.RIFT_STAGES[r.stage])}</h3><div class="rift-steps">${D.RIFT_STAGES.slice(1).map((s,i) =>
@@ -12957,18 +13909,28 @@ const AETHER_UI_MODULE = (() => {
           act("rift-step",r.stage === 3 ? "撕裂天幕 · 开战" : "追查异象 · 下一阶段","rift",r.planeId || "undead_plane","btn primary")}
           ${r.stage > 0 && r.stage < 4 ? act("rift-calm","封锁通道","shield") : ""}
           ${act("rumor","投递跨界传闻","echo","","link")}</div>
-      </section>${gapCard(w)}${heading("位面航程","hour")}
-      ${pl ? `<div class="auto-banner"><div><b>身在${esc(pl.name)} · 当地已过 ${Math.max(0,pl.localDays-trip.localStart)} 日</b>
-        <small>以 MVU 主历为准。尚无时间变化时可补报在异界度过的日数。</small></div>
-        ${w.currentDayTotal === trip.start ? field("tripDays","异界日数",String(pl.rate[0]),"","number",'min="0" max="36500"') : ""}
-        ${act("plane-return","返回主位面并结算","hour","","btn primary")}</div>` : '<p class="hint">流速按当地日数与主世界日数之比计算。MVU 地点或正文记录出入时自动结算，也可亲自选择航程。</p>'}
+      </section>${gapCard(w)}${heading("位面裂隙观测与探索","hour")}
+      ${pl ? `<div class="auto-banner"><div><b>当前正处于异界位面：${esc(pl.name)}</b>
+        <small>异界驻留与返程由正文与 MVU 地点自动同步；如需手动结算，请展开底部导演工具。</small></div></div>`
+        : '<p class="hint">此处观测各异界位面的裂隙交汇度、法则排异与魔导异常。点击「调查裂隙异常」即可在正文触发安全探索线索并渲染观测铭牌，避免误切异界状态。</p>'}
       <div class="front-grid">${w.planes.map(p=>`<article class="set-card">
-        <div class="row"><b>${esc(p.name)}</b><span class="num">${esc(p.rate.join(" : "))}</span></div>
-        <small>${esc(E.formatPlaneDate(p.localDays))} · 交汇 ${E.clamp(p.convergencePct,0,100)}%</small>
+        <div class="row"><b>${esc(p.name)}</b><span class="set-kind">交汇 ${E.clamp(p.convergencePct,0,100)}%</span></div>
         <span class="meter"><i style="width:${E.clamp(p.convergencePct,0,100)}%"></i></span>
-        <small>${esc(p.laws?.[0] || p.summary)}</small>
-        ${p.id === "astaria" ? "" : `<div class="inline">${!trip ? act("plane-enter","前往","next",p.id) : ""}
-          ${r.stage < 4 ? act("rift-listen","追踪传闻","echo",p.id,"link") : ""}</div>`}</article>`).join("")}</div>`;
+        <small style="color:var(--soft)"><b>法则排异特征：</b>${esc(p.laws?.[0] || p.summary)}</small>
+        ${p.summary && p.laws?.[0] ? `<small style="color:var(--faint)">${esc(E.clipClean(p.summary, 88))}</small>` : ""}
+        ${p.id === "astaria" ? "" : `<div class="inline">
+          ${act("plane-investigate","调查裂隙异常","rift",p.id,"btn")}
+          ${r.stage < 4 ? act("rift-listen","追踪传闻","echo",p.id,"link") : ""}</div>`}</article>`).join("")}</div>
+      <details class="advanced"><summary>导演工具 · 手动切换异界位面驻留态${icon("down")}</summary>
+        <div class="stack" style="margin-top:10px">
+          <small>正常游玩无需手动折跃；仅当需要强制记录主角进入或离开异界位面时使用。</small>
+          ${pl ? `<div class="inset">当前驻留：<b>${esc(pl.name)}</b>（当地已过 ${Math.max(0, pl.localDays - trip.localStart)} 日）</div>
+            ${w.currentDayTotal === trip.start ? field("tripDays","异界停留日数（可选补报）",String(pl.rate?.[0] || 1),"","number",'min="0" max="36500"') : ""}
+            ${act("plane-return","返回主位面并结算","hour","","btn primary")}`
+            : `${select("manualPlaneId","选择目标异界位面",foreignPlanes.map(p => [p.id, `${p.name}（交汇 ${E.clamp(p.convergencePct,0,100)}%）`]), foreignPlanes[0]?.id || "")}
+            ${act("plane-enter-manual","手动切入所选异界位面","next","","btn")}`}
+        </div>
+      </details>`;
     }
 
     function renderOverview(w) {
@@ -13161,7 +14123,61 @@ const AETHER_UI_MODULE = (() => {
       const linkedPolIds = new Set(povDips.map(d => d.otherId));
       const quietPols = povPol ? polList.filter(p => p.id !== povPol.id && !linkedPolIds.has(p.id)) : [];
       const povLead = povPol?.leaders?.[0] ? `${povPol.leaders[0].name}（${povPol.leaders[0].title}）` : "";
-      const dipRich = heading("国家视角外交簿","swords") + advanced("手动推演",act("politics-turn","推演新一季诸国风云","sync")) +
+      const dramaCadenceLabel = settings.autoPolityDrama > 0 ? `每 ${settings.autoPolityDrama} 轮自动轮转推演` : "仅手动推演";
+      const conspiracies = Array.isArray(w.polityConspiracies) ? w.polityConspiracies.filter(Boolean) : [];
+      const pendingEchoText = w.pendingPolityEcho
+        ? (typeof w.pendingPolityEcho === "string" ? w.pendingPolityEcho : (w.pendingPolityEcho.publicRumor || w.pendingPolityEcho.spillover || w.pendingPolityEcho.summary || w.pendingPolityEcho.text || ""))
+        : "";
+      const residentHit = typeof E.detectResidentPolity === "function" ? E.detectResidentPolity(w) : null;
+      const residentPol = residentHit?.polity || (residentHit?.id ? residentHit : null);
+      const standingCls = rep => rep <= -25 ? "hostile" : rep >= 25 ? "warm" : "";
+      const polityActions = [
+        ["inquire", "打听政局动向", "echo"],
+        ["assist", "承接官方委托", "scroll"],
+        ["negotiate", "外交游说斡旋", "shield"],
+        ["disrupt", "情报渗透搅局", "eye"],
+        ["trade", "申请特许通商", "crown"]
+      ];
+      const residentCard = residentPol ? (() => {
+        const rep = Number(residentPol.playerRep || 0);
+        const stand = residentPol.playerStanding || "中立旅人";
+        return `<section class="pol-resident-card">
+          <div class="radar-head">
+            <div>
+              <span class="rubric">当前所在国态势卡 · ${esc(w.currentLocation || residentPol.name)}</span>
+              <h3>${esc(residentPol.name)} <small style="font-weight:400;color:var(--soft)">（${esc(residentPol.regime)}）</small></h3>
+            </div>
+            <span class="pol-stand-badge ${standingCls(rep)}">${esc(stand)} · 声望 ${rep > 0 ? "+" + rep : rep}</span>
+          </div>
+          ${residentPol.currentDecree ? `<div class="aftermath-note" style="margin-top:0"><b>当期法案与委托契机：</b>${esc(residentPol.currentDecree)}</div>` : `<small>当前暂未颁布新的紧急法案，可通过下方涉外行动在冒险者公会或议院打听风声。</small>`}
+          <div class="pol-act-bar">${polityActions.map(([k, lbl, ic]) => act("polity-interact", lbl, ic, `${residentPol.id}|${k}`, k === "assist" ? "btn primary" : "btn")).join("")}</div>
+          <small>点击任一涉外行动将写入一次性叙事线索并将自然语言草稿填入输入框，绝不自动发送。</small>
+        </section>`;
+      })() : "";
+
+      const dramaBoard = `<section class="pol-drama-board">
+        <div class="radar-head">
+          <div>
+            <span class="rubric">大陆地缘动态 &amp; 情报暗战榜 · ${esc(dramaCadenceLabel)}</span>
+            <h3>诸国自主博弈与后台暗线</h3>
+          </div>
+          ${act("settings", "调整演进步频", "sync", "", "link")}
+        </div>
+        ${pendingEchoText ? `<div class="focus-bar">待传入下幕正文的现世波及：${esc(pendingEchoText)}</div>` : `<small>即使正文未提及远方政权，各存活国家也会按步频自主推进同盟峰会、魔导贸易、情报暗战与全面战争。</small>`}
+        ${conspiracies.length ? `<div class="pol-conspiracy-list">${conspiracies.slice(0, 6).map(cp => {
+          const stg = E.clamp(Number(cp.stage || 1), 1, 3);
+          const stgLbl = stg >= 3 ? "全面引爆 3/3" : stg === 2 ? "发酵 2/3" : "潜伏 1/3";
+          const actors = (cp.polityIds || []).map(pid => byId(w.polities, pid)?.name || pid).join(" × ");
+          return `<article class="pol-conspiracy-item">
+            <div class="row"><b>${esc(cp.title || actors || "跨国暗战")}</b><span class="set-kind">${esc(stgLbl)}</span></div>
+            <div class="pol-stage-bar">${[1,2,3].map(n => `<i class="${n <= stg ? (stg >= 3 ? "boom" : "lit") : ""}"></i>`).join("")}</div>
+            ${cp.publicRumor ? `<small style="color:var(--ink)"><b>公开传闻（可入正文）：</b>${esc(cp.publicRumor)}</small>` : ""}
+            ${cp.hiddenPlot ? `<div class="dip-secret"><b>机密黑幕（观众层防全知隔离）：</b>${esc(cp.hiddenPlot)}</div>` : ""}
+          </article>`;
+        }).join("")}</div>` : `<small>当前尚无正在发酵的跨国情报阴谋；随剧情同步或手动推演后，暗战账本将自动在此呈现。</small>`}
+      </section>`;
+
+      const dipRich = heading("国家视角外交簿","swords") +
         `<p class="hint">先点选一个国家，下方只以「该国单一视角」呈现它对其他国家的真实态度与对方回看；点击任意对象可一键切到对方视角对照，手机与电脑一目了然。</p>
         <div class="char-pills">
           ${polList.map(p => {
@@ -13193,10 +14209,16 @@ const AETHER_UI_MODULE = (() => {
             </details>` : ""}
             <div class="inline" style="margin-top:auto">${act("filter-dip-polity","切到" + d.otherName.slice(0,6) + "视角","eye",d.otherId,"link")}${act("polity","查看" + d.otherName.slice(0,6) + "详情","next",d.otherId,"link")}</div>
           </article>`;
-        }).join("") || '<p class="empty">该国暂未与其他国家缔结公开条约或直接对峙；可点击上方「推演新一季诸国风云」或进入该国面板主动缔盟/禁运/宣战。</p>'}</div>` +
+        }).join("") || '<p class="empty">该国暂未与其他国家缔结公开条约或直接对峙；可等待自动轮转或展开底部导演工具立即推演。</p>'}</div>` +
         (quietPols.length ? `<details style="margin-top:10px"><summary style="min-height:38px;font-size:13px">其余 ${quietPols.length} 个暂未建交 / 冷眼观望的国家（点击可切换视角）${icon("down")}</summary>
           <div class="char-pills" style="margin-top:8px">${quietPols.map(qp => `<button class="char-pill" data-act="filter-dip-polity" data-id="${esc(qp.id)}">${esc(qp.name)} · 暂未建交</button>`).join("")}</div>
-        </details>` : "");
+        </details>` : "") +
+        `<details class="advanced"><summary>导演工具 · 手动调整双边关系与立即推演${icon("down")}</summary>
+          <div class="toolbar" style="margin-top:10px">
+            ${act("politics-turn","立即推演新一季诸国风云","sync","","btn primary")}
+            ${povPol ? act("polity","打开" + povPol.name.slice(0,6) + "手动外交抽屉","swords",povPol.id,"btn") : ""}
+          </div>
+        </details>`;
 
       const stories = Array.isArray(w.nationStories) ? w.nationStories : [];
       const filteredStories = ui.storyPolityFilter === "__all__" ? stories : stories.filter(s => s.polityId === ui.storyPolityFilter);
@@ -13255,9 +14277,9 @@ const AETHER_UI_MODULE = (() => {
           <span>末代统治者 · ${esc(p.leaders?.map(l => l.name).join("、") || "未详")}</span>
         </button>`).join("") || '<small>尚无已覆灭的政权记录。</small>'}</div></details>`;
       const body = ui.nationsSub === "settlements" ? settlementsSection
-        : ui.nationsSub === "diplomacy" ? (sky + dipRich)
+        : ui.nationsSub === "diplomacy" ? (sky + dramaBoard + dipRich)
         : ui.nationsSub === "stories" ? storySection
-        : polCards + oldCourt;
+        : residentCard + dramaBoard + polCards + oldCourt;
       return subTabs + body;
     }
 
@@ -14036,6 +15058,7 @@ const AETHER_UI_MODULE = (() => {
           return `<div class="focus-bar">${esc(peers)}\n${esc(modeTxt)}（全程只读 stat_data · 0 写入 · 自动跳过外部 EJS 脚本词条）</div>`;
         })()}
         ${select("autoEvery","每几轮同步一次",[1,2,3,4,5].map(n => [String(n), "每 " + n + " 轮 AI 正文回复"]), String(settings.autoSyncEvery))}
+        ${select("autoPolityDrama","诸国自主外交与情报暗战演进步频（0 额外 API 请求）",[["1","每 1 轮 AI 回复自动推演"],["2","每 2 轮 AI 回复自动推演（默认推荐）"],["4","每 4 轮 AI 回复自动推演"],["0","仅手动推演（暂停自动轮转）"]], String(settings.autoPolityDrama ?? 2))}
         ${select("wbBudget", "世界书设定读取深度（默认 12 万字全读角色+诸国 · 最高支持 100 万字满载）", [["12000","12,000 字 · 省流档"],["22000","22,000 字 · 轻载档"],["60000","60,000 字 · 深度全卷档"],["120000","120,000 字 · 全部角色与诸国全卷档（推荐）"],["300000","300,000 字 · 超大上下文档"],["1000000","1,000,000 字 · 百万字无损满载档（高上下文独立 API）"]], String(settings.worldbookBudget || 120000))}
         <details><summary>高级操作 · 重建档案与手动补记${icon("down")}</summary>
           <div class="toolbar">${act("rebuild","重读史料建档","book")}${act("record","手动补记","quill")}</div>
@@ -14064,9 +15087,10 @@ const AETHER_UI_MODULE = (() => {
           </div>
         </label>
         <div id="receipt">${previewMarkup()}</div>
-        ${heading("外观、正文微卡与声音","moon","","h3")}
+        ${heading("外观、正文铭牌与声音","moon","","h3")}
         <div class="two">${toggle("night","暗夜星穹","moon",!paper)}${toggle("paper","象牙羊皮","book",paper)}</div>
-        ${toggle("story-bar", settings.showStoryBar !== false ? "正文下方特殊互动微卡（仅大事件克制浮现）：已开启" : "正文下方特殊互动微卡：已关闭（0 干扰）", "stars", settings.showStoryBar !== false)}
+        ${toggle("in-story-folio", settings.inStoryFolio !== false ? "正文内「星轨纪年铭牌」无损美化与草稿按钮：已开启" : "正文内「星轨纪年铭牌」无损美化：已关闭", "stars", settings.inStoryFolio !== false)}
+        ${toggle("story-bar", settings.showStoryBar === true ? "聊天框外旧版悬浮微卡（兼容模式）：已开启" : "聊天框外旧版悬浮微卡：已关闭（推荐 · 0 遮挡）", "echo", settings.showStoryBar === true)}
         ${toggle("api-notices", settings.showApiNotices !== false ? "API 调用与本楼记载实时提示（顶部轻量胶囊）：已开启" : "API 调用与本楼记载实时提示：已关闭", "echo", settings.showApiNotices !== false)}
         ${toggle("safe-top", settings.safeTopOffset ? "手机顶栏避让状态栏 (+28px)：已开启" : "手机顶栏避让状态栏 (+28px)：已关闭（如顶部被5G/电量挡住请点开）", "eye", Boolean(settings.safeTopOffset))}
         ${toggle("sound",settings.soundEnabled ? "音效已开启" : "音效已关闭","echo",settings.soundEnabled)}
@@ -14087,6 +15111,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v6.0.0</b> · 原生 DLC 重做里程碑：① 升级《命定之诗》depth:1 双核世界书工作区（`[mvu_plot]` 剧情表现协议 + 变量更新协议，无负载 0 Token）；② 全大陆诸国自主外交、情报暗战与全面战争轮转引擎（0 额外 API 请求，双层防全知阴谋账本，支持所在国声望阶位与 5 类西幻涉外行动）；③ 聊天框外悬浮微卡默认关闭，实装正文 `.mes_text` 内无损「星轨纪年铭牌」美化引擎（5 类协议铭牌 + 无标签楼层世界动态折叠条，绝不改写原始消息）；④ 位面卡片去除表面误触按钮与流速计日框，升级为裂隙异常安全观测；⑤ 重构三态就绪对账防漏楼状态机，彻底修复划卡重生成、续写与 MVU 延迟/超时漏更，失败支持顶部胶囊一键重试。</div>
             <div><b>v5.2.2</b> · 新增「正文主动写出的跨时代人物/隔空信物实证识别通道」（0 冷却、不受随机数门控限制）：凡正文里主动写出的过去/未来角色、穿越者或跨时代传讯，经原文证据句硬校验无幻觉后自动升格为原卡 MVU 时空变量任务并点亮未来互动星轨图（若重名则自动合并更新线索与形态，不重复建档）。</div>
             <div><b>v5.2.1</b> · 跨时代友军/中立/敌对全面升级为「随剧情自然引出（克制冷却，0 额外 API 调用）」：敌对危机发酵时顺着常规同步自然浮现跨时代友军或摇摆观察者的隔空信物/残图并自动建立彼岸牵制线，日常平稳保持静默绝不每轮乱刷；手动定制退居折叠「导演工具」且默认 0 API 秒出（按需勾选才调用 AI 润色）。</div>
             <div><b>v5.2.0</b> · ① 原卡 MVU 时空变量任务体系（与任务助手同款 [mvu_plot]+[mvu_update] JSON Patch，写入隔离键 stat_data.事件.虚海纪年任务，最多 2 条并发，无任务 0 占用）；② 跨时代人物升级为敌对/友军/中立动态阵营 + 观测/隔空/代理/降临 4 形态（人不必来现世即可隔空援助、现世断根基反噬与隔空瓦解）；③ 新增双端自适应「未来互动星轨图」SVG；④ 彻底修复 MVU 在场角色与正文 {角色名}(状态) 出场不同步。</div>
@@ -14169,13 +15194,23 @@ const AETHER_UI_MODULE = (() => {
             ${heading("家国故事集（本国 × 个人）","book",fallen ? "" : act("gen-nation-story","生成一篇本国故事","stars",p.id,"link"),"h3")}
             ${pStories.length ? pStories.map(st => `<div class="inset"><b>《${esc(st.title)}》· ${esc(st.roleTag)}</b>\n${esc(st.story)}</div>`).join("") : "<small>暂无本国家国故事，点右上角立刻生成。</small>"}
             ${fallen ? "" : `
+            ${heading("主角在本国声望与涉外行动","crown","","h3")}
+            <div class="mvu-card" style="border-left-color:var(--gold)">
+              <div class="row"><b>当前待遇阶位：${esc(p.playerStanding || "中立旅人")}</b><span class="num">声望 ${Number(p.playerRep || 0) > 0 ? "+" + Number(p.playerRep || 0) : Number(p.playerRep || 0)}</span></div>
+              ${p.currentDecree ? `<small><b>当期法案与委托契机：</b>${esc(p.currentDecree)}</small>` : ""}
+              <div class="pol-act-bar">${[["inquire","打听政局动向","echo"],["assist","承接官方委托","scroll"],["negotiate","外交游说斡旋","shield"],["disrupt","情报渗透搅局","eye"],["trade","申请特许通商","crown"]].map(([k,lbl,ic]) => act("polity-interact", lbl, ic, `${p.id}|${k}`, "btn")).join("")}</div>
+            </div>
             ${heading("本国视角下的对外关系","eye","","h3")}
             ${E.getPolityPerspectiveRelations(w, p.id).map(r => `<div class="pov-quote" style="margin-bottom:4px">
               <b>对 ${esc(r.otherName)}</b>（${esc(D.DIPLOMACY[r.status] || r.status)} · ${esc(r.label)} · 温度 ${r.tension > 0 ? "+" + r.tension : r.tension}）：${esc(r.myView)}${r.theirView ? `<br><span style="color:var(--soft)">对方回看：${esc(r.theirView)}</span>` : ""}
-            </div>`).join("") || "<small>暂未与其他国家缔结公开条约或直接对峙，可在下方直接发起外交行动。</small>"}
-            ${others.length ? heading("国政外交与冲突","swords","","h3") + select("target","目标势力",others.map(o=>[o.id,o.name]),target.id) +
-            `<div class="two">${[["ally","缔结同盟","shield"],["trade","跨海商约","book"],["spy","暗线策反","eye"],["embargo","实施禁运","ban"],["merge","合并联邦","crown"],["war","全面宣战","swords"]].map(([k,t,s])=>act("diplomacy",t,s,k,k==="war" ? "btn danger" : "btn")).join("")}</div>
-              ${act("conflict","推演两势力决战冲突","swords",p.id,"btn primary")}` : ""}
+            </div>`).join("") || "<small>暂未与其他国家缔结公开条约或直接对峙，可在底部导演工具发起外交行动。</small>"}
+            ${others.length ? `<details class="advanced"><summary>导演工具 · 手动调整双边关系与立即推演${icon("down")}</summary>
+              <div class="stack" style="margin-top:10px">
+                ${select("target","目标势力",others.map(o=>[o.id,o.name]),target.id)}
+                <div class="two">${[["ally","缔结同盟","shield"],["trade","跨海商约","book"],["spy","暗线策反","eye"],["embargo","实施禁运","ban"],["merge","合并联邦","crown"],["war","全面宣战","swords"]].map(([k,t,s])=>act("diplomacy",t,s,k,k==="war" ? "btn danger" : "btn")).join("")}</div>
+                ${act("conflict","推演两势力决战冲突","swords",p.id,"btn primary")}
+              </div>
+            </details>` : ""}
             `}
             <details><summary>称谓规范、日常风貌与辖地${icon("down")}</summary>
               <p>${esc(p.namingRule || p.name)}</p>
@@ -14704,7 +15739,8 @@ const AETHER_UI_MODULE = (() => {
       ui.probed = false;
       ui.more = 10; ui.scroll = {}; ui.cueInFlight = ""; ui.pasted = ""; ui.recentStat = {};
       ui.showAllKin = false; ui.ifCharId = "__auto__"; ui.ifIdeaSalt = 0; ui.aiIfIdeas = null; ui.storyPolityFilter = "__all__"; ui.relFilterChar = "__auto__"; ui.dipFilterPolity = "__auto__"; ui.genCharId = "player"; ui.genHouseInput = ""; ui.genHintInput = "";
-      generation = null;
+      genTicket = { active: false, session: 0, startedAt: 0, beforeKey: "", source: "", received: false, ended: false };
+      pendingReconcile = null;
       pendingReplies.clear();
       ui.autoFailStreak = 0; ui.cooldown = 0;
       ui.lastSyncNote = "";
@@ -14722,6 +15758,8 @@ const AETHER_UI_MODULE = (() => {
       if (!sandbox()) return loadWorld();
       refreshPrompt(true);
       render(true);
+      observeChatFolios();
+      scheduleDecorateFolios();
     }
     function diagnostic(message, state = "") {
       ui.diag = message; ui.diagClass = state;
@@ -14750,10 +15788,10 @@ const AETHER_UI_MODULE = (() => {
           if (background) {
             E.pushSyncLog(w,{status:"error",trigger:"后台追更",summary:"本批更新未写入，原档保留。可手动同步本轮。",detail:msg});
             persist(w);
-            showApiNotice(`虚海纪年仪 · 后台调用 API 失败（${E.clipClean(msg, 48)}）`, "err", 5200);
+            showApiNotice(`虚海纪年仪 · 后台调用 API 失败（${E.clipClean(msg, 48)}）`, "err", 12000, { retry: true });
             return;
           }
-          showApiNotice(`虚海纪年仪 · API 调用失败（${E.clipClean(msg, 48)}）`, "err", 4800);
+          showApiNotice(`虚海纪年仪 · API 调用失败（${E.clipClean(msg, 48)}）`, "err", 12000, { retry: true });
           if (api) diagnostic(msg,"error");
           if (!api || !q(".diag")) toast(msg);
         }
@@ -14840,6 +15878,7 @@ const AETHER_UI_MODULE = (() => {
             if (res.changed) persist(w);
             refreshPrompt();
             renderStoryBar();
+            scheduleDecorateFolios();
             if (ui.open && !ui.sheet && res.changed) render();
             if (q("#receipt")) { q("#receipt").innerHTML = previewMarkup(); updateCost(); }
           } catch (_) { /* 主连接未就绪时，仍可用世界书或近期楼层。 */ }
@@ -14862,6 +15901,7 @@ const AETHER_UI_MODULE = (() => {
     function syncArchive(pasted = "", opts = {}) {
       const silent = Boolean(opts.silent);
       const fullRebuild = Boolean(opts.fullRebuild);
+      const forceRetry = Boolean(opts.forceRetry);
       if (loading) return loading.then(() => {
         if (!disposed && !cleaning && !loading) return syncArchive(pasted, opts);
       });
@@ -14885,7 +15925,7 @@ const AETHER_UI_MODULE = (() => {
         const newStory = fullRebuild || pasted || sandbox() ? "" :
           bridge.getRecentChatText(opts.rounds || (isInitial ? 1 : settings.autoSyncEvery), { afterMessageId });
         if (silent && (!recentTextNow || reply !== opts.reply)) return;
-        if (!fullRebuild && !pasted && reply && w.autoProgress.synced === reply) {
+        if (!fullRebuild && !forceRetry && !pasted && reply && w.autoProgress.synced === reply) {
           if (!silent) toast("这段剧情已经同步。");
           return;
         }
@@ -14928,7 +15968,7 @@ const AETHER_UI_MODULE = (() => {
         );
         const signature = E.fastHash(JSON.stringify([isInitial ? "init" : "rt", sources, w.floorChain.at(-1)?.fp,
           ui.recentStat.世界, ui.recentStat.主角?.姓名, ui.recentStat.关系列表]));
-        if (!fullRebuild && w.lastSourceHash === signature) {
+        if (!fullRebuild && !forceRetry && w.lastSourceHash === signature) {
           if (!silent) toast("这段剧情已经同步。");
           return;
         }
@@ -14950,7 +15990,7 @@ const AETHER_UI_MODULE = (() => {
         }
         const { parsed, route: usedRoute, reason, inputChars, outputChars } = await E.runAutopilotPass(w, sources, settings,
           sandbox() && !E.hasCustomApiConfigured(settings) ? { preview:true } : bridge,
-          { fullRebuild, turnDrama: settings.autoTurnDrama, autoWorldEvents: settings.autoWorldEvents !== false, yieldState, cooldown, recentText: recentStory(),
+          { fullRebuild, turnDrama: settings.autoTurnDrama, autoPolityDrama: settings.autoPolityDrama, autoWorldEvents: settings.autoWorldEvents !== false, yieldState, cooldown, recentText: recentStory(),
             canContinue: () => active() && (!silent || validReply(opts.reply)) && !waitingForMvu() });
         while (active() && waitingForMvu()) await new Promise(resolve => setTimeout(resolve, 300));
         if (!active() || (silent && !validReply(opts.reply)) || (reply && bridge.latestReplyKey?.() !== reply)) return;
@@ -14967,7 +16007,7 @@ const AETHER_UI_MODULE = (() => {
           const evidenceCorpus = [newStory, recentTextNow, pasted, sources.shujuku, sources.memory].filter(Boolean).join("\n");
           const result = E.applyMidgameRebuild(draft, parsed, sourceTag, !mvuTime, {
             recent: newStory, evidenceCorpus, allowRebuildSettlement: isInitial || Boolean(pasted),
-            ai: !offline, turnDrama: settings.autoTurnDrama, autoWorldEvents: settings.autoWorldEvents !== false, yieldState
+            ai: !offline, turnDrama: settings.autoTurnDrama, autoPolityDrama: settings.autoPolityDrama, autoWorldEvents: settings.autoWorldEvents !== false, yieldState
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
@@ -14995,7 +16035,7 @@ const AETHER_UI_MODULE = (() => {
         const modelBrief = offline ? "本地联动" : (usedRoute === "tavern" ? "酒馆主连接" : (settings.apiModel || "独立 API"));
         const shortSum = String(result.summary || "").replace(/^已自动更新\s*·\s*/, "");
         if (offline && reason) {
-          showApiNotice(`虚海纪年仪 · API 异常（${E.clipClean(reason, 42)}），已转本地联动`, "err", 5200);
+          showApiNotice(`虚海纪年仪 · API 异常（${E.clipClean(reason, 42)}），已转本地联动`, "err", 12000, { retry: true });
         } else if (result.applied) {
           showApiNotice(`虚海纪年仪 · 本楼已记载（${modelBrief}）：${E.clipClean(shortSum, 64)}`, "ok", 4600);
         } else if (callRouteNow !== "local") {
@@ -15007,10 +16047,12 @@ const AETHER_UI_MODULE = (() => {
         if (silent) {
           persist();
           refreshPrompt();
+          scheduleDecorateFolios();
           if (ui.open && !ui.sheet) render();
           return;
         }
         saveChange((offline ? (reason || "本地联动") + " · " : "") + `${sourceTag}：${result.summary}`);
+        scheduleDecorateFolios();
         if (!silent && q("main")) q("main").scrollTop = 0;
       }, false, silent);
     }
@@ -15762,12 +16804,50 @@ const AETHER_UI_MODULE = (() => {
           if (!res) return;
           return saveChange(`时空来敌「${res.adv.name}」已落幕并自动撤出战局世界书`);
         }
+        case "in-story-folio":
+          settings.inStoryFolio = settings.inStoryFolio === false;
+          saveSettings();
+          if (settings.inStoryFolio) { observeChatFolios(); decorateChatFolios(); }
+          else cleanupChatFolios();
+          renderSheet();
+          return toast(settings.inStoryFolio ? "已开启正文内「星轨纪年铭牌」无损美化。" : "已关闭正文内星轨纪年铭牌并清理页面装饰。");
         case "story-bar":
-          settings.showStoryBar = settings.showStoryBar === false;
+          settings.showStoryBar = settings.showStoryBar !== true;
           saveSettings();
           renderStoryBar();
           renderSheet();
-          return toast(settings.showStoryBar ? "已开启正文下方特殊互动微卡（仅重大事件浮现）。" : "已关闭正文微卡，已从页面移除。");
+          return toast(settings.showStoryBar ? "已开启聊天框外旧版悬浮微卡（兼容模式）。" : "已关闭聊天框外旧版悬浮微卡，已从页面移除。");
+        case "polity-interact": {
+          const [polId, actionKey] = String(id || "").split("|");
+          if (typeof E.interactWithPolity !== "function") return toast("涉外互动引擎暂未就绪。");
+          const res = E.interactWithPolity(w, polId, actionKey || "inquire");
+          if (!res?.ok) return toast("无法发起该国涉外行动。");
+          persist(w); refreshPrompt();
+          if (res.draftText && bridge.fillChatInput?.(res.draftText)) {
+            closePanel();
+            return toast(`${res.summary || "已生成涉外行动线索"} · 草稿已填入输入框，可自由修改后发送。`);
+          }
+          render();
+          return toast(res.summary || "已将涉外行动写入一次性叙事线索。");
+        }
+        case "plane-investigate": {
+          const plane = byId(w.planes, id);
+          if (!plane) return;
+          const cueText = `主角决定调查「${plane.name}」在现世边缘引发的裂隙异象（当前交汇度 ${E.clamp(plane.convergencePct, 0, 100)}%，法则特征：${plane.laws?.[0] || plane.summary}），请在正文中以自然魔导观测与探索展开，并在正文末尾按协议附带 <aether_rift> 观测铭牌。`;
+          w.directorCues.unshift({ id: E.uid("cue"), once: true, text: cueText });
+          const draft = `我沿着魔导脉动异常的方向靠近「${plane.name}」的裂隙边缘，仔细观测周边法则排异与空间涟漪的变化。`;
+          persist(w); refreshPrompt();
+          if (bridge.fillChatInput?.(draft)) {
+            closePanel();
+            return toast(`已挂入「${plane.name}」裂隙探索线索并填入草稿，可自由修改后发送。`);
+          }
+          return saveChange(`已将「${plane.name}」裂隙异常调查写入下幕叙事线索`);
+        }
+        case "plane-enter-manual": {
+          const pid = val("manualPlaneId");
+          if (pid && E.enterPlane(w, pid)) return saveChange("已手动记录进入异界位面");
+          return;
+        }
         case "api-notices":
           settings.showApiNotices = settings.showApiNotices === false;
           if (!settings.showApiNotices) clearApiNotice();
@@ -16340,6 +17420,13 @@ const AETHER_UI_MODULE = (() => {
           settings.autoSyncEvery = Math.trunc(E.clamp(Number(target.value), 1, 5));
           saveSettings();
           return;
+        case "autoPolityDrama": {
+          const n = Number(target.value);
+          settings.autoPolityDrama = [0, 1, 2, 4].includes(n) ? n : 2;
+          saveSettings();
+          toast(settings.autoPolityDrama > 0 ? `诸国自主外交与情报暗战已设为每 ${settings.autoPolityDrama} 轮自动轮转推演。` : "已暂停诸国自主外交自动轮转（改为仅手动推演）。");
+          return;
+        }
         case "wbBudget":
           settings.worldbookBudget = Math.trunc(E.clamp(Number(target.value), 8000, 1000000));
           saveSettings();
@@ -16431,78 +17518,191 @@ const AETHER_UI_MODULE = (() => {
     viewport();
     receipt = compile(world());
     render();
+    observeChatFolios();
+    scheduleDecorateFolios();
     if (!sandbox()) loadWorld();
 
+    // ===== 模块 E：三态就绪对账防漏楼状态机 =====
+    function reconcileLatestFloor(triggerSource = "generation_ended") {
+      if (disposed || cleaning || sandbox() || isDormantCard()) return Promise.resolve();
+      const hasTicket = Boolean(genTicket.active || pendingReconcile);
+      if (!hasTicket) {
+        scheduleDecorateFolios();
+        return Promise.resolve();
+      }
+      const key = bridge.latestReplyKey?.();
+      if (!key || !validReply(key)) {
+        if (triggerSource === "generation_ended" || triggerSource === "mvu_timeout") {
+          genTicket.active = false;
+          pendingReconcile = null;
+        }
+        return safeSyncMvu();
+      }
+      // 若本次生成未产生新回复（如中途取消且无新楼落盘），不消耗同步次数
+      if (genTicket.active && key === genTicket.beforeKey && !genTicket.received && !pendingReconcile) {
+        genTicket.active = false;
+        return safeSyncMvu();
+      }
+      const version = session;
+      pendingReconcile = { key, session: version, triggerSource };
+      pendingReplies.add(key);
+
+      const current = () => !disposed && !cleaning && session === version && validReply(key);
+      const capture = async () => {
+        if (!current()) return;
+        if (waitingForMvu() && triggerSource !== "mvu_timeout") {
+          syncDelay = setTimeout(capture, 300);
+          return;
+        }
+        await safeSyncMvu();
+        if (!current()) return;
+        if (live.autoProgress.lastReply === key && live.autoProgress.synced === key) {
+          genTicket.active = false;
+          pendingReconcile = null;
+          pendingReplies.delete(key);
+          scheduleDecorateFolios();
+          return;
+        }
+        const completedTurns = Math.max(1, pendingReplies.size);
+        pendingReplies.clear();
+        if (live.autoProgress.lastReply !== key) {
+          E.trackFloorChanges(live, () => {
+            live.autoProgress.lastReply = key;
+            live.autoProgress.turns = Math.min(5, (live.autoProgress.turns || 0) + completedTurns);
+          });
+          persist(live);
+          refreshPrompt();
+        }
+        scheduleDecorateFolios();
+        if (live.autoProgress.turns < settings.autoSyncEvery) {
+          genTicket.active = false;
+          pendingReconcile = null;
+          return;
+        }
+        clearTimeout(autoTimer);
+        const dispatch = () => {
+          if (!current() || live.autoProgress.synced === key) {
+            genTicket.active = false;
+            pendingReconcile = null;
+            return;
+          }
+          if ((waitingForMvu() && triggerSource !== "mvu_timeout") || ui.busy || ui.syncing) {
+            autoTimer = setTimeout(dispatch, 500);
+            return;
+          }
+          genTicket.active = false;
+          pendingReconcile = null;
+          syncArchive("", { silent: true, reply: key, rounds: live.autoProgress.turns, triggerSource });
+        };
+        autoTimer = setTimeout(dispatch, 450);
+      };
+      clearTimeout(syncDelay);
+      syncDelay = setTimeout(capture, 160);
+      return Promise.resolve();
+    }
+
     return {
-      openPanel, closePanel, safeSyncMvu, mirroring,
+      openPanel, closePanel, safeSyncMvu, mirroring, decorateChatFolios,
       togglePanel() { if (ui.open) closePanel(); else openPanel(); },
       handleChatChanged() {
         if (disposed) return;
+        genTicket = { active: false, session: 0, startedAt: 0, beforeKey: "", source: "", received: false, ended: false };
+        pendingReconcile = null;
         resetView(); storageWarning = "";
         return loadWorld();
       },
       handleHistoryChanged() {
         if (disposed || sandbox()) return;
-        clearTimeout(syncDelay); clearTimeout(autoTimer); pendingReplies.clear();
+        // 关键护栏：若正处于生成期凭证激活中（例如划卡 Swipe 触发新生成），保留凭证绝不误杀！
+        const keepTicket = Boolean(genTicket.active && (Date.now() - genTicket.startedAt) < 180000);
+        clearTimeout(syncDelay); clearTimeout(autoTimer);
+        if (!keepTicket) {
+          pendingReplies.clear();
+          pendingReconcile = null;
+        }
         task++; session++; busy(""); ui.cueInFlight = ""; ui.recentStat = {};
         ui.sheet = null;
+        if (keepTicket) genTicket.session = session;
         return loadWorld();
       },
-      handleGenerationStart() {
+      handleGenerationStart(source = "unknown") {
         if (disposed || sandbox() || isDormantCard()) return;
         syncFloorDriftIfNeeded();
-        generation = { session, before: bridge.latestReplyKey?.() || "" };
+        const beforeKey = genTicket.active && (Date.now() - genTicket.startedAt) < 15000
+          ? genTicket.beforeKey
+          : (bridge.latestReplyKey?.() || "");
+        genTicket = {
+          active: true,
+          session,
+          startedAt: Date.now(),
+          beforeKey,
+          source: String(source || "unknown"),
+          received: false,
+          ended: false
+        };
         refreshPrompt(true);
         ui.cueInFlight = appliedPacket || bridge.bookActive() ? receipt.cueId : "";
       },
+      handleMessageReceived() {
+        if (disposed || sandbox() || isDormantCard()) return;
+        if (!genTicket.active) {
+          genTicket = {
+            active: true,
+            session,
+            startedAt: Date.now(),
+            beforeKey: live.autoProgress?.lastReply || "",
+            source: "message_received",
+            received: true,
+            ended: false
+          };
+        } else {
+          genTicket.received = true;
+        }
+      },
+      handleMessageRendered() {
+        if (disposed || cleaning || isDormantCard()) return;
+        observeChatFolios();
+        scheduleDecorateFolios();
+      },
+      handleFloorSettled(reason = "mvu_ended") {
+        if (disposed || cleaning || sandbox() || isDormantCard()) return;
+        scheduleDecorateFolios();
+        if (pendingReconcile || (genTicket.active && (genTicket.ended || genTicket.received || reason === "mvu_timeout"))) {
+          reconcileLatestFloor(reason);
+        }
+      },
       handleGenerationEnded(completed) {
         if (disposed || sandbox() || isDormantCard()) return;
-        const started = generation;
-        generation = null;
-        if (!started || started.session !== session) return;
-        const key = completed && bridge.latestReplyKey?.();
-        if (key && key !== started.before && ui.cueInFlight) {
+        const hadTicket = genTicket.active;
+        const beforeKey = genTicket.beforeKey;
+        if (!completed) {
+          genTicket.active = false;
+          pendingReconcile = null;
+          ui.cueInFlight = "";
+          return safeSyncMvu();
+        }
+        const key = bridge.latestReplyKey?.();
+        if (key && key !== beforeKey && ui.cueInFlight) {
           live.directorCues = live.directorCues.filter(c => c.id !== ui.cueInFlight || !c.once);
           persist(live); refreshPrompt();
         }
         ui.cueInFlight = "";
-        if (!key || key === started.before || !validReply(key)) return safeSyncMvu();
-        // 只消费真实、刚完成且未处理的 AI 楼。N 轮计数随此聊天保存，刷新不补跑。
-        const version = session;
-        if (live.autoProgress.lastReply === key) return;
-        pendingReplies.add(key);
-        const current = () => session === version && validReply(key);
-        const capture = async () => {
-          if (!current()) return;
-          if (waitingForMvu()) { syncDelay = setTimeout(capture, 350); return; }
-          await safeSyncMvu();
-          if (!current() || !pendingReplies.has(key)) return;
-          const completedTurns = pendingReplies.size;
-          pendingReplies.clear();
-          if (live.autoProgress.lastReply === key) return;
-          E.trackFloorChanges(live, () => {
-            live.autoProgress.lastReply = key;
-            live.autoProgress.turns = Math.min(5, (live.autoProgress.turns || 0) + completedTurns);
-          });
-          persist(live); refreshPrompt();
-          if (live.autoProgress.turns < settings.autoSyncEvery) return;
-          clearTimeout(autoTimer);
-          const dispatch = () => {
-            if (!current() || live.autoProgress.synced === key) return;
-            if (waitingForMvu() || ui.busy || ui.syncing) { autoTimer = setTimeout(dispatch, 600); return; }
-            syncArchive("", { silent: true, reply: key, rounds: live.autoProgress.turns });
-          };
-          autoTimer = setTimeout(dispatch, 700);
-        };
-        clearTimeout(syncDelay);
-        syncDelay = setTimeout(capture, 200);
+        if (!hadTicket || genTicket.session !== session) {
+          scheduleDecorateFolios();
+          return safeSyncMvu();
+        }
+        genTicket.ended = true;
+        scheduleDecorateFolios();
+        return reconcileLatestFloor("generation_ended");
       },
       dispose() {
         if (disposed) return;
         if (!cleaning && ringFlushTimer) flushFloorRingNow(live?.chatId);
         disposed = true; task++; session++;
+        genTicket.active = false; pendingReconcile = null;
         clearTimeout(ringFlushTimer); ringFlushTimer = 0;
         clearTimeout(retryMvu); clearTimeout(syncDelay); clearTimeout(autoTimer); clearTimeout(ui.toastTimer); clearTimeout(ui.apiNoticeTimer); clearTimeout(vpTimer); clearTimeout(probeTimer);
+        cleanupChatFolios();
         ui.burst?.(); audio.dispose();
         win.removeEventListener("resize",viewportThrottled);
         win.visualViewport?.removeEventListener("resize",viewportThrottled);
@@ -16518,7 +17718,7 @@ const AETHER_UI_MODULE = (() => {
 
 
 // src/bootstrap.js
-// 《虚海纪年仪 · AETHER CHRONICLE v5.0》TavernHelper / SillyTavern 宿主桥接与幂等热更层
+// 《虚海纪年仪 · AETHER CHRONICLE v6.0》TavernHelper / SillyTavern 宿主桥接与幂等热更层
 
 (() => {
   "use strict";
@@ -16651,7 +17851,7 @@ const AETHER_UI_MODULE = (() => {
   const ALLOWED_CARDS_KEY = "aether_chronicle_allowed_cards_v1";
   const DESTINY_CARD_RE = /命定之诗|黄昏之歌|阿斯塔利亚|奥古斯提姆|卢森提亚|伯伦斯法环|索伦蒂斯|梵尼亚|白焰港|复兴纪元/;
   const messageOption = id => ({ type: "message", message_id: id });
-  let disposed = false, busyDepth = 0, settling = false, settleTimer, cleaned = false;
+  let disposed = false, busyDepth = 0, settling = false, settleTimer, busyTimer, cleaned = false;
   let activeBook = null, lastBookSignature = "", lastPrune = null;
   function isMvuBusy() {
     try { return busyDepth > 0 || settling || !!getThApi("Mvu")?.isDuringExtraAnalysis?.(); }
@@ -16908,13 +18108,17 @@ const AETHER_UI_MODULE = (() => {
   };
   function dynamicTemplate(kind, id) {
     // id 只作为 JSON 字符串常量使用，封住模板结束符和宿主宏。
-    const key = JSON.stringify(String(id || "")).replace(/[<>{}%]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
-    const path = kind === "overview" ? "?.overview"
-      : kind === "temporal" ? "?.temporal"
-      : kind === "mvuPlot" ? "?.mvuPlot"
-      : kind === "mvuUpdate" ? "?.mvuUpdate"
-      : `?.${kind}?.[${key}]?.text`;
-    return `<%- (() => { try { const aether_chronicle = typeof window !== "undefined" && window.__aetherChronicleArchive?.(); const text = aether_chronicle?.prompt${path}; return typeof text === "string" ? text : ""; } catch { return ""; } })() %>`;
+    const esc = s => JSON.stringify(String(s || "")).replace(/[<>{}%]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+    const key = esc(id);
+    const isSimple = kind === "overview" || kind === "temporal" || kind === "mvuPlot" || kind === "mvuUpdate";
+    const path = isSimple ? `?.${kind}` : `?.${kind}?.[${key}]?.text`;
+    const varPath = isSimple
+      ? esc(`aether_chronicle.prompt.${kind}`)
+      : esc(`aether_chronicle.prompt.${kind}.${String(id || "")}.text`);
+    const fallbackExpr = isSimple
+      ? `getvar(${varPath})`
+      : `(getvar(${varPath}) ?? getvar("aether_chronicle.prompt")?.[${esc(kind)}]?.[${key}]?.text)`;
+    return `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt${path}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? ${fallbackExpr} : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`;
   }
   function worldbookPlan(bundle, opts) {
     const rows = [[BOOK_PREFIX + "现世概况与法则", "constant", [], "overview"]];
@@ -16922,18 +18126,18 @@ const AETHER_UI_MODULE = (() => {
       rows.push([BOOK_PREFIX + "时空异动与战局", "constant", [], "temporal"]);
     }
     if (opts.mvuQuestSync !== false && bundle.mvuPlot && String(bundle.mvuPlot).trim()) {
-      rows.push(["[mvu_plot]" + BOOK_PREFIX + "时空任务引导", "constant", [], "mvuPlot"]);
+      rows.push(["[mvu_plot]" + BOOK_PREFIX + "剧情与正文表现协议", "constant", [], "mvuPlot", "", { type: "at_depth", role: "system", depth: 1, order: 1170 }]);
     }
     if (opts.mvuQuestSync !== false && bundle.mvuUpdate && String(bundle.mvuUpdate).trim()) {
-      rows.push(["[mvu_update]" + BOOK_PREFIX + "时空任务更新", "constant", [], "mvuUpdate"]);
+      rows.push(["[mvu_plot]" + BOOK_PREFIX + "变量更新协议", "constant", [], "mvuUpdate", "", { type: "at_depth", role: "system", depth: 1, order: 99997 }]);
     }
     for (const p of Object.values(bundle.polities)) rows.push([BOOK_PREFIX + "政权·" + p.name, opts.polityTrigger === "constant" ? "constant" : "selective", p.keys, "polities", p.id]);
     if (opts.enableCharEntries !== false) for (const c of Object.values(bundle.characters)) rows.push([BOOK_PREFIX + "人物·" + c.name, "selective", c.keys, "characters", c.id]);
-    return rows.map(([fullName, type, keys, kind, id], i) => ({
+    return rows.map(([fullName, type, keys, kind, id, customPos], i) => ({
       name: fullName, enabled: true,
       strategy: { type, keys, keys_secondary: { logic: "and_any", keys: [] }, scan_depth: "same_as_global" },
       content: dynamicTemplate(kind, id),
-      position: { type: "after_character_definition", role: "system", depth: 4, order: 99700 + i },
+      position: customPos || { type: "after_character_definition", role: "system", depth: 4, order: 99700 + i },
       probability: 100, recursion: { prevent_incoming: true, prevent_outgoing: true, delay_until: null },
       effect: { sticky: null, cooldown: null, delay: null }
     }));
@@ -17572,12 +18776,16 @@ const AETHER_UI_MODULE = (() => {
     if (payload?.dryRun || String(payload?.generation_id || "").startsWith("ac_gen_")) return;
     memory = { chatId: getChatIdSafe(), text: AETHER_ENGINE_MODULE.collectPromptMemory(payload) };
   }));
-  bindEvent(tEv.MESSAGE_SENT || "message_sent", external(() => app.handleGenerationStart()));
-  bindEvent(tEv.GENERATION_AFTER_COMMANDS || "generation_after_commands", external(() => app.handleGenerationStart()));
+  bindEvent(tEv.MESSAGE_SENT || "message_sent", external(() => app.handleGenerationStart("message_sent")));
+  bindEvent(tEv.GENERATION_AFTER_COMMANDS || "generation_after_commands", external(() => app.handleGenerationStart("generation_after_commands")));
+  bindEvent(tEv.GENERATION_STARTED || "generation_started", external(() => app.handleGenerationStart("generation_started")));
+  bindEvent(tEv.MESSAGE_RECEIVED || "message_received", external(() => app.handleMessageReceived?.()));
+  bindEvent(tEv.CHARACTER_MESSAGE_RENDERED || "character_message_rendered", () => { if (!disposed) app.handleMessageRendered?.(); });
+  bindEvent(tEv.MESSAGE_UPDATED || "message_updated", () => { if (!disposed) app.handleMessageRendered?.(); });
   bindEvent(tEv.GENERATION_ENDED || "generation_ended", external(() => app.handleGenerationEnded(true)));
   bindEvent(tEv.GENERATION_STOPPED || "generation_stopped", external(() => app.handleGenerationEnded(false)));
   bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => {
-    busyDepth = 0; settling = false; clearTimeout(settleTimer);
+    busyDepth = 0; settling = false; clearTimeout(settleTimer); clearTimeout(busyTimer);
     activeBook = lastPrune = null; lastBookSignature = ""; lastMvuQuestSig = "";
     cancelOwnCalls(); clearMemory(); app.handleChatChanged();
   });
@@ -17607,6 +18815,23 @@ const AETHER_UI_MODULE = (() => {
       }
     }
   } catch (_) {}
+  const scheduleBusyWatchdog = (left = 3) => {
+    clearTimeout(busyTimer);
+    if (disposed || busyDepth <= 0) return;
+    busyTimer = setTimeout(() => {
+      if (disposed || busyDepth <= 0) return;
+      if (left > 1) {
+        scheduleBusyWatchdog(left - 1);
+        return;
+      }
+      busyDepth = 0;
+      settling = false;
+      if (!cleaned) {
+        app.safeSyncMvu();
+        app.handleFloorSettled?.("mvu_timeout");
+      }
+    }, 5000);
+  };
   const variableEvents = new Set();
   function monitorVariables(events) {
     const on = (ev, handler) => {
@@ -17614,17 +18839,24 @@ const AETHER_UI_MODULE = (() => {
       variableEvents.add(ev);
       bindEvent(ev, handler);
     };
-    on(events?.VARIABLE_UPDATE_STARTED, () => { busyDepth++; });
+    on(events?.VARIABLE_UPDATE_STARTED, () => {
+      busyDepth++;
+      scheduleBusyWatchdog(3);
+    });
     on(events?.VARIABLE_UPDATE_ENDED, (after, before) => {
       if (!cleaned && app.mirroring() && before?.aether_chronicle && after && typeof after === "object" && !after.aether_chronicle) {
         try { after.aether_chronicle = before.aether_chronicle; } catch (_) {}
       }
       busyDepth = Math.max(0, busyDepth - 1);
+      if (busyDepth === 0) clearTimeout(busyTimer);
       settling = true;
       clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
         settling = false;
-        if (!disposed && !cleaned) app.safeSyncMvu();
+        if (!disposed && !cleaned) {
+          app.safeSyncMvu();
+          app.handleFloorSettled?.("mvu_ended");
+        }
       }, 180);
     });
   }
@@ -17637,6 +18869,7 @@ const AETHER_UI_MODULE = (() => {
     if (disposed) return;
     disposed = true;
     clearTimeout(settleTimer);
+    clearTimeout(busyTimer);
     clearTimeout(historyTimer);
     activeBook = null;
     if (hostWin.__aetherChronicleArchive === readActivePrompt) delete hostWin.__aetherChronicleArchive;

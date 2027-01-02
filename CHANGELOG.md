@@ -1,5 +1,24 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》更新记录（Changelog）
 
+## v6.0.0
+
+- **原生 DLC 双核世界书工作区升级（`position: 4 / depth: 1`）**：
+  - 将两条 MVU 联动规则升级至《命定之诗》DLC 标准深度工作区，统一使用 `[mvu_plot]` 前缀：`[mvu_plot][虚海纪年仪]剧情与正文表现协议`（`depth: 1, order: 1170`）与 `[mvu_plot][虚海纪年仪]变量更新协议`（`depth: 1, order: 99997`，显式声明 `/事件/虚海纪年任务` 为 `OTHER SPECIFIC REQUIREMENTS` 授权隐藏节点，且不拼入 `flatFallback`）；无活跃任务/线索/战局/高阶裂隙/悖论/未播报公报时严格保持 **0 Token**；
+  - 独立联动世界书（`世界书-虚海纪年仪-动态联动书-v6.0.0.json`）出厂内置 3 条 `ignoreBudget: true` 核心动态模板，全面支持双源读取（脚本就绪优先读 `window.__aetherChronicleArchive`，仅刷新首帧未加载时安全回退 `getvar`，切卡/禁用返回 `null` 时绝不误读过期变量）。
+- **全大陆诸国自主外交·情报暗战·全面战争引擎 & 玩家涉外互动（0 额外 API 请求）**：
+  - 新增 `pickAutonomousPolityFocus()` 公平轮转选择器与 `settings.autoPolityDrama`（默认每 2 轮，支持 `1 / 2 / 4 / 0`）：即使主角未踏足、正文未提及远方政权，也会结合执政领袖性格与外交张力自主推演六大西幻地缘谱系（同盟峰会、航线通商与魔导垄断、情报暗战与内部颠覆、外交决裂与贸易禁运、边境佣兵代理战、全面宣战与和约）；
+  - 同步维护国家双边不对等视角（`fromView` / `toView`、`publicStance` / `secretAgenda`）与 3 阶段双层防全知阴谋账本（`world.polityConspiracies`：`潜伏 1/3 → 发酵 2/3 → 全面引爆 3/3`），严守 `hiddenPlot` 机密黑幕与 `secretAgenda` 0 字节泄露给正文，仅将公开传闻与现世波及（`spilloverToPlayer`）经 `pendingPolityEcho` 自然投射为大陆外交公报；
+  - 「诸国」面板新增「当前所在国态势卡」（`detectResidentPolity` + 6 阶西幻声望待遇 `playerRep` / `playerStanding` / `currentDecree` + `interactWithPolity` 5 类西幻涉外行动）与「大陆地缘动态 & 情报暗战榜」，原手动改外交表单收进底部折叠导演工具，原有双向视角与全部子功能 100% 保留。
+- **去掉默认外部悬浮微卡，实装正文内五大「星轨纪年铭牌」无损 DOM 美化引擎**：
+  - `settings.showStoryBar` 默认改为 `false`，新增 `settings.inStoryFolio`（默认 `true`）；
+  - 注入轻量化 Scoped CSS（`#aether-chronicle-folio-style`）与 `#chat` 防抖 `MutationObserver`，仅操作已渲染的 `.mes_text` DOM（**严禁调用 `setChatMessages` 改写 `chat[i].mes` 原文**），原地美化 `<aether_echo>`、`<aether_envoy>`、`<aether_front>`、`<aether_rift>`、`<aether_ripple>` 五类西幻星轨铭牌（支持点击底部草稿按钮填入输入框、右上角直达面板子页），并在无标签最新 AI 楼层有新增世界动态时无损挂载单行折叠 `.ac-floor-seal`；`dispose()` 完整清理样式与生成节点，0 残留。
+- **位面系统去鸡肋防误点改造**：
+  - 移除「位面与裂隙」卡片表面裸露的 `[前往]` 按钮、流速倍比大字与静态异界日数输入框，改为裂隙交汇度观测与安全正文联动按钮「调查裂隙异常」；手动异界折跃收拢进底部二级折叠导演工具，底层 `enterPlane` / `returnFromPlane` 保持向后兼容。
+- **三态就绪对账防漏楼状态机**：
+  - 补齐 `GENERATION_STARTED`、`MESSAGE_RECEIVED`、`CHARACTER_MESSAGE_RENDERED`、`MESSAGE_UPDATED` 全生命周期事件，并为 MVU 忙锁新增 15 秒 3 段递进超时自愈守护；
+  - 引入生成期凭证 `genTicket` 与双出口对账 `reconcileLatestFloor`，完整区分「纯左右翻看旧 Swipe（0 模型调用）」与「划卡重生成 / Continue 续写 / MVU 延迟落定 / MVU 异常卡死超时自愈」，异常时顶部 `.api-hud` 提供原因与一键重试；
+  - 全源码清理旧古风词残留，统一校准为正统西幻奥术文风，并通过全部 21 套自动化红队验收测试。
+
 ## v5.2.2
 
 - **新增「正文主动写出的跨时代人物/隔空信物」原句实证识别通道（0 冷却、不受随机数门控限制）**：
