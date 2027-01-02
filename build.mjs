@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "6.1.1";
+const VERSION = "6.1.2";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 修复诸国自主外交长期不演化的四大根因（解除《群像助手》共存误杀、独立单调步频计数 politySyncCount、日常楼纯地缘回复过格式校验、国名简称与 from/to 容错匹配），完整保留 v6.1.0 明文化世界书规则与 6 套原生正文美化正则。`,
+  notes: `${TAG} · 彻底移除楼层底部外挂黑框(.ac-floor-seal) + 6套正则与兜底卡片统一对齐《命定之诗》暖羊皮纸美学 + 世界书4条纯中文明文规则置顶 + 自动数据槽加中文注释且支持顶栏[规则]实时预览发送给AI的完整原文。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
@@ -323,10 +323,10 @@ const makeWorldbookEntry = (uid, comment, content, { constant = true, keys = [],
   cooldown: 0,
   delay: 0
 });
-const makeStandaloneEntry = (uid, comment, kind, posOpts) => makeWorldbookEntry(
+const makeStandaloneEntry = (uid, comment, kind, noteDesc, posOpts) => makeWorldbookEntry(
   uid,
   comment,
-  `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt?.${kind}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? getvar("aether_chronicle.prompt.${kind}", { defaults: "" }) : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`,
+  `<%- (() => { /* 【自动数据槽·无需修改】${noteDesc}（可在插件顶栏点「规则」展开查看本轮实际发给 AI 的纯中文原文） */ try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt?.${kind}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? getvar("aether_chronicle.prompt.${kind}", { defaults: "" }) : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`,
   { constant: true, keys: [], ignoreBudget: true, ...posOpts }
 );
 
@@ -384,18 +384,18 @@ const RULE_IN_STORY_TAGS = `【虚海纪年仪 · 六大玩法专属正文标签
 const standaloneWorldbook = {
   name: "【虚海纪年仪】动态现世书",
   entries: {
-    "0": makeWorldbookEntry(0, "[虚海纪年仪][总则]玩法设定指导与防全知铁律", RULE_OVERVIEW, { constant: true, order: 99680, position: 1, depth: 4, role: 0, ignoreBudget: true }),
-    "1": makeWorldbookEntry(1, "[虚海纪年仪][规则]诸国声望特权、外交与暗战奖励", RULE_POLITY_REWARDS, { constant: false, keys: ["声望","公会","议院","执政厅","市政厅","商会","法案","委托","悬赏","外交","禁运","阴谋","暗桩","城防","领主","政权","公报","贵族","特使"], order: 99685, position: 1, depth: 4, role: 0, ignoreBudget: false }),
-    "2": makeWorldbookEntry(2, "[虚海纪年仪][规则]时空来客四态、位面裂隙与战线奖励", RULE_TEMPORAL_RIFT_REWARDS, { constant: false, keys: ["异象","裂隙","回响","时空","信物","残图","星轨","封印","位面","异界","战线","锚点","防线","授勋","遗物","法环"], order: 99690, position: 1, depth: 4, role: 0, ignoreBudget: false }),
+    "0": makeWorldbookEntry(0, "[虚海纪年仪][总则]玩法设定指导与防全知铁律", RULE_OVERVIEW, { constant: true, order: 99995, position: 1, depth: 4, role: 0, ignoreBudget: true }),
+    "1": makeWorldbookEntry(1, "[虚海纪年仪][规则]诸国声望特权、外交与暗战奖励", RULE_POLITY_REWARDS, { constant: false, keys: ["声望","公会","议院","执政厅","市政厅","商会","法案","委托","悬赏","外交","禁运","阴谋","暗桩","城防","领主","政权","公报","贵族","特使"], order: 99990, position: 1, depth: 4, role: 0, ignoreBudget: false }),
+    "2": makeWorldbookEntry(2, "[虚海纪年仪][规则]时空来客四态、位面裂隙与战线奖励", RULE_TEMPORAL_RIFT_REWARDS, { constant: false, keys: ["异象","裂隙","回响","时空","信物","残图","星轨","封印","位面","异界","战线","锚点","防线","授勋","遗物","法环"], order: 99985, position: 1, depth: 4, role: 0, ignoreBudget: false }),
     "3": makeWorldbookEntry(3, "[虚海纪年仪][美化]六大玩法专属标签触发协议", RULE_IN_STORY_TAGS, { constant: true, order: 1165, position: 4, depth: 1, role: 0, ignoreBudget: true }),
-    "4": makeStandaloneEntry(4, "[虚海纪年仪]现世概况与法则", "overview", { order: 99700, position: 1, depth: 4, role: 0 }),
-    "5": makeStandaloneEntry(5, "[mvu_plot][虚海纪年仪]剧情与正文表现协议", "mvuPlot", { order: 1170, position: 4, depth: 1, role: 0 }),
-    "6": makeStandaloneEntry(6, "[mvu_plot][虚海纪年仪]变量更新协议", "mvuUpdate", { order: 99997, position: 4, depth: 1, role: 0 })
+    "4": makeStandaloneEntry(4, "[虚海纪年仪]现世概况与法则", "overview", "自动读取当前聊天的现世日期、十国实况与近期亲历编年", { order: 99700, position: 1, depth: 4, role: 0 }),
+    "5": makeStandaloneEntry(5, "[mvu_plot][虚海纪年仪]剧情与正文表现协议", "mvuPlot", "仅在有活跃时空任务、大陆公报、战线或高阶裂隙时自动注入剧情指引；平时 0 Token", { order: 1170, position: 4, depth: 1, role: 0 }),
+    "6": makeStandaloneEntry(6, "[mvu_plot][虚海纪年仪]变量更新协议", "mvuUpdate", "仅在有活跃时空变量任务时自动注入 MVU 更新规则；平时 0 Token", { order: 99997, position: 4, depth: 1, role: 0 })
   }
 };
 fs.writeFileSync(path.join(dir, worldbookFileName), JSON.stringify(standaloneWorldbook, null, 2), "utf8");
 
-// 生成 6 套标准 SillyTavern 正文美化正则（自然西幻书信/公报/手记/封缄质感，0 外挂按钮、0 改原文、仅展示层 markdownOnly:true）
+// 生成 6 套标准 SillyTavern 正文美化正则（对齐《命定之诗》暖米白羊皮纸美学，0 外挂按钮、0 改原文、仅展示层 markdownOnly:true）
 const regexDir = path.join(dir, "dist", "regex");
 fs.mkdirSync(regexDir, { recursive: true });
 const makeRegexCard = ({ id, file, scriptName, findRegex, replaceString }) => {
@@ -424,42 +424,42 @@ const regexPack = [
     file: "正则1-时空回响-ac_echo.json",
     scriptName: "[虚海纪年仪] 时空回响 · 星砂残笺美化",
     findRegex: "/<(?:ac|aether)_echo>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_echo>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_echo" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(130,196,180,.38);border-left:3px solid #7ec6b4;background:linear-gradient(135deg,rgba(14,29,36,.88),rgba(10,16,26,.94));color:#e6efe9;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.22)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(130,196,180,.2)"><span style="font-size:11.5px;letter-spacing:.14em;color:#8fcdbb">◇ 星砂残笺 · $1 · $2</span><span style="font-size:11.5px;color:#a8beb8">$4</span></div><div style="font-size:15.5px;font-weight:600;color:#f3f7f4;margin-bottom:4px">$3</div><div style="color:#d6e3df;font-style:italic">$5</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(130,196,180,.22);font-size:12px;color:#9ebdb4">可循端倪：$6</div></div>`
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_echo" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #cfe0db;border-left:3px solid #4b8f82;background:linear-gradient(180deg,#f5faf8,#edf5f2);color:#2d3c38;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(45,75,68,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(75,143,130,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#347569">◇ 星砂残笺 · $1 · $2</span><span style="font-size:11.5px;color:#5e7a74">$4</span></div><div style="font-size:15.5px;font-weight:600;color:#1e2f2b;margin-bottom:4px">$3</div><div style="color:#374b46;font-style:italic">$5</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(75,143,130,.25);font-size:12px;color:#4f6e67">可循端倪：$6</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-envoy-v610",
     file: "正则2-大陆公报-ac_envoy.json",
     scriptName: "[虚海纪年仪] 大陆公报 · 火漆简报美化",
     findRegex: "/<(?:ac|aether)_envoy>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_envoy>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_envoy" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(214,183,124,.42);border-left:3px solid #d6b77c;background:linear-gradient(135deg,rgba(32,25,16,.9),rgba(15,18,27,.94));color:#f0e6d2;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.22)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(214,183,124,.22)"><span style="font-size:11.5px;letter-spacing:.14em;color:#d6b77c">◈ 大陆见闻简报</span><span style="font-size:11.5px;color:#c9b48a">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#f7efe0;margin-bottom:4px">$1</div><div style="color:#e2d7c2">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(214,183,124,.22);font-size:12px;color:#c3ae86">风声余音：$4</div></div>`
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_envoy" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #e0d3bc;border-left:3px solid #a87d3f;background:linear-gradient(180deg,#faf6ed,#f4ecdc);color:#3e3124;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(84,62,36,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(168,125,63,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#8f6934">◈ 大陆见闻简报</span><span style="font-size:11.5px;color:#7c674f">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#2c2117;margin-bottom:4px">$1</div><div style="color:#4a3a2a">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(168,125,63,.25);font-size:12px;color:#776045">风声余音：$4</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-front-v610",
     file: "正则3-战线简报-ac_front.json",
     scriptName: "[虚海纪年仪] 次元战线 · 战地军情美化",
     findRegex: "/<(?:ac|aether)_front>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_front>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_front" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(217,119,108,.44);border-left:3px solid #d9776c;background:linear-gradient(135deg,rgba(40,18,22,.91),rgba(14,15,24,.95));color:#f2e4e2;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.24)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(217,119,108,.24)"><span style="font-size:11.5px;letter-spacing:.14em;color:#eda096">◇ 前线军情简报</span><span style="font-size:11.5px;color:#d6b1ac">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#faeae8;margin-bottom:4px">$1</div><div style="color:#e6d4d1">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(217,119,108,.24);font-size:12px;color:#d9a6a0">阵前焦点：$4</div></div>`
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_front" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #e5ceca;border-left:3px solid #a84a42;background:linear-gradient(180deg,#fbf5f4,#f5eae8);color:#422826;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(105,45,40,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(168,74,66,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#963d36">◇ 前线军情简报</span><span style="font-size:11.5px;color:#825753">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#301a18;margin-bottom:4px">$1</div><div style="color:#4e322f">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(168,74,66,.25);font-size:12px;color:#7e4e49">阵前焦点：$4</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-rift-v610",
     file: "正则4-裂隙观测-ac_rift.json",
     scriptName: "[虚海纪年仪] 位面裂隙 · 魔导观测美化",
     findRegex: "/<(?:ac|aether)_rift>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_rift>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_rift" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(181,156,214,.42);border-left:3px solid #b59cd6;background:linear-gradient(135deg,rgba(28,20,42,.9),rgba(12,15,26,.95));color:#ede8f5;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.22)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(181,156,214,.22)"><span style="font-size:11.5px;letter-spacing:.14em;color:#c7b4e2">◇ 魔导裂隙观测录</span><span style="font-size:11.5px;color:#b8a8cf">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#f5f0fb;margin-bottom:4px">$1</div><div style="color:#ddd5ea;font-style:italic">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(181,156,214,.22);font-size:12px;color:#bcaad6">可试手段：$4</div></div>`
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_rift" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #dad1e8;border-left:3px solid #765b9e;background:linear-gradient(180deg,#f8f5fb,#f0ebf7);color:#352c45;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(72,54,102,.08)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(118,91,158,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#644a8c">◇ 魔导裂隙观测录</span><span style="font-size:11.5px;color:#6e5e87">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#271e36;margin-bottom:4px">$1</div><div style="color:#443857;font-style:italic">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(118,91,158,.25);font-size:12px;color:#6a5885">可试手段：$4</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-ripple-v610",
     file: "正则5-时间线涟漪-ac_ripple.json",
     scriptName: "[虚海纪年仪] 因果涟漪 · 时序手记美化",
     findRegex: "/<(?:ac|aether)_ripple>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^<\\r\\n]+)\\s*<\\/(?:ac|aether)_ripple>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_ripple" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(200,155,110,.4);border-left:3px solid #c89b6e;background:linear-gradient(135deg,rgba(34,24,18,.9),rgba(13,16,26,.94));color:#f0e5d8;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.2)"><div style="margin-bottom:5px;padding-bottom:5px;border-bottom:1px solid rgba(200,155,110,.22);font-size:11.5px;letter-spacing:.14em;color:#d2ab84">◈ 时序手记 · $1</div><div style="color:#e7dacb">$2</div><div style="margin-top:6px;padding-left:9px;border-left:2px solid rgba(200,155,110,.45);font-size:12.5px;color:#c5b39e;font-style:italic">$3</div></div>`
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_ripple" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #e1d3c2;border-left:3px solid #9a6d43;background:linear-gradient(180deg,#faf6f0,#f3eadf);color:#3f3124;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(84,60,36,.08)"><div style="margin-bottom:5px;padding-bottom:5px;border-bottom:1px solid rgba(154,109,67,.22);font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#855b33">◈ 时序手记 · $1</div><div style="color:#4b3a2b">$2</div><div style="margin-top:6px;padding-left:9px;border-left:2px solid rgba(154,109,67,.42);font-size:12.5px;color:#735d47;font-style:italic">$3</div></div>`
   }),
   makeRegexCard({
     id: "ac-regex-award-v610",
     file: "正则6-纪年授勋-ac_award.json",
     scriptName: "[虚海纪年仪] 纪年授勋 · 奖赏封缄美化",
     findRegex: "/<(?:ac|aether)_award>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^<\\r\\n]+)\\s*<\\/(?:ac|aether)_award>/gi",
-    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_award" style="margin:14px 0;padding:14px 16px;border-radius:4px;border:1px solid rgba(232,199,122,.52);border-left:3px solid #e8c77a;background:linear-gradient(135deg,rgba(42,33,16,.92),rgba(16,18,28,.95));color:#faf2df;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 16px rgba(0,0,0,.25)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(232,199,122,.28)"><span style="font-size:11.5px;letter-spacing:.14em;color:#ecd08c">◈ 纪年封缄 · $1</span><span style="font-size:11.5px;color:#d6be86">既定回报</span></div><div style="font-size:16px;font-weight:600;color:#fff6e2;margin-bottom:4px">$2</div><div style="color:#eadec4">$3</div></div>`
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_award" style="margin:14px 0;padding:14px 16px;border-radius:8px;border:1px solid #e2cf9e;border-left:3px solid #b88628;background:linear-gradient(180deg,#fcf8eb,#f6edd4);color:#3d2f18;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 12px rgba(128,92,26,.1)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(184,134,40,.25)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#996c1a">◈ 纪年封缄 · $1</span><span style="font-size:11.5px;color:#8a6b30">既定回报</span></div><div style="font-size:16px;font-weight:600;color:#2b200e;margin-bottom:4px">$2</div><div style="color:#4a3a1e">$3</div></div>`
   })
 ];
 fs.writeFileSync(path.join(regexDir, "regex-pack-index.json"), JSON.stringify(regexPack, null, 2), "utf8");

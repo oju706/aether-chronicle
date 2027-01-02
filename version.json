@@ -1,8 +1,8 @@
 {
-  "version": "6.1.1",
-  "tag": "v6.1.1",
+  "version": "6.1.2",
+  "tag": "v6.1.2",
   "releasedAt": "2027-01-02",
-  "notes": "v6.1.1 · 修复诸国自主外交长期不演化的四大根因（解除《群像助手》共存误杀、独立单调步频计数 politySyncCount、日常楼纯地缘回复过格式校验、国名简称与 from/to 容错匹配），完整保留 v6.1.0 明文化世界书规则与 6 套原生正文美化正则。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v6.1.1/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v6.1.1.json"
+  "notes": "v6.1.2 · 彻底移除楼层底部外挂黑框(.ac-floor-seal) + 6套正则与兜底卡片统一对齐《命定之诗》暖羊皮纸美学 + 世界书4条纯中文明文规则置顶 + 自动数据槽加中文注释且支持顶栏[规则]实时预览发送给AI的完整原文。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v6.1.2/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v6.1.2.json"
 }

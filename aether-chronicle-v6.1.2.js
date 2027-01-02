@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.1.1
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.1.2
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -12620,53 +12620,35 @@ const AETHER_UI_MODULE = (() => {
   // 正文内「星轨纪年铭牌」宿主页面 Scoped CSS（仅装饰 .mes_text 视图，0 改 chat[i].mes）
   const FOLIO_STYLE_ID = "aether-chronicle-folio-style";
   const folioHostStyles = `
-    .ac-folio-card { margin:14px 0 8px; padding:13px 16px; border-radius:4px; border:1px solid rgba(214,183,124,.38); border-left:3px solid #d6b77c; background:linear-gradient(135deg,rgba(24,22,18,.88),rgba(13,17,27,.94)); color:#f0e6d2; font:13.5px/1.75 "Noto Serif SC","Songti SC",Georgia,serif; box-shadow:0 4px 14px rgba(0,0,0,.22); text-align:left }
-    .ac-folio-card.ac-folio-echo { border-left-color:#7ec6b4; border-color:rgba(130,196,180,.38); background:linear-gradient(135deg,rgba(14,29,36,.88),rgba(10,16,26,.94)) }
-    .ac-folio-card.ac-folio-envoy { border-left-color:#d6b77c; border-color:rgba(214,183,124,.42); background:linear-gradient(135deg,rgba(32,25,16,.9),rgba(15,18,27,.94)) }
-    .ac-folio-card.ac-folio-front { border-left-color:#d9776c; border-color:rgba(217,119,108,.44); background:linear-gradient(135deg,rgba(40,18,22,.91),rgba(14,15,24,.95)) }
-    .ac-folio-card.ac-folio-rift { border-left-color:#b59cd6; border-color:rgba(181,156,214,.42); background:linear-gradient(135deg,rgba(28,20,42,.9),rgba(12,15,26,.95)) }
-    .ac-folio-card.ac-folio-ripple { border-left-color:#c89b6e; border-color:rgba(200,155,110,.4); background:linear-gradient(135deg,rgba(34,24,18,.9),rgba(13,16,26,.94)) }
-    .ac-folio-card.ac-folio-award { border-left-color:#e8c77a; border-color:rgba(232,199,122,.52); background:linear-gradient(135deg,rgba(42,33,16,.92),rgba(16,18,28,.95)) }
-    .ac-folio-card.ac-folio-parchment { color:#39271d; background:linear-gradient(135deg,rgba(249,242,226,.96),rgba(238,227,204,.98)); border-color:rgba(134,88,33,.46); box-shadow:0 3px 12px rgba(57,39,29,.12) }
-    .ac-folio-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid rgba(214,183,124,.2) }
-    .ac-folio-badge { font:500 11.5px/1.3 "Noto Serif SC","Songti SC",Georgia,serif; letter-spacing:.14em; color:#d6b77c }
-    .ac-folio-echo .ac-folio-badge { color:#8fcdbb }
-    .ac-folio-front .ac-folio-badge { color:#eda096 }
-    .ac-folio-rift .ac-folio-badge { color:#c7b4e2 }
-    .ac-folio-award .ac-folio-badge { color:#ecd08c }
-    .ac-folio-parchment .ac-folio-badge { color:#865821 }
-    .ac-folio-sub { font-size:11.5px; color:#b4bfce }
-    .ac-folio-parchment .ac-folio-sub { color:#6e553b }
-    .ac-folio-jump { appearance:none; padding:2px 8px; border-radius:3px; border:1px solid rgba(214,183,124,.35); background:transparent; color:#d6b77c; font:500 11.5px/1.4 "Noto Serif SC",Georgia,serif; cursor:pointer }
-    .ac-folio-jump:hover { background:rgba(214,183,124,.18) }
-    .ac-folio-parchment .ac-folio-jump { color:#793528; border-color:rgba(121,53,40,.35) }
-    .ac-folio-title { font:600 15.5px/1.45 "Noto Serif SC","Songti SC",Georgia,serif; margin:0 0 4px; color:inherit }
+    .ac-folio-card { margin:14px 0 8px; padding:13px 16px; border-radius:8px; border:1px solid #dfd3bd; border-left:3px solid #a87d3f; background:linear-gradient(180deg,#faf6ed,#f4ecdc); color:#3e3124; font:13.5px/1.75 "Noto Serif SC","Songti SC",Georgia,serif; box-shadow:0 2px 10px rgba(84,62,36,.08); text-align:left }
+    .ac-folio-card.ac-folio-echo { border-left-color:#4b8f82; border-color:#cfe0db; background:linear-gradient(180deg,#f5faf8,#edf5f2) }
+    .ac-folio-card.ac-folio-envoy { border-left-color:#a87d3f; border-color:#e0d3bc; background:linear-gradient(180deg,#faf6ed,#f4ecdc) }
+    .ac-folio-card.ac-folio-front { border-left-color:#a84a42; border-color:#e5ceca; background:linear-gradient(180deg,#fbf5f4,#f5eae8) }
+    .ac-folio-card.ac-folio-rift { border-left-color:#765b9e; border-color:#dad1e8; background:linear-gradient(180deg,#f8f5fb,#f0ebf7) }
+    .ac-folio-card.ac-folio-ripple { border-left-color:#9a6d43; border-color:#e1d3c2; background:linear-gradient(180deg,#faf6f0,#f3eadf) }
+    .ac-folio-card.ac-folio-award { border-left-color:#b88628; border-color:#e2cf9e; background:linear-gradient(180deg,#fcf8eb,#f6edd4) }
+    .ac-folio-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid rgba(138,108,68,.2) }
+    .ac-folio-badge { font:600 11.5px/1.3 "Noto Serif SC","Songti SC",Georgia,serif; letter-spacing:.12em; color:#8f6934 }
+    .ac-folio-echo .ac-folio-badge { color:#347569 }
+    .ac-folio-front .ac-folio-badge { color:#963d36 }
+    .ac-folio-rift .ac-folio-badge { color:#644a8c }
+    .ac-folio-award .ac-folio-badge { color:#996c1a }
+    .ac-folio-sub { font-size:11.5px; color:#7c6954 }
+    .ac-folio-title { font:600 15.5px/1.45 "Noto Serif SC","Songti SC",Georgia,serif; margin:0 0 4px; color:#2d2218 }
     .ac-folio-pills { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 6px }
-    .ac-folio-pill { padding:1px 7px; border-radius:3px; border:1px solid rgba(214,183,124,.26); background:rgba(255,255,255,.03); font-size:11.5px; color:#c0c8d2 }
-    .ac-folio-parchment .ac-folio-pill { color:#614d38; background:rgba(134,88,33,.06); border-color:rgba(134,88,33,.25) }
-    .ac-folio-body { margin:0 0 6px; font-size:13.5px; line-height:1.75; color:#e2dacb }
-    .ac-folio-parchment .ac-folio-body { color:#4a3726 }
-    .ac-folio-note { margin:6px 0; padding:4px 9px; border-left:2px solid rgba(214,183,124,.45); font-size:12.5px; color:#c4baaa; font-style:italic }
-    .ac-folio-parchment .ac-folio-note { color:#614d38 }
+    .ac-folio-pill { padding:1px 7px; border-radius:4px; border:1px solid rgba(138,108,68,.24); background:rgba(138,108,68,.07); font-size:11.5px; color:#69543e }
+    .ac-folio-body { margin:0 0 6px; font-size:13.5px; line-height:1.75; color:#49392a }
+    .ac-folio-note { margin:6px 0; padding:4px 9px; border-left:2px solid rgba(138,108,68,.4); font-size:12.5px; color:#6c5842; font-style:italic }
     .ac-folio-meters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:6px 0 8px }
-    .ac-folio-meter { padding:5px 7px; border:1px solid rgba(214,183,124,.24); border-radius:3px; background:rgba(0,0,0,.18) }
-    .ac-folio-parchment .ac-folio-meter { background:rgba(255,255,255,.5) }
-    .ac-folio-meter-top { display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px }
-    .ac-folio-bar { height:3px; background:rgba(255,255,255,.12); border-radius:2px; overflow:hidden }
-    .ac-folio-bar i { display:block; height:100%; background:#d6b77c }
-    .ac-folio-bar.breach i { background:#eda096 }
-    .ac-folio-bar.accord i { background:#8fcdbb }
-    .ac-folio-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; padding-top:6px; border-top:1px dashed rgba(214,183,124,.22) }
-    .ac-folio-btn { appearance:none; padding:3px 9px; border-radius:3px; border:1px solid rgba(214,183,124,.32); background:transparent; color:#d8cbb2; font:400 12px/1.45 "Noto Serif SC","Songti SC",Georgia,serif; cursor:pointer; transition:background .15s,border-color .15s }
-    .ac-folio-btn:hover { background:rgba(214,183,124,.16); border-color:#d6b77c; color:#fff5df }
-    .ac-folio-parchment .ac-folio-btn { color:#5a3d24; border-color:rgba(134,88,33,.34) }
-    .ac-floor-seal { margin:10px 0 4px; border-radius:5px; border:1px solid rgba(214,183,124,.36); background:linear-gradient(108deg,rgba(16,28,45,.88),rgba(11,17,30,.92)); color:#e8dfd0; font:12.5px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; overflow:hidden }
-    .ac-floor-seal.ac-folio-parchment { color:#39271d; background:linear-gradient(108deg,rgba(247,239,220,.95),rgba(238,226,202,.96)); border-color:rgba(134,88,33,.42) }
-    .ac-floor-seal-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 11px; cursor:pointer }
-    .ac-floor-seal-title { color:#d6b77c; font-weight:600 }
-    .ac-floor-seal.ac-folio-parchment .ac-floor-seal-title { color:#865821 }
-    .ac-floor-seal-body { padding:8px 11px 10px; border-top:1px solid rgba(214,183,124,.22); display:flex; flex-direction:column; gap:6px }
-    .ac-floor-seal-item { font-size:12.5px; line-height:1.6; color:inherit; padding-left:8px; border-left:2px solid rgba(143,205,187,.55) }
+    .ac-folio-meter { padding:5px 7px; border:1px solid rgba(138,108,68,.22); border-radius:4px; background:rgba(255,255,255,.55) }
+    .ac-folio-meter-top { display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px; color:#5a4632 }
+    .ac-folio-bar { height:3px; background:rgba(138,108,68,.16); border-radius:2px; overflow:hidden }
+    .ac-folio-bar i { display:block; height:100%; background:#a87d3f }
+    .ac-folio-bar.breach i { background:#a84a42 }
+    .ac-folio-bar.accord i { background:#4b8f82 }
+    .ac-folio-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:7px; padding-top:6px; border-top:1px dashed rgba(138,108,68,.24) }
+    .ac-folio-btn { appearance:none; padding:2px 8px; border-radius:4px; border:1px solid rgba(138,108,68,.28); background:rgba(255,255,255,.5); color:#6e5336; font:400 12px/1.45 "Noto Serif SC","Songti SC",Georgia,serif; cursor:pointer; transition:background .15s,border-color .15s }
+    .ac-folio-btn:hover { background:rgba(168,125,63,.14); border-color:#a87d3f; color:#3d2c1c }
   `;
 
   // 独立 Shadow DOM 正文特殊互动微卡样式（原创西幻星金美学，0 污染酒馆 CSS）
@@ -12915,7 +12897,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "6.1.1";
+    const CURRENT_VERSION = "6.1.2";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -13541,69 +13523,8 @@ const AETHER_UI_MODULE = (() => {
           }
         }
 
-        // 形态 2：最新 AI 楼层无 .ac-folio-card 且无正则卡片、但本幕有新增世界动态时，挂载单行可展开 .ac-floor-seal
-        let aiTexts = [];
-        try {
-          aiTexts = Array.from(chatEl.querySelectorAll('.mes[is_user="false"] .mes_text'));
-          if (!aiTexts.length) aiTexts = Array.from(chatEl.querySelectorAll('.mes:not([is_user="true"]) .mes_text'));
-        } catch (_) {}
-        if (!aiTexts.length) aiTexts = allMesTexts;
-        const latestAiText = aiTexts.at(-1);
-        if (!latestAiText) return;
-
-        const hasCard = Boolean(latestAiText.querySelector?.('.ac-folio-card,[data-ac-regex="1"]') || latestAiText.getAttribute?.("data-ac-has-card") === "1");
-        const items = hasCard ? [] : collectFloorSealItems(w);
-        if (!items.length) {
-          latestAiText.querySelector?.(".ac-floor-seal")?.remove?.();
-          return;
-        }
-        const sealKey = E.fastHash(items.join("|"));
-        const curSeal = latestAiText.querySelector?.(".ac-floor-seal");
-        if (curSeal && curSeal.getAttribute?.("data-ac-seal-key") === sealKey) return;
+        // v6.1.2：彻底移除楼层底部的 .ac-floor-seal 外挂黑框，仅在正文真实出现专属标签时渲染自然文书卡片！
         for (const old of Array.from(chatEl.querySelectorAll(".ac-floor-seal"))) old.remove?.();
-
-        const seal = doc.createElement("div");
-        seal.className = `ac-floor-seal${paperCls}`;
-        seal.setAttribute("data-ac-generated", "1");
-        seal.setAttribute("data-ac-seal-key", sealKey);
-        const firstDraft = `我留意到近期传来的大陆风声与动态，决定顺藤摸瓜向周边打听详情。`;
-        seal.innerHTML = `<div class="ac-floor-seal-bar" data-ac-seal-toggle="1">
-            <span class="ac-floor-seal-title">◈ 虚海纪年 · 本幕新增 ${items.length} 项世界动态</span>
-            <span class="ac-folio-jump" data-ac-seal-label="1">展开</span>
-          </div>
-          <div class="ac-floor-seal-body" hidden>
-            ${items.map(it => `<div class="ac-floor-seal-item">${esc(it)}</div>`).join("")}
-            <div class="ac-folio-actions">
-              <button type="button" class="ac-folio-btn" data-ac-draft="${esc(firstDraft)}">填入回应草稿</button>
-              <button type="button" class="ac-folio-jump" data-ac-jump="nations|overview">打开诸国档案 ›</button>
-            </div>
-          </div>`;
-        seal.addEventListener?.("click", ev => {
-          const jumpBtn = ev.target?.closest?.("[data-ac-jump]");
-          if (jumpBtn) {
-            ev.stopPropagation?.();
-            ui.tab = "nations"; ui.nationsSub = "overview"; openPanel();
-            return;
-          }
-          const draftBtn = ev.target?.closest?.("[data-ac-draft]");
-          if (draftBtn) {
-            ev.stopPropagation?.();
-            const txt = draftBtn.getAttribute("data-ac-draft") || "";
-            if (txt && bridge.fillChatInput?.(txt)) toast("已将行动草稿填入输入框，可自由修改后发送。");
-            return;
-          }
-          const bar = ev.target?.closest?.("[data-ac-seal-toggle]");
-          if (bar) {
-            ev.stopPropagation?.();
-            const bodyEl = seal.querySelector?.(".ac-floor-seal-body");
-            const lbl = seal.querySelector?.("[data-ac-seal-label]");
-            if (bodyEl) {
-              bodyEl.hidden = !bodyEl.hidden;
-              if (lbl) lbl.textContent = bodyEl.hidden ? "展开" : "收起";
-            }
-          }
-        });
-        latestAiText.appendChild?.(seal);
       } finally {
         decoratingFolios = false;
       }
@@ -15174,6 +15095,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v6.1.2</b> · 彻底清除楼底外挂黑框 + 暖羊皮纸原卡统一美学 + 世界书规则置顶与实时发信预览：① 彻底删除聊天楼层底部自动附挂的 <code>.ac-floor-seal</code> 外挂黑框，仅当 AI 正文真实写出 6 大专属标签时才原地渲染美化；② 6 套原生正则与脚本兜底卡片全面对齐《命定之诗》暖米白羊皮纸质感；③ 独立世界书将 4 条纯中文规则排到顶部并给 3 条自动数据槽加上中文说明注释；④ 顶栏「规则」抽屉新增「本轮实际发给 AI 的动态文本实时预览」，真正 0 黑箱。</div>
             <div><b>v6.1.1</b> · 修复诸国自主外交长期不演化的四大根因：① 解除《群像助手》共存时的误杀——微观私下暗流礼让群像，宏观诸国自主外交与情报暗战照常轮转；② 新增独立单调递增轮次计数 <code>politySyncCount</code>，修复每 1 轮同步清零 <code>turns</code> 导致 2/4 轮步频失效的问题；③ 格式校验与拆包器正式接纳纯 <code>autonomousGeopolitics</code> / <code>polityStandingUpdates</code> 回复（日常楼不再被误判丢弃）；④ 支持国名简称/别名与 <code>from/to</code> 键名容错匹配。</div>
             <div><b>v6.1.0</b> · 规则全明文化与原生正则美化：① 全部玩法总则、6 阶声望特权、分层级奖励口径与 6 大专属标签协议直接写入独立世界书 4 条明文词条（酒馆世界书内直接可读、可改、可单独开关，脚本同步永不覆盖）；② 配套 6 套自然西幻书信/公报/观测录/封缄风格酒馆正文美化正则（专属标签 <code>&lt;ac_echo&gt;</code>、<code>&lt;ac_envoy&gt;</code>、<code>&lt;ac_front&gt;</code>、<code>&lt;ac_rift&gt;</code>、<code>&lt;ac_ripple&gt;</code>、<code>&lt;ac_award&gt;</code>，零外挂感）；③ 顶栏新增「规则与机制透视」实时仪表盘，彻底告别黑箱。</div>
             <div><b>v6.0.1</b> · 紧急热修：① 彻底修复设置页更新日志反引号误触发 <code>mvu_plot is not defined</code> 导致设置无法打开；② 修复诸国阴谋缺省字段触发 <code>secretAgenda is not defined</code>；③ 重构正文星轨铭牌增量预检（仅扫最近 6 楼、绝不盲读超大状态栏 <code>innerHTML</code>）根治长对话与手机端卡顿；④ 加固 MVU 多源探测与 3.5 秒自动重试。</div>
@@ -15469,8 +15391,9 @@ const AETHER_UI_MODULE = (() => {
           const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
           const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
           const pairStr = (focusPreview.pairs || []).map(p => `${p.fromName} ↔ ${p.toName}`).join("；") || "待轮转";
+          const liveBundle = E.compileWorldbookPromptBundle(w, { ecosystemYield: yieldNow, currentLocation: w.currentLocation });
           return ["规则典籍与实时机制透视", `<div class="stack">
-            <div class="focus-bar"><b>全部规则已明文化写入独立世界书！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，即可直接阅读、修改或单独开关 4 条中文明文规则与奖励口径（脚本同步绝不覆盖你的改动）。</div>
+            <div class="focus-bar"><b>全部规则已明文化写入独立世界书！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，顶部直接就是 4 条纯中文明文规则与奖励口径（可读可改，脚本绝不覆盖）；底下 3 条为自动读档数据槽，可在下方直接展开查看它们本轮实际发给 AI 的纯中文原文。</div>
             ${heading("实时运转透视（告别黑箱）","eye","","h3")}
             <div class="mvu-card" style="border-left-color:var(--gold)">
               <div class="mvu-grid">
@@ -15482,6 +15405,10 @@ const AETHER_UI_MODULE = (() => {
                 <span>发酵中跨国暗战：<b>${activeConsp.length} 起</b></span>
               </div>
             </div>
+            ${heading("本轮实际发给 AI 的动态文本全文预览（0 黑箱）","scroll","","h3")}
+            <details class="advanced"><summary>查看自动数据槽 1 · 现世概况与法则（${(liveBundle.overview || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.overview || "（当前为空，0 Token）")}</div></details>
+            <details class="advanced"><summary>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃时空任务/公报/战线，严格 0 Token 休眠）")}</div></details>
+            <details class="advanced"><summary>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃时空任务，严格 0 Token 休眠）")}</div></details>
             ${heading("世界书 4 条明文规则 + 6 套正文美化正则","book","","h3")}
             <div class="inset">1. <b>[总则]玩法设定指导与防全知铁律</b>（蓝灯常驻）：西幻奥术文风、防全知边界与战斗/主线高潮礼让。\n2. <b>[规则]诸国声望特权、外交与暗战奖励</b>（绿灯按需触发）：6 阶声望（荣誉贵宾免盘查9折 / 特许盟友协防半价传送 / 执政顾问议院建言与国器信物）及揭穿阴谋赏金。\n3. <b>[规则]时空来客四态、位面裂隙与战线奖励</b>（绿灯按需触发）：4 幕推进路线、同生命层级时序遗物/跨世祝福、裂隙采集与法环封印酬金。\n4. <b>[美化]六大玩法专属标签触发协议</b>（depth:1 常驻）：配合 6 套酒馆美化正则，仅在对应剧情真实发生时原地渲染自然书信/公报/军情/观测录/手记/授勋封缄：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄</div>
           </div>`];

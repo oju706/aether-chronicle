@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v6.1.1 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v6.1.2 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "6.1.1" && verJson.tag === "v6.1.1" && E.compareSemver("6.1.2", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "6.1.2" && verJson.tag === "v6.1.2" && E.compareSemver("6.1.3", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v6.1.1" && bundled.includes('CURRENT_VERSION = "6.1.1"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v6.1.2" && bundled.includes('CURRENT_VERSION = "6.1.2"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -2094,10 +2094,9 @@ renderedCards[0].listeners.click({
   target: { closest: sel => sel === "[data-ac-draft]" ? { getAttribute: () => "向老船长打听星砂银片" } : null }
 });
 assert(folioFilled === "向老船长打听星砂银片", "点击铭牌行动草稿按钮仅填入输入框，绝不自动发送");
-// 第 6 楼无协议标签但有 pendingPolityEcho → 底部无损挂载 .ac-floor-seal
+// 第 6 楼无协议标签 → 绝不再往楼层底部强塞 .ac-floor-seal 外挂黑框！
 const floorSeals = folioChatRoot.querySelectorAll(".ac-floor-seal");
-assert(floorSeals.length === 1 && floorSeals[0].innerHTML.includes("本幕新增"),
-  "最新 AI 楼层无协议标签且本幕有新增世界动态时，无损挂载单行折叠 .ac-floor-seal");
+assert(floorSeals.length === 0, "v6.1.2：无协议标签楼层底部保持纯净，0 自动挂载 .ac-floor-seal 外挂黑框");
 assert(JSON.stringify(folioHost.chat) === rawFolioChatSnapshot, "正文内铭牌美化全程 100% 无损，chat[i].mes 原文 0 字节改动");
 folioHost.win.__aetherChronicleDispose();
 assert(!folioHead.children.some(c => c.id === "aether-chronicle-folio-style") &&
@@ -2192,12 +2191,12 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国自主外交与情报暗战演进步频") && trayEl.innerHTML.includes("v6.1.1") && trayEl.innerHTML.includes("正文内「星轨纪年铭牌」"),
-  "21F：设置抽屉真实渲染成功并包含 v6.1.1 与步频配置（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国自主外交与情报暗战演进步频") && trayEl.innerHTML.includes("v6.1.2") && trayEl.innerHTML.includes("正文内「星轨纪年铭牌」"),
+  "21F：设置抽屉真实渲染成功并包含 v6.1.2 与步频配置（绝无 mvu_plot is not defined）");
 uiSmoke.click("rules");
 await uiSmoke.tick();
-assert(trayEl.innerHTML.includes("全部规则已明文化写入独立世界书") && trayEl.innerHTML.includes("ac_award") && trayEl.innerHTML.includes("实时运转透视"),
-  "21F：顶栏 [规则] 抽屉真实渲染成功（展示 4 条明文世界书规则、6 个专属标签与实时运转透视）");
+assert(trayEl.innerHTML.includes("全部规则已明文化写入独立世界书") && trayEl.innerHTML.includes("ac_award") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的动态文本全文预览"),
+  "21F：顶栏 [规则] 抽屉真实渲染成功（展示 4 条明文世界书规则、6 个专属标签、实时运转透视与发信预览）");
 uiSmoke.click("polity", "augustum");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("主角在本国声望与涉外行动") && trayEl.innerHTML.includes("本国视角下的对外关系"),
@@ -2296,5 +2295,5 @@ assert(apply21h.applied && apply21h.summary.includes("1项诸国地缘博弈") &
   w21h.polities.find(p => p.id === "solentis").playerRep === 6,
   "21H：国名简称（奥古斯提姆/索伦蒂斯）与 from/to 键名容错匹配成功，双边外交与声望真实演进");
 
-console.log("[PASS] 21. v6.1.1 明文化世界书规则 + 六大专属标签与酒馆原生美化正则 + 诸国自主外交四大根因修复全项验收全通关");
-console.log("\nALL 21 v6.1.1 VERIFICATION SUITES PASSED!");
+console.log("[PASS] 21. v6.1.2 零外挂楼底黑框 + 暖羊皮纸原生正则 + 世界书规则置顶与发信预览 + 诸国自主外交修复全项验收全通关");
+console.log("\nALL 21 v6.1.2 VERIFICATION SUITES PASSED!");
