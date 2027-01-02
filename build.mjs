@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "6.1.0";
+const VERSION = "6.1.1";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 规则全面明文化与原生正则美化重做：① 全部玩法设定指导、6阶声望特权、分层级奖励口径与专属标签协议直接写入独立世界书 4 条明文词条（可读、可改、可单独开关，脚本绝不覆盖）；② 配套推出 6 套零外挂感西幻书信/公报/观测录风格酒馆正文美化正则（专属标签 <ac_echo>/<ac_envoy>/<ac_front>/<ac_rift>/<ac_ripple>/<ac_award>）；③ 面板新增「规则与机制透视」实时仪表盘，彻底告别黑箱。`,
+  notes: `${TAG} · 修复诸国自主外交长期不演化的四大根因（解除《群像助手》共存误杀、独立单调步频计数 politySyncCount、日常楼纯地缘回复过格式校验、国名简称与 from/to 容错匹配），完整保留 v6.1.0 明文化世界书规则与 6 套原生正文美化正则。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.1.0
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v6.1.1
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -2010,6 +2010,7 @@ const AETHER_ENGINE_MODULE = (() => {
     if (!world || typeof world !== "object") return world;
     for (const key of ["relics", "timelineChanges", "temporalAdversaries", "polityConspiracies"]) if (!Array.isArray(world[key])) world[key] = [];
     world.polityTurnCursor = Number.isFinite(Number(world.polityTurnCursor)) ? Math.max(0, Math.trunc(Number(world.polityTurnCursor))) : 0;
+    world.politySyncCount = Number.isFinite(Number(world.politySyncCount)) ? Math.max(0, Math.trunc(Number(world.politySyncCount))) : 0;
     world.pendingPolityEcho ??= null;
     world.autoProgress ||= { turns: 0, lastReply: "" };
     world.dimensionalWar ??= null;
@@ -2602,7 +2603,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const wrappers = ["data", "result", "archive", "output", "response", "payload", "world", "chronicleData"];
     for (let depth = 0; depth < 3; depth++) {
       const hasCore = obj.hasMajorChange === false || typeof obj.title === "string" ||
-        ["events", "polityChanges", "nationLogs", "characterUpdates", "relations", "nationStories", "undercurrent", "undercurrents", "settlementUpdates", "questProgress", "warProgress", "riftProgress", "temporalProgress", "planeTravel", "adversaryIntelUpdates", "organicRumor", "chronicle", "history", "milestones", "characters", "polities"]
+        ["events", "polityChanges", "nationLogs", "characterUpdates", "relations", "nationStories", "undercurrent", "undercurrents", "settlementUpdates", "questProgress", "warProgress", "riftProgress", "temporalProgress", "planeTravel", "adversaryIntelUpdates", "autonomousGeopolitics", "geopolitics", "diplomacyUpdates", "polityStandingUpdates", "storyTemporalTask", "organicRumor", "chronicle", "history", "milestones", "characters", "polities"]
           .some(k => obj[k] != null);
       if (hasCore) break;
       const nextKey = wrappers.find(k => obj[k] && typeof obj[k] === "object" && !Array.isArray(obj[k]));
@@ -2626,6 +2627,14 @@ const AETHER_ENGINE_MODULE = (() => {
     if (!Array.isArray(out.settlementUpdates) && Array.isArray(out.settlements)) out.settlementUpdates = out.settlements;
     if (!Array.isArray(out.relations) && Array.isArray(out.relationships)) out.relations = out.relationships;
     if (!Array.isArray(out.nationLogs) && Array.isArray(out.countryLogs)) out.nationLogs = out.countryLogs;
+    if (!Array.isArray(out.autonomousGeopolitics)) {
+      const altGeo = out.geopolitics || out.diplomacyUpdates || out.polityDrama || out.diplomacyEvents;
+      if (Array.isArray(altGeo)) out.autonomousGeopolitics = altGeo;
+    }
+    if (!Array.isArray(out.polityStandingUpdates)) {
+      const altSt = out.standingUpdates || out.reputationUpdates;
+      if (Array.isArray(altSt)) out.polityStandingUpdates = altSt;
+    }
     return out;
   }
 
@@ -4365,6 +4374,25 @@ const AETHER_ENGINE_MODULE = (() => {
     };
   }
 
+  function resolvePolityRef(pols, ref) {
+    const raw = String(ref || "").trim();
+    if (!raw || !Array.isArray(pols) || !pols.length) return null;
+    const low = raw.toLowerCase();
+    const exact = pols.find(p =>
+      String(p.id || "").toLowerCase() === low ||
+      String(p.name || "").trim() === raw ||
+      String(p.originalName || "").trim() === raw
+    );
+    if (exact) return exact;
+    const core = raw.replace(/(?:帝国|王国|联邦|共和国|教廷|王庭|公国|汗国|联盟|城邦|政权|自由联邦|贸易联邦|神圣帝国|王帐)$/g, "").trim();
+    return pols.find(p => {
+      const pn = String(p.name || "").trim();
+      const po = String(p.originalName || "").trim();
+      return (pn && (pn.includes(raw) || raw.includes(pn) || (core.length >= 2 && pn.includes(core)))) ||
+        (po && (po.includes(raw) || raw.includes(po) || (core.length >= 2 && po.includes(core))));
+    }) || null;
+  }
+
   function applyAutonomousGeopolitics(world, rawItems = [], rawStandings = []) {
     const pols = activePolities(world);
     const items = Array.isArray(rawItems) ? rawItems.filter(x => x && typeof x === "object") : [];
@@ -4376,8 +4404,8 @@ const AETHER_ENGINE_MODULE = (() => {
     let latestEcho = null;
 
     for (const item of items.slice(0, 3)) {
-      const a = pols.find(p => p.id === item.fromId || p.name === item.fromId);
-      const b = pols.find(p => p.id === item.toId || p.name === item.toId);
+      const a = resolvePolityRef(pols, item.fromId || item.from || item.nationA);
+      const b = resolvePolityRef(pols, item.toId || item.to || item.nationB);
       if (!a || !b || a.id === b.id) continue;
       const kind = Object.hasOwn(GEOPOLITICS_KIND_META, item.kind) ? item.kind : "summit";
       const meta = GEOPOLITICS_KIND_META[kind];
@@ -4514,7 +4542,7 @@ const AETHER_ENGINE_MODULE = (() => {
     // 处理玩家在各国的声望与法案更新
     const standingNotes = [];
     for (const su of standings.slice(0, 6)) {
-      const pol = pols.find(p => p.id === su.polityId || p.name === su.polityId);
+      const pol = resolvePolityRef(pols, su.polityId || su.id || su.name);
       if (!pol) continue;
       const oldStanding = pol.playerStanding || derivePolityStanding(pol.playerRep);
       const repDelta = Number.isFinite(Number(su.repDelta)) ? clamp(Math.round(Number(su.repDelta)), -30, 30) : 0;
@@ -4566,10 +4594,15 @@ const AETHER_ENGINE_MODULE = (() => {
     const yieldState = options.yieldState || null;
     const wantDrama = options.turnDrama !== false && !yieldState?.shouldQuietDrama;
     const dramaStep = options.autoPolityDrama === false ? 0 : (options.autoPolityDrama === true ? 1 : (Number.isFinite(Number(options.autoPolityDrama)) ? Math.max(0, Math.trunc(Number(options.autoPolityDrama))) : 2));
-    const polityDue = !initial && dramaStep > 0 && !yieldState?.shouldQuietDrama && (
+    // 宏观诸国博弈仅在战斗/主线终局高潮期礼让（shouldQuietRumor），绝不因装有《群像助手》（ensembleDetected）而被误杀！
+    // 同时采用独立单调递增计数 politySyncCount，彻底避免 autoSyncEvery=1 每轮清零 autoProgress.turns 导致步频失效。
+    const syncCounter = Number.isFinite(Number(world.politySyncCount)) && Number(world.politySyncCount) > 0
+      ? Math.trunc(Number(world.politySyncCount))
+      : Number(world.autoProgress?.turns || 0);
+    const polityDue = !initial && dramaStep > 0 && !yieldState?.shouldQuietRumor && (
       options.forcePolityDrama === true ||
       dramaStep === 1 ||
-      ((Number(world.autoProgress?.turns || 0) + 1) % dramaStep === 0) ||
+      ((syncCounter + 1) % dramaStep === 0) ||
       Number(options.calendarDaysAdvanced || 0) >= 2
     );
     const polityFocus = polityDue ? pickAutonomousPolityFocus(world, { recentText: sources.recent || "", maxPairs: 2 }) : { pairs: [], focusText: "" };
@@ -4585,7 +4618,9 @@ const AETHER_ENGINE_MODULE = (() => {
       POLITY_LEADER_GUARD,
       initial
         ? `【首次全量建档阶段】请严格以「玩家亲历正文 / 记忆前情 / MVU / 手动补充」为唯一事实主源，以「世界书原典」为背景与人物设定校准，完整重建当前世界格局、编年史、国家动态、人物立体双向关系网与家国故事。${maxEventsHint}。`
-        : "【每回合全自动追更】以本阶段完整 AI 正文为准，一次返回有依据的增量。日常没有变化可返回 {\"hasMajorChange\":false}。",
+        : (wantAutoPolity
+          ? "【每回合全自动追更】以本阶段完整 AI 正文为准，一次返回有依据的增量。即使主角本轮只是日常互动、没有个人主线 events，也必须按下方「诸国自主地缘博弈」要求在 `autonomousGeopolitics` 中推演 1~2 项远方诸国的外交或暗战动态（不要直接返回空 `{\"hasMajorChange\":false}` 跳过国家演化）。"
+          : "【每回合全自动追更】以本阶段完整 AI 正文为准，一次返回有依据的增量。日常没有变化可返回 {\"hasMajorChange\":false}。"),
       "【详史写作要求】有充足史料时，summary 建议 280–600 字，交代起因、关键行动与结果。材料简短时保留原有篇幅，禁止为凑字数虚构对话、心理活动、领主或前史。尽量标出精确月日（dateLabel 如「复兴纪元 488 年 · 6月14日」，附 month 与 day 整数）。nationLogs 仅记录涉事国家确有依据的变动。只返回顶层纯 JSON 对象，缺项用空数组。",
       "【地区变迁与政权存亡必检铁律（重中之重）】请逐一核对【核心主源：近期正文 / 记忆摘要与数据库 / 早期楼层 / 玩家粘贴】中是否发生过地区易主、改制建国或原典国家覆灭：",
       "- 若某个地区/城邦发生改名、易主、自治或格局大变，必须写入 `settlementUpdates` 与 `polityChanges`，严禁忽略玩家已改写的地区！",
@@ -4866,8 +4901,8 @@ const AETHER_ENGINE_MODULE = (() => {
     const yieldState = context.yieldState || null;
     const undercurrents = (context.turnDrama === false || yieldState?.shouldQuietDrama) ? [] : parsed.undercurrent?.title ? [parsed.undercurrent] : list(parsed.undercurrents);
     const questProgress = list(parsed.questProgress).filter((q,i,arr) => q.id && arr.findIndex(x => x.id === q.id) === i && (q.action === "advance" || q.action === "complete"));
-    const autonomousGeopolitics = list(parsed.autonomousGeopolitics).filter(g => g.fromId && g.toId);
-    const polityStandingUpdates = list(parsed.polityStandingUpdates).filter(s => s.polityId);
+    const autonomousGeopolitics = list(parsed.autonomousGeopolitics).filter(g => (g.fromId || g.from || g.nationA) && (g.toId || g.to || g.nationB));
+    const polityStandingUpdates = list(parsed.polityStandingUpdates).filter(s => s.polityId || s.id || s.name);
     const advIntelUpdates = list(parsed.adversaryIntelUpdates);
     const storyTemporalTask = parsed.storyTemporalTask && typeof parsed.storyTemporalTask === "object" && parsed.storyTemporalTask.name ? parsed.storyTemporalTask : null;
     const organicRumor = parsed.organicRumor && typeof parsed.organicRumor === "object" && parsed.organicRumor.name ? parsed.organicRumor : null;
@@ -8996,6 +9031,8 @@ const AETHER_ENGINE_MODULE = (() => {
       if (list.length || key === "events") usable = true;
     }
     if (parsed.undercurrent?.title && parsed.undercurrent.detail) usable = true;
+    if (Array.isArray(parsed.autonomousGeopolitics) && parsed.autonomousGeopolitics.some(g => g && typeof g === "object" && (g.fromId || g.from || g.nationA) && (g.toId || g.to || g.nationB))) usable = true;
+    if (Array.isArray(parsed.polityStandingUpdates) && parsed.polityStandingUpdates.some(s => s && typeof s === "object" && (s.polityId || s.id || s.name))) usable = true;
     if (parsed.storyTemporalTask?.name && parsed.storyTemporalTask?.evidence) usable = true;
     if (parsed.organicRumor?.name) usable = true;
     if (["warProgress","riftProgress","temporalProgress","planeTravel"].some(k => parsed[k]?.evidence)) usable = true;
@@ -12878,7 +12915,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "6.1.0";
+    const CURRENT_VERSION = "6.1.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -15137,6 +15174,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v6.1.1</b> · 修复诸国自主外交长期不演化的四大根因：① 解除《群像助手》共存时的误杀——微观私下暗流礼让群像，宏观诸国自主外交与情报暗战照常轮转；② 新增独立单调递增轮次计数 <code>politySyncCount</code>，修复每 1 轮同步清零 <code>turns</code> 导致 2/4 轮步频失效的问题；③ 格式校验与拆包器正式接纳纯 <code>autonomousGeopolitics</code> / <code>polityStandingUpdates</code> 回复（日常楼不再被误判丢弃）；④ 支持国名简称/别名与 <code>from/to</code> 键名容错匹配。</div>
             <div><b>v6.1.0</b> · 规则全明文化与原生正则美化：① 全部玩法总则、6 阶声望特权、分层级奖励口径与 6 大专属标签协议直接写入独立世界书 4 条明文词条（酒馆世界书内直接可读、可改、可单独开关，脚本同步永不覆盖）；② 配套 6 套自然西幻书信/公报/观测录/封缄风格酒馆正文美化正则（专属标签 <code>&lt;ac_echo&gt;</code>、<code>&lt;ac_envoy&gt;</code>、<code>&lt;ac_front&gt;</code>、<code>&lt;ac_rift&gt;</code>、<code>&lt;ac_ripple&gt;</code>、<code>&lt;ac_award&gt;</code>，零外挂感）；③ 顶栏新增「规则与机制透视」实时仪表盘，彻底告别黑箱。</div>
             <div><b>v6.0.1</b> · 紧急热修：① 彻底修复设置页更新日志反引号误触发 <code>mvu_plot is not defined</code> 导致设置无法打开；② 修复诸国阴谋缺省字段触发 <code>secretAgenda is not defined</code>；③ 重构正文星轨铭牌增量预检（仅扫最近 6 楼、绝不盲读超大状态栏 <code>innerHTML</code>）根治长对话与手机端卡顿；④ 加固 MVU 多源探测与 3.5 秒自动重试。</div>
             <div><b>v6.0.0</b> · 原生 DLC 重做里程碑：① 升级《命定之诗》depth:1 双核世界书工作区（<code>[mvu_plot]</code> 剧情表现协议 + 变量更新协议，无负载 0 Token）；② 全大陆诸国自主外交、情报暗战与全面战争轮转引擎（0 额外 API 请求，双层防全知阴谋账本，支持所在国声望阶位与 5 类西幻涉外行动）；③ 聊天框外悬浮微卡默认关闭，实装正文 <code>.mes_text</code> 内无损「星轨纪年铭牌」美化引擎（5 类协议铭牌 + 无标签楼层世界动态折叠条，绝不改写原始消息）；④ 位面卡片去除表面误触按钮与流速计日框，升级为裂隙异常安全观测；⑤ 重构三态就绪对账防漏楼状态机，彻底修复划卡重生成、续写与 MVU 延迟/超时漏更，失败支持顶部胶囊一键重试。</div>
@@ -15425,7 +15463,8 @@ const AETHER_UI_MODULE = (() => {
           const rep = Number(resPol?.playerRep || 0);
           const nextTier = rep < 20 ? "荣誉贵宾 (+20)" : rep < 50 ? "特许盟友 (+50)" : rep < 80 ? "执政顾问 (+80)" : "已达最高阶位";
           const dramaStep = Number(settings.autoPolityDrama ?? 2);
-          const turns = Number(w.autoProgress?.turns || 0);
+          const syncCount = Number(w.politySyncCount || 0);
+          const yieldNow = currentYield(w);
           const activeAdvs = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
           const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
           const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
@@ -15435,7 +15474,7 @@ const AETHER_UI_MODULE = (() => {
             ${heading("实时运转透视（告别黑箱）","eye","","h3")}
             <div class="mvu-card" style="border-left-color:var(--gold)">
               <div class="mvu-grid">
-                <span>诸国自主博弈：<b>${dramaStep > 0 ? `每 ${dramaStep} 轮自动轮转（当前计数 ${turns}）` : "已切为仅手动"}</b></span>
+                <span>诸国自主博弈：<b>${dramaStep > 0 ? `每 ${dramaStep} 轮自动轮转（已累计 ${syncCount} 轮${yieldNow?.ensembleDetected ? " · 群像共存正常演进" : ""}）` : "已切为仅手动"}</b></span>
                 <span>下轮焦点势力：<b>${esc(pairStr)}</b></span>
                 <span>当前所在国声望：<b>${resPol ? `${esc(resPol.name)} · ${esc(resPol.playerStanding || "中立旅人")} (${rep > 0 ? "+" + rep : rep})` : "未定位"}</b></span>
                 <span>下一声望阶位：<b>${esc(nextTier)}</b></span>
@@ -16068,6 +16107,7 @@ const AETHER_UI_MODULE = (() => {
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
+          if (!isInitial && !pasted) draft.politySyncCount = (Number(draft.politySyncCount) || 0) + 1;
           if (reply && !pasted) draft.autoProgress = { lastReply: reply, synced: reply, turns: 0 };
           return result;
         };

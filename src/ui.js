@@ -884,7 +884,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "6.1.0";
+    const CURRENT_VERSION = "6.1.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -3143,6 +3143,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v6.1.1</b> · 修复诸国自主外交长期不演化的四大根因：① 解除《群像助手》共存时的误杀——微观私下暗流礼让群像，宏观诸国自主外交与情报暗战照常轮转；② 新增独立单调递增轮次计数 <code>politySyncCount</code>，修复每 1 轮同步清零 <code>turns</code> 导致 2/4 轮步频失效的问题；③ 格式校验与拆包器正式接纳纯 <code>autonomousGeopolitics</code> / <code>polityStandingUpdates</code> 回复（日常楼不再被误判丢弃）；④ 支持国名简称/别名与 <code>from/to</code> 键名容错匹配。</div>
             <div><b>v6.1.0</b> · 规则全明文化与原生正则美化：① 全部玩法总则、6 阶声望特权、分层级奖励口径与 6 大专属标签协议直接写入独立世界书 4 条明文词条（酒馆世界书内直接可读、可改、可单独开关，脚本同步永不覆盖）；② 配套 6 套自然西幻书信/公报/观测录/封缄风格酒馆正文美化正则（专属标签 <code>&lt;ac_echo&gt;</code>、<code>&lt;ac_envoy&gt;</code>、<code>&lt;ac_front&gt;</code>、<code>&lt;ac_rift&gt;</code>、<code>&lt;ac_ripple&gt;</code>、<code>&lt;ac_award&gt;</code>，零外挂感）；③ 顶栏新增「规则与机制透视」实时仪表盘，彻底告别黑箱。</div>
             <div><b>v6.0.1</b> · 紧急热修：① 彻底修复设置页更新日志反引号误触发 <code>mvu_plot is not defined</code> 导致设置无法打开；② 修复诸国阴谋缺省字段触发 <code>secretAgenda is not defined</code>；③ 重构正文星轨铭牌增量预检（仅扫最近 6 楼、绝不盲读超大状态栏 <code>innerHTML</code>）根治长对话与手机端卡顿；④ 加固 MVU 多源探测与 3.5 秒自动重试。</div>
             <div><b>v6.0.0</b> · 原生 DLC 重做里程碑：① 升级《命定之诗》depth:1 双核世界书工作区（<code>[mvu_plot]</code> 剧情表现协议 + 变量更新协议，无负载 0 Token）；② 全大陆诸国自主外交、情报暗战与全面战争轮转引擎（0 额外 API 请求，双层防全知阴谋账本，支持所在国声望阶位与 5 类西幻涉外行动）；③ 聊天框外悬浮微卡默认关闭，实装正文 <code>.mes_text</code> 内无损「星轨纪年铭牌」美化引擎（5 类协议铭牌 + 无标签楼层世界动态折叠条，绝不改写原始消息）；④ 位面卡片去除表面误触按钮与流速计日框，升级为裂隙异常安全观测；⑤ 重构三态就绪对账防漏楼状态机，彻底修复划卡重生成、续写与 MVU 延迟/超时漏更，失败支持顶部胶囊一键重试。</div>
@@ -3431,7 +3432,8 @@ const AETHER_UI_MODULE = (() => {
           const rep = Number(resPol?.playerRep || 0);
           const nextTier = rep < 20 ? "荣誉贵宾 (+20)" : rep < 50 ? "特许盟友 (+50)" : rep < 80 ? "执政顾问 (+80)" : "已达最高阶位";
           const dramaStep = Number(settings.autoPolityDrama ?? 2);
-          const turns = Number(w.autoProgress?.turns || 0);
+          const syncCount = Number(w.politySyncCount || 0);
+          const yieldNow = currentYield(w);
           const activeAdvs = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
           const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
           const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
@@ -3441,7 +3443,7 @@ const AETHER_UI_MODULE = (() => {
             ${heading("实时运转透视（告别黑箱）","eye","","h3")}
             <div class="mvu-card" style="border-left-color:var(--gold)">
               <div class="mvu-grid">
-                <span>诸国自主博弈：<b>${dramaStep > 0 ? `每 ${dramaStep} 轮自动轮转（当前计数 ${turns}）` : "已切为仅手动"}</b></span>
+                <span>诸国自主博弈：<b>${dramaStep > 0 ? `每 ${dramaStep} 轮自动轮转（已累计 ${syncCount} 轮${yieldNow?.ensembleDetected ? " · 群像共存正常演进" : ""}）` : "已切为仅手动"}</b></span>
                 <span>下轮焦点势力：<b>${esc(pairStr)}</b></span>
                 <span>当前所在国声望：<b>${resPol ? `${esc(resPol.name)} · ${esc(resPol.playerStanding || "中立旅人")} (${rep > 0 ? "+" + rep : rep})` : "未定位"}</b></span>
                 <span>下一声望阶位：<b>${esc(nextTier)}</b></span>
@@ -4074,6 +4076,7 @@ const AETHER_UI_MODULE = (() => {
           });
           draft.archiveInitialized = true;
           draft.lastSourceHash = signature;
+          if (!isInitial && !pasted) draft.politySyncCount = (Number(draft.politySyncCount) || 0) + 1;
           if (reply && !pasted) draft.autoProgress = { lastReply: reply, synced: reply, turns: 0 };
           return result;
         };

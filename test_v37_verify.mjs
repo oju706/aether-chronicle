@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v6.1.0 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v6.1.1 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "6.1.0" && verJson.tag === "v6.1.0" && E.compareSemver("6.1.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "6.1.1" && verJson.tag === "v6.1.1" && E.compareSemver("6.1.2", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v6.1.0" && bundled.includes('CURRENT_VERSION = "6.1.0"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v6.1.1" && bundled.includes('CURRENT_VERSION = "6.1.1"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -2192,8 +2192,8 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国自主外交与情报暗战演进步频") && trayEl.innerHTML.includes("v6.1.0") && trayEl.innerHTML.includes("正文内「星轨纪年铭牌」"),
-  "21F：设置抽屉真实渲染成功并包含 v6.1.0 与步频配置（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国自主外交与情报暗战演进步频") && trayEl.innerHTML.includes("v6.1.1") && trayEl.innerHTML.includes("正文内「星轨纪年铭牌」"),
+  "21F：设置抽屉真实渲染成功并包含 v6.1.1 与步频配置（绝无 mvu_plot is not defined）");
 uiSmoke.click("rules");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("全部规则已明文化写入独立世界书") && trayEl.innerHTML.includes("ac_award") && trayEl.innerHTML.includes("实时运转透视"),
@@ -2256,5 +2256,45 @@ for (let i = 0; i < regexFiles.length; i++) {
     `正则 ${rf.scriptName} 可精准将 <${tagName}> 渲染为自然西幻文书卡片`);
 }
 
-console.log("[PASS] 21. v6.1.0 明文化世界书规则 + 六大专属标签与酒馆原生美化正则 + 规则雷达 + 原生 DLC 全项验收全通关");
-console.log("\nALL 21 v6.1.0 VERIFICATION SUITES PASSED!");
+// 21H. v6.1.1 专项回归：修复诸国自主外交不演化的四大根因（群像助手共存不误杀 + politySyncCount 独立步频 + 纯地缘回复过格式校验 + 国名简称/from-to 容错）
+const w21h = world41();
+w21h.archiveInitialized = true;
+w21h.politySyncCount = 3; // 模拟每 1 轮同步清零 turns 后，第 4 轮应命中 autoPolityDrama=4
+w21h.autoProgress = { turns: 0, lastReply: "" };
+const ensembleYield21h = E.detectEcosystemYield({ 事件: { 群像助手: { 活跃: { "艾琳": { 地点: "白焰港", 状态: "巡查" } } } } }, "", { hasEnsemble: true }, w21h);
+assert(ensembleYield21h.ensembleDetected && ensembleYield21h.shouldQuietDrama && !ensembleYield21h.shouldQuietRumor,
+  "21H：存在《群像助手》时仅礼让微观私下暗流，不静默宏观地缘");
+const prompt21h = E.buildArchivePrompts(w21h, E.archiveSources({}, "我们在港口闲聊。"), { autoPolityDrama: 4, yieldState: ensembleYield21h });
+assert(prompt21h.systemPrompt.includes("autonomousGeopolitics") && prompt21h.systemPrompt.includes("不要直接返回空") &&
+  prompt21h.userPrompt.includes("本轮诸国自主博弈焦点势力对"),
+  "21H：装有《群像助手》且 autoPolityDrama=4 时，凭借 politySyncCount=3 精准触发诸国自主外交推演，绝不被误杀");
+// 纯诸国博弈日常回复（无 events/characterUpdates/polityChanges）必须通过 normalizeArchivePayload + archiveFormatError，且支持简称 + from/to 别名！
+const rawGeoOnly = JSON.stringify({
+  data: {
+    geopolitics: [{
+      from: "奥古斯提姆", to: "索伦蒂斯", kind: "embargo",
+      headline: "魔导晶石海运关税僵局",
+      publicRumor: "帝国海事署宣布对自由联邦船队加征三成晶石过境税。",
+      tensionDelta: -22
+    }],
+    standingUpdates: [{ name: "索伦蒂斯", repDelta: 6, currentDecree: "《自由港商船护航补贴令》" }]
+  }
+});
+const norm21h = E.normalizeArchivePayload(JSON.parse(rawGeoOnly));
+assert(Array.isArray(norm21h.autonomousGeopolitics) && norm21h.autonomousGeopolitics.length === 1 &&
+  Array.isArray(norm21h.polityStandingUpdates) && norm21h.polityStandingUpdates.length === 1,
+  "21H：normalizeArchivePayload 正确拆包 data 壳并归一 geopolitics / standingUpdates 别名");
+const geoPassRes = await E.runAutopilotPass(w21h, E.archiveSources({}, "日常喝茶。"), { apiBaseUrl: "https://mock.test/v1", apiKey: "k", apiModel: "mock" }, {
+  createAbortController: () => new AbortController(),
+  hostFetch: async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: rawGeoOnly } }] }) })
+}, { autoPolityDrama: 4, yieldState: ensembleYield21h });
+assert(geoPassRes.route === "custom" && !geoPassRes.reason && geoPassRes.parsed?.autonomousGeopolitics?.length === 1,
+  "21H：日常楼仅返回诸国地缘博弈 JSON 时 100% 通过 archiveFormatError，绝不被误判丢弃");
+const apply21h = E.applyMidgameRebuild(w21h, geoPassRes.parsed, "自动同步", false, { ai: true, autoPolityDrama: 4, yieldState: ensembleYield21h });
+assert(apply21h.applied && apply21h.summary.includes("1项诸国地缘博弈") && apply21h.summary.includes("1项政权声望") &&
+  w21h.diplomacy.some(d => ((d.fromId === "augustum" && d.toId === "solentis") || (d.fromId === "solentis" && d.toId === "augustum")) && d.status === "embargo") &&
+  w21h.polities.find(p => p.id === "solentis").playerRep === 6,
+  "21H：国名简称（奥古斯提姆/索伦蒂斯）与 from/to 键名容错匹配成功，双边外交与声望真实演进");
+
+console.log("[PASS] 21. v6.1.1 明文化世界书规则 + 六大专属标签与酒馆原生美化正则 + 诸国自主外交四大根因修复全项验收全通关");
+console.log("\nALL 21 v6.1.1 VERIFICATION SUITES PASSED!");

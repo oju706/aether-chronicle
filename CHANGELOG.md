@@ -1,5 +1,13 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》更新记录（Changelog）
 
+## v6.1.1
+
+- **彻底修复诸国自主外交长期不演化的四大根因**：
+  1. **解除与《群像助手》共存时的误杀**：`polityDue` 此前误判 `!yieldState.shouldQuietDrama`（含 `ensembleDetected`），导致安装《群像助手》时宏观诸国博弈被永久静默；现改为仅在战斗/主线/终局高潮期礼让（`!yieldState.shouldQuietRumor`），实现「微观暗流礼让群像、宏观诸国外交照常演化」的真正分工。
+  2. **修复轮次计数清零导致步频失效**：新增独立单调递增计数 `world.politySyncCount`，解决每 1 轮同步清零 `autoProgress.turns` 导致每 2 轮/每 4 轮步频无法按期触发的问题。
+  3. **修复日常楼纯外交回复被格式校验误拒丢弃**：`archiveFormatError()` 与 `normalizeArchivePayload()` 正式接纳纯 `autonomousGeopolitics` / `polityStandingUpdates`（及 `geopolitics`/`diplomacyUpdates`/`standingUpdates` 别名）回复；并在开启博弈槽时明确告知副 API 即使主角本楼是日常剧情也不要返回空 `{"hasMajorChange":false}` 跳过诸国演化。
+  4. **补齐国名简称与键名容错**：新增 `resolvePolityRef()` 模糊匹配（支持 `奥古斯提姆` 匹配 `奥古斯提姆帝国`）及 `from`/`to`/`nationA`/`nationB` 键名兼容，不再因简称而静默丢弃演化结果。
+
 ## v6.1.0
 
 - **彻底告别黑箱规则：全部玩法指导、奖励阶梯与标签协议明文化写入独立世界书（中文可读、自由改写）**：
