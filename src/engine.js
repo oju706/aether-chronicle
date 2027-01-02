@@ -3374,20 +3374,21 @@ const AETHER_ENGINE_MODULE = (() => {
 
     const protocolHints = [];
     if (mvuTasks.length && (!quietRumor || engagedAdvs.length)) {
-      protocolHints.push("- 跨世异客或信物回响：<aether_echo>形态｜阵营｜名号｜地点｜现世可见异象｜行动建议1 / 行动建议2</aether_echo>");
+      protocolHints.push("- 跨世异客或信物回响：<ac_echo>形态｜阵营｜名号｜地点｜现世可见异象｜行动建议1 / 行动建议2</ac_echo>");
     }
     if ((pendingEcho || hasPolityCue) && !quietRumor) {
-      protocolHints.push("- 大陆外交公报与声望动向：<aether_envoy>势力名｜当前局势｜近期法案或外部传闻｜涉外行动1 / 涉外行动2</aether_envoy>");
+      protocolHints.push("- 大陆外交公报与声望动向：<ac_envoy>势力名｜当前局势｜近期法案或外部传闻｜涉外行动1 / 涉外行动2</ac_envoy>");
     }
     if (hasWar) {
-      protocolHints.push("- 次元战线简报：<aether_front>战役名｜城防-裂隙-停战谈判｜本轮交锋战况｜固守防线 / 突袭裂隙锚点 / 战前交涉</aether_front>");
+      protocolHints.push("- 次元战线简报：<ac_front>战役名｜城防-裂隙-停战谈判｜本轮交锋战况｜固守防线 / 突袭裂隙锚点 / 战前交涉</ac_front>");
     }
     if (hasHighRift || hasRiftCue) {
-      protocolHints.push("- 位面裂隙观测：<aether_rift>位面或裂隙名｜交汇等级｜周边魔导与法则异常｜测试法则 / 深入探索 / 构筑封印</aether_rift>");
+      protocolHints.push("- 位面裂隙观测：<ac_rift>位面或裂隙名｜交汇等级｜周边魔导与法则异常｜测试法则 / 深入探索 / 构筑封印</ac_rift>");
     }
     if (hasParadox) {
-      protocolHints.push("- 史册涟漪对照：<aether_ripple>历史节点｜当前世界线变化｜周边人事细节差异</aether_ripple>");
+      protocolHints.push("- 史册涟漪对照：<ac_ripple>历史节点｜当前世界线变化｜周边人事细节差异</ac_ripple>");
     }
+    protocolHints.push("- 声望晋阶、结案奖励、揭穿暗战或封隙授勋达成时：<ac_award>来源类型｜成就或声望阶位｜获得的具体奖励、遗物或特权明细</ac_award>");
 
     const mvuPlot = shouldEmitPlot ? [
       "以下为阿斯塔利亚当前暗中推进的特别事件与大陆局势脉络（请严格按当前阶段与可见形态自然演绎：观测态暂不在场；隔空回响仅经由信物、残图、旧物或风声传递端倪；隔空代理仅经由当地暗线与旧部显现动向；实体降临后方可在现世正面照面；现世众人仅能知晓已亲眼证实的线索，其余底细成谜）：",

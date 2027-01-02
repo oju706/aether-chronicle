@@ -390,7 +390,12 @@
     const archive = getThApi("getVariables")?.(opt)?.aether_chronicle || getThApi("Mvu")?.getMvuData?.(opt)?.aether_chronicle;
     return archive?.world?.chatId === activeBook.chat ? archive : null;
   }
+  const isStaticRuleEntry = e => {
+    const nm = String(e?.name || e?.comment || "");
+    return /^\[虚海纪年仪\]\[(?:总则|规则|美化)\]/.test(nm);
+  };
   const ownEntry = e => {
+    if (isStaticRuleEntry(e)) return false;
     const nm = String(e?.name || "");
     return nm.startsWith(BOOK_PREFIX) || nm.startsWith("[mvu_plot]" + BOOK_PREFIX) || nm.startsWith("[mvu_update]" + BOOK_PREFIX);
   };

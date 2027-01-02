@@ -589,42 +589,46 @@ const AETHER_UI_MODULE = (() => {
   // 正文内「星轨纪年铭牌」宿主页面 Scoped CSS（仅装饰 .mes_text 视图，0 改 chat[i].mes）
   const FOLIO_STYLE_ID = "aether-chronicle-folio-style";
   const folioHostStyles = `
-    .ac-folio-card { margin:12px 0 8px; padding:12px 14px; border-radius:6px; border:1px solid rgba(214,183,124,.45); border-left:3px solid #d6b77c; background:linear-gradient(120deg,rgba(18,28,46,.92),rgba(11,17,30,.96)); color:#f0e8d7; font:13.5px/1.65 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; box-shadow:0 4px 16px rgba(0,0,0,.28); text-align:left }
-    .ac-folio-card.ac-folio-echo { border-left-color:#76c4b0; border-color:rgba(118,196,176,.45); background:linear-gradient(120deg,rgba(14,34,39,.92),rgba(10,18,29,.96)) }
-    .ac-folio-card.ac-folio-envoy { border-left-color:#d6b77c; border-color:rgba(214,183,124,.5); background:linear-gradient(120deg,rgba(32,26,16,.92),rgba(13,18,29,.96)) }
-    .ac-folio-card.ac-folio-front { border-left-color:#d9776c; border-color:rgba(217,119,108,.52); background:linear-gradient(120deg,rgba(42,18,22,.93),rgba(14,15,25,.96)) }
-    .ac-folio-card.ac-folio-rift { border-left-color:#b59cd6; border-color:rgba(181,156,214,.5); background:linear-gradient(120deg,rgba(28,20,44,.93),rgba(12,16,28,.96)) }
-    .ac-folio-card.ac-folio-ripple { border-left-color:#c89b6e; border-color:rgba(200,155,110,.5); background:linear-gradient(120deg,rgba(34,25,18,.92),rgba(13,17,27,.96)) }
-    .ac-folio-card.ac-folio-parchment { color:#39271d; background:linear-gradient(120deg,rgba(249,242,226,.96),rgba(238,227,204,.98)); border-color:rgba(134,88,33,.46); box-shadow:0 3px 12px rgba(57,39,29,.12) }
-    .ac-folio-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px }
-    .ac-folio-badge { font:600 11.5px/1.3 "SFMono-Regular",Consolas,monospace; letter-spacing:.08em; color:#d6b77c }
+    .ac-folio-card { margin:14px 0 8px; padding:13px 16px; border-radius:4px; border:1px solid rgba(214,183,124,.38); border-left:3px solid #d6b77c; background:linear-gradient(135deg,rgba(24,22,18,.88),rgba(13,17,27,.94)); color:#f0e6d2; font:13.5px/1.75 "Noto Serif SC","Songti SC",Georgia,serif; box-shadow:0 4px 14px rgba(0,0,0,.22); text-align:left }
+    .ac-folio-card.ac-folio-echo { border-left-color:#7ec6b4; border-color:rgba(130,196,180,.38); background:linear-gradient(135deg,rgba(14,29,36,.88),rgba(10,16,26,.94)) }
+    .ac-folio-card.ac-folio-envoy { border-left-color:#d6b77c; border-color:rgba(214,183,124,.42); background:linear-gradient(135deg,rgba(32,25,16,.9),rgba(15,18,27,.94)) }
+    .ac-folio-card.ac-folio-front { border-left-color:#d9776c; border-color:rgba(217,119,108,.44); background:linear-gradient(135deg,rgba(40,18,22,.91),rgba(14,15,24,.95)) }
+    .ac-folio-card.ac-folio-rift { border-left-color:#b59cd6; border-color:rgba(181,156,214,.42); background:linear-gradient(135deg,rgba(28,20,42,.9),rgba(12,15,26,.95)) }
+    .ac-folio-card.ac-folio-ripple { border-left-color:#c89b6e; border-color:rgba(200,155,110,.4); background:linear-gradient(135deg,rgba(34,24,18,.9),rgba(13,16,26,.94)) }
+    .ac-folio-card.ac-folio-award { border-left-color:#e8c77a; border-color:rgba(232,199,122,.52); background:linear-gradient(135deg,rgba(42,33,16,.92),rgba(16,18,28,.95)) }
+    .ac-folio-card.ac-folio-parchment { color:#39271d; background:linear-gradient(135deg,rgba(249,242,226,.96),rgba(238,227,204,.98)); border-color:rgba(134,88,33,.46); box-shadow:0 3px 12px rgba(57,39,29,.12) }
+    .ac-folio-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid rgba(214,183,124,.2) }
+    .ac-folio-badge { font:500 11.5px/1.3 "Noto Serif SC","Songti SC",Georgia,serif; letter-spacing:.14em; color:#d6b77c }
     .ac-folio-echo .ac-folio-badge { color:#8fcdbb }
     .ac-folio-front .ac-folio-badge { color:#eda096 }
-    .ac-folio-rift .ac-folio-badge { color:#c4b2d9 }
+    .ac-folio-rift .ac-folio-badge { color:#c7b4e2 }
+    .ac-folio-award .ac-folio-badge { color:#ecd08c }
     .ac-folio-parchment .ac-folio-badge { color:#865821 }
-    .ac-folio-jump { appearance:none; padding:2px 9px; border-radius:3px; border:1px solid rgba(214,183,124,.45); background:rgba(214,183,124,.12); color:#d6b77c; font:600 11.5px/1.4 "PingFang SC","Microsoft YaHei",sans-serif; cursor:pointer }
-    .ac-folio-jump:hover { background:#d6b77c; color:#101620 }
-    .ac-folio-parchment .ac-folio-jump { color:#793528; border-color:rgba(121,53,40,.45); background:rgba(121,53,40,.08) }
-    .ac-folio-title { font:600 15.5px/1.4 "Noto Serif SC","Songti SC",Georgia,serif; margin:0 0 4px; color:inherit }
-    .ac-folio-pills { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 7px }
-    .ac-folio-pill { padding:1px 7px; border-radius:3px; border:1px solid rgba(214,183,124,.32); background:rgba(255,255,255,.04); font-size:11.5px; color:#b4bfce }
-    .ac-folio-parchment .ac-folio-pill { color:#614d38; background:rgba(134,88,33,.07); border-color:rgba(134,88,33,.3) }
-    .ac-folio-body { margin:0 0 8px; font-size:13.5px; line-height:1.68; color:#d7dfea }
+    .ac-folio-sub { font-size:11.5px; color:#b4bfce }
+    .ac-folio-parchment .ac-folio-sub { color:#6e553b }
+    .ac-folio-jump { appearance:none; padding:2px 8px; border-radius:3px; border:1px solid rgba(214,183,124,.35); background:transparent; color:#d6b77c; font:500 11.5px/1.4 "Noto Serif SC",Georgia,serif; cursor:pointer }
+    .ac-folio-jump:hover { background:rgba(214,183,124,.18) }
+    .ac-folio-parchment .ac-folio-jump { color:#793528; border-color:rgba(121,53,40,.35) }
+    .ac-folio-title { font:600 15.5px/1.45 "Noto Serif SC","Songti SC",Georgia,serif; margin:0 0 4px; color:inherit }
+    .ac-folio-pills { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 6px }
+    .ac-folio-pill { padding:1px 7px; border-radius:3px; border:1px solid rgba(214,183,124,.26); background:rgba(255,255,255,.03); font-size:11.5px; color:#c0c8d2 }
+    .ac-folio-parchment .ac-folio-pill { color:#614d38; background:rgba(134,88,33,.06); border-color:rgba(134,88,33,.25) }
+    .ac-folio-body { margin:0 0 6px; font-size:13.5px; line-height:1.75; color:#e2dacb }
     .ac-folio-parchment .ac-folio-body { color:#4a3726 }
-    .ac-folio-note { margin:0 0 8px; padding:5px 9px; border-left:2px solid rgba(214,183,124,.5); background:rgba(255,255,255,.03); font-size:12.5px; color:#b4bfce }
-    .ac-folio-parchment .ac-folio-note { color:#614d38; background:rgba(134,88,33,.06) }
-    .ac-folio-meters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:0 0 9px }
-    .ac-folio-meter { padding:5px 7px; border:1px solid rgba(214,183,124,.28); border-radius:4px; background:rgba(0,0,0,.2) }
-    .ac-folio-parchment .ac-folio-meter { background:rgba(255,255,255,.55) }
+    .ac-folio-note { margin:6px 0; padding:4px 9px; border-left:2px solid rgba(214,183,124,.45); font-size:12.5px; color:#c4baaa; font-style:italic }
+    .ac-folio-parchment .ac-folio-note { color:#614d38 }
+    .ac-folio-meters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin:6px 0 8px }
+    .ac-folio-meter { padding:5px 7px; border:1px solid rgba(214,183,124,.24); border-radius:3px; background:rgba(0,0,0,.18) }
+    .ac-folio-parchment .ac-folio-meter { background:rgba(255,255,255,.5) }
     .ac-folio-meter-top { display:flex; justify-content:space-between; font-size:11.5px; margin-bottom:4px }
-    .ac-folio-bar { height:4px; background:rgba(255,255,255,.12); border-radius:2px; overflow:hidden }
+    .ac-folio-bar { height:3px; background:rgba(255,255,255,.12); border-radius:2px; overflow:hidden }
     .ac-folio-bar i { display:block; height:100%; background:#d6b77c }
     .ac-folio-bar.breach i { background:#eda096 }
     .ac-folio-bar.accord i { background:#8fcdbb }
-    .ac-folio-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:4px }
-    .ac-folio-btn { appearance:none; padding:5px 11px; border-radius:4px; border:1px solid rgba(214,183,124,.45); background:rgba(214,183,124,.11); color:#f0e8d7; font:500 12.5px/1.35 "PingFang SC","Microsoft YaHei",sans-serif; cursor:pointer; transition:background .15s,border-color .15s }
-    .ac-folio-btn:hover { background:rgba(214,183,124,.26); border-color:#d6b77c }
-    .ac-folio-parchment .ac-folio-btn { color:#39271d; background:rgba(134,88,33,.1); border-color:rgba(134,88,33,.42) }
+    .ac-folio-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; padding-top:6px; border-top:1px dashed rgba(214,183,124,.22) }
+    .ac-folio-btn { appearance:none; padding:3px 9px; border-radius:3px; border:1px solid rgba(214,183,124,.32); background:transparent; color:#d8cbb2; font:400 12px/1.45 "Noto Serif SC","Songti SC",Georgia,serif; cursor:pointer; transition:background .15s,border-color .15s }
+    .ac-folio-btn:hover { background:rgba(214,183,124,.16); border-color:#d6b77c; color:#fff5df }
+    .ac-folio-parchment .ac-folio-btn { color:#5a3d24; border-color:rgba(134,88,33,.34) }
     .ac-floor-seal { margin:10px 0 4px; border-radius:5px; border:1px solid rgba(214,183,124,.36); background:linear-gradient(108deg,rgba(16,28,45,.88),rgba(11,17,30,.92)); color:#e8dfd0; font:12.5px/1.55 "PingFang SC","Microsoft YaHei",system-ui,sans-serif; overflow:hidden }
     .ac-floor-seal.ac-folio-parchment { color:#39271d; background:linear-gradient(108deg,rgba(247,239,220,.95),rgba(238,226,202,.96)); border-color:rgba(134,88,33,.42) }
     .ac-floor-seal-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 11px; cursor:pointer }
@@ -880,7 +884,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "6.0.1";
+    const CURRENT_VERSION = "6.1.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -1270,8 +1274,8 @@ const AETHER_UI_MODULE = (() => {
       }
     });
 
-    // ===== 模块 D：正文内「星轨纪年铭牌」无损美化引擎（仅操作 .mes_text DOM，绝不改写原始消息字符串） =====
-    const FOLIO_TAGS = ["aether_echo", "aether_envoy", "aether_front", "aether_rift", "aether_ripple"];
+    // ===== 模块 D：正文内自然书信/简报/封缄无损美化引擎（与 6 套酒馆正则无缝互补，0 改原始消息） =====
+    const FOLIO_TAGS = ["ac_echo", "ac_envoy", "ac_front", "ac_rift", "ac_ripple", "ac_award", "aether_echo", "aether_envoy", "aether_front", "aether_rift", "aether_ripple", "aether_award"];
     const FOLIO_TAG_SELECTOR = FOLIO_TAGS.join(",");
     let chatObserver = null, observedChatEl = null, folioTimer = 0, decoratingFolios = false;
 
@@ -1319,73 +1323,79 @@ const AETHER_UI_MODULE = (() => {
       return list.length ? list : fallback;
     }
 
-    function buildFolioCardNode(tagName, rawText, w) {
+    function buildFolioCardNode(rawTag, rawText, w) {
+      const normTag = String(rawTag || "").toLowerCase().replace(/^aether_/, "ac_");
       const parts = String(rawText || "").replace(/\r?\n/g, " ").split(/[｜|]/).map(s => s.trim()).filter(Boolean);
       const paperCls = settings.theme === "parchment" ? " ac-folio-parchment" : "";
-      let kind = "echo", badge = "◈ 星轨纪年铭牌", title = parts[0] || "星轨异象";
+      let kind = "echo", badge = "◇ 星砂残笺", sub = "", title = parts[0] || "星轨异象";
       let pills = [], body = "", note = "", metersHtml = "", drafts = [];
-      let jumpTab = "overview", jumpSub = "", jumpLabel = "打开纪年仪";
 
-      if (tagName === "aether_echo") {
-        kind = "echo"; badge = "◈ 时空回响铭牌";
-        jumpTab = "rift"; jumpSub = "adversaries"; jumpLabel = "星轨图";
+      if (normTag === "ac_echo") {
+        kind = "echo"; badge = "◇ 星砂残笺";
         const [mode, faction, name, loc, phenom, acts] = parts;
         title = name || parts[0] || "时空来客回响";
-        pills = [mode, faction, loc].filter(Boolean);
+        sub = loc || "";
+        pills = [mode, faction].filter(Boolean);
         body = phenom || parts.slice(1).join(" · ");
-        drafts = parseFolioDrafts(acts, ["顺着现世异象线索暗中查访", "向身旁同伴询问此事的异常之处"]);
-      } else if (tagName === "aether_envoy") {
-        kind = "envoy"; badge = "◈ 大陆外交公报";
-        jumpTab = "nations"; jumpSub = "diplomacy"; jumpLabel = "诸国档案";
+        drafts = parseFolioDrafts(acts, []);
+      } else if (normTag === "ac_envoy") {
+        kind = "envoy"; badge = "◈ 大陆见闻简报";
         const [polName, situation, decree, acts] = parts;
-        title = polName || parts[0] || "诸国政局简报";
+        title = polName || parts[0] || "大陆政局简报";
+        sub = situation || "";
         const matchedPol = (w?.polities || []).find(p => p && polName && (p.name === polName || p.name.includes(polName) || polName.includes(p.name)));
-        pills = [situation, matchedPol?.playerStanding ? `声望：${matchedPol.playerStanding}` : ""].filter(Boolean);
+        pills = [matchedPol?.playerStanding ? `声望：${matchedPol.playerStanding}` : ""].filter(Boolean);
         body = decree || parts.slice(1).join(" · ");
-        drafts = parseFolioDrafts(acts, ["前往当地冒险者公会打听近期政局动向", "向跨国商会探问该国法案与物价风声"]);
-      } else if (tagName === "aether_front") {
-        kind = "front"; badge = "◇ 次元战线简报";
-        jumpTab = "rift"; jumpSub = "war"; jumpLabel = "战局沙盘";
+        drafts = parseFolioDrafts(acts, []);
+      } else if (normTag === "ac_front") {
+        kind = "front"; badge = "◇ 前线军情简报";
         const [campaign, metricsStr, report, acts] = parts;
         title = campaign || w?.dimensionalWar?.name || "次元战线交锋";
+        sub = metricsStr || "";
         body = report || parts.slice(1).join(" · ");
         const war = w?.dimensionalWar;
         const mNums = String(metricsStr || "").match(/\d+/g) || [];
-        const def = E.clamp(Number(mNums[0] ?? war?.defense ?? 70), 0, 100);
-        const br = E.clamp(Number(mNums[1] ?? war?.breach ?? 35), 0, 100);
-        const acc = E.clamp(Number(mNums[2] ?? war?.accord ?? 10), 0, 100);
-        metersHtml = `<div class="ac-folio-meters">
-          <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>城防</span><b>${def}</b></div><div class="ac-folio-bar"><i style="width:${def}%"></i></div></div>
-          <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>裂隙</span><b>${br}</b></div><div class="ac-folio-bar breach"><i style="width:${br}%"></i></div></div>
-          <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>和谈</span><b>${acc}</b></div><div class="ac-folio-bar accord"><i style="width:${acc}%"></i></div></div>
-        </div>`;
-        drafts = parseFolioDrafts(acts, ["固守城防阵线，协助城防卫队稳住防区", "突袭裂隙锚点，压制异界魔导洪流", "发起战前交涉，试探敌方停战底线"]);
-      } else if (tagName === "aether_rift") {
-        kind = "rift"; badge = "◇ 位面裂隙观测卡";
-        jumpTab = "rift"; jumpSub = "planes"; jumpLabel = "裂隙观测";
+        if (mNums.length >= 2 || war?.active) {
+          const def = E.clamp(Number(mNums[0] ?? war?.defense ?? 70), 0, 100);
+          const br = E.clamp(Number(mNums[1] ?? war?.breach ?? 35), 0, 100);
+          const acc = E.clamp(Number(mNums[2] ?? war?.accord ?? 10), 0, 100);
+          metersHtml = `<div class="ac-folio-meters">
+            <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>城防</span><b>${def}</b></div><div class="ac-folio-bar"><i style="width:${def}%"></i></div></div>
+            <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>裂隙</span><b>${br}</b></div><div class="ac-folio-bar breach"><i style="width:${br}%"></i></div></div>
+            <div class="ac-folio-meter"><div class="ac-folio-meter-top"><span>和谈</span><b>${acc}</b></div><div class="ac-folio-bar accord"><i style="width:${acc}%"></i></div></div>
+          </div>`;
+        }
+        drafts = parseFolioDrafts(acts, []);
+      } else if (normTag === "ac_rift") {
+        kind = "rift"; badge = "◇ 魔导裂隙观测录";
         const [planeName, level, anomaly, acts] = parts;
         title = planeName || parts[0] || "异界位面裂隙";
-        pills = [level].filter(Boolean);
+        sub = level || "";
         body = anomaly || parts.slice(1).join(" · ");
-        drafts = parseFolioDrafts(acts, ["测试周边魔导法则排异现象", "沿裂隙边缘深入探索异象源头", "协助奥术法环构筑封印结界"]);
-      } else if (tagName === "aether_ripple") {
-        kind = "ripple"; badge = "◈ 时间线涟漪卡";
-        jumpTab = "history"; jumpSub = ""; jumpLabel = "因果树";
+        drafts = parseFolioDrafts(acts, []);
+      } else if (normTag === "ac_ripple") {
+        kind = "ripple"; badge = "◈ 时序手记";
         const [nodeName, changeDesc, detailDiff, acts] = parts;
         title = nodeName || parts[0] || "历史节点涟漪";
         body = changeDesc || parts.slice(1).join(" · ");
         note = detailDiff || "";
-        drafts = parseFolioDrafts(acts, ["留意周遭人事与记忆中的微妙差异"]);
+        drafts = parseFolioDrafts(acts, []);
+      } else if (normTag === "ac_award") {
+        kind = "award"; badge = "◈ 纪年封缄";
+        const [sourceType, achievement, rewardDetail] = parts;
+        sub = sourceType || "既定回报";
+        title = achievement || parts[0] || "纪年授勋";
+        body = rewardDetail || parts.slice(1).join(" · ");
       }
 
       const card = doc.createElement("div");
       card.className = `ac-folio-card ac-folio-${kind}${paperCls}`;
       card.setAttribute("data-ac-generated", "1");
       card.setAttribute("data-ac-rendered", "1");
-      card.setAttribute("data-ac-tag", tagName);
+      card.setAttribute("data-ac-tag", normTag);
       card.innerHTML = `<div class="ac-folio-head">
           <span class="ac-folio-badge">${esc(badge)}</span>
-          <button type="button" class="ac-folio-jump" data-ac-jump="${esc(jumpTab)}|${esc(jumpSub)}">${esc(jumpLabel)} ›</button>
+          ${sub ? `<span class="ac-folio-sub">${esc(sub)}</span>` : ""}
         </div>
         <div class="ac-folio-title">${esc(title)}</div>
         ${pills.length ? `<div class="ac-folio-pills">${pills.map(p => `<span class="ac-folio-pill">${esc(p)}</span>`).join("")}</div>` : ""}
@@ -1395,24 +1405,12 @@ const AETHER_UI_MODULE = (() => {
         ${drafts.length ? `<div class="ac-folio-actions">${drafts.map(d => `<button type="button" class="ac-folio-btn" data-ac-draft="${esc(d)}">${esc(d)}</button>`).join("")}</div>` : ""}`;
 
       card.addEventListener?.("click", ev => {
-        const jumpBtn = ev.target?.closest?.("[data-ac-jump]");
-        if (jumpBtn) {
-          ev.stopPropagation?.();
-          const [t, sub] = String(jumpBtn.getAttribute("data-ac-jump") || "").split("|");
-          if (t) ui.tab = t;
-          if (t === "rift" && sub) ui.riftSub = sub;
-          if (t === "nations" && sub) ui.nationsSub = sub;
-          openPanel();
-          return;
-        }
         const draftBtn = ev.target?.closest?.("[data-ac-draft]");
         if (draftBtn) {
           ev.stopPropagation?.();
           const txt = draftBtn.getAttribute("data-ac-draft") || "";
           if (txt && bridge.fillChatInput?.(txt)) {
             toast("已将行动草稿填入输入框，可自由修改后发送。");
-          } else if (txt) {
-            toast("未检测到聊天输入框，已复制行动方向。");
           }
         }
       });
@@ -1460,8 +1458,8 @@ const AETHER_UI_MODULE = (() => {
         const w = world();
         const paperCls = settings.theme === "parchment" ? " ac-folio-parchment" : "";
         const allMesTexts = Array.from(chatEl.querySelectorAll(".mes_text"));
-        // 仅扫描最近 6 楼，彻底杜绝长对话反复遍历全聊天 DOM 导致卡死！
-        const recentMesTexts = allMesTexts.slice(-6);
+        // 仅扫描最近 8 楼，彻底杜绝长对话反复遍历全聊天 DOM 导致卡死！
+        const recentMesTexts = allMesTexts.slice(-8);
 
         for (const mt of recentMesTexts) {
           if (typeof mt.querySelectorAll === "function") {
@@ -1485,17 +1483,18 @@ const AETHER_UI_MODULE = (() => {
             else mt.appendChild?.(card);
             mt.setAttribute?.("data-ac-has-card", "1");
           }
-          // 形态 1B：极速预检（绝不对不含 aether_ 的超大状态栏消息调用 innerHTML！）
+          // 形态 1B：极速预检（仅当含 ac_ / aether_ 专属标签且未被酒馆正则渲染时才扫描，绝不盲读超大状态栏 innerHTML！）
           const plain = String(mt.textContent || "");
-          const scanSig = String(plain.length) + ":" + (plain.includes("aether_") ? "1" : "0");
+          const hasTagHint = plain.includes("ac_") || plain.includes("aether_");
+          const scanSig = String(plain.length) + ":" + (hasTagHint ? "1" : "0");
           if (mt.getAttribute?.("data-ac-text-scanned") !== "1" && mt.getAttribute?.("data-ac-scan-len") !== scanSig) {
             mt.setAttribute?.("data-ac-scan-len", scanSig);
-            const maybeTextTag = plain.includes("aether_") || (!plain && typeof mt.innerHTML === "string" && mt.innerHTML.includes("aether_"));
+            const maybeTextTag = hasTagHint || (!plain && typeof mt.innerHTML === "string" && /(?:ac|aether)_/.test(mt.innerHTML));
             if (maybeTextTag) {
               const html = String(mt.innerHTML || "");
               const re = rawNodes.length
-                ? /&lt;(aether_(?:echo|envoy|front|rift|ripple))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
-                : /(?:&lt;|<)(aether_(?:echo|envoy|front|rift|ripple))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
+                ? /&lt;((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
+                : /(?:&lt;|<)((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
               let m, matched = false;
               while ((m = re.exec(html)) !== null) {
                 matched = true;
@@ -1511,7 +1510,7 @@ const AETHER_UI_MODULE = (() => {
           }
         }
 
-        // 形态 2：最新 AI 楼层无 .ac-folio-card 且本幕有新增世界动态时，挂载单行可展开 .ac-floor-seal
+        // 形态 2：最新 AI 楼层无 .ac-folio-card 且无正则卡片、但本幕有新增世界动态时，挂载单行可展开 .ac-floor-seal
         let aiTexts = [];
         try {
           aiTexts = Array.from(chatEl.querySelectorAll('.mes[is_user="false"] .mes_text'));
@@ -1521,7 +1520,7 @@ const AETHER_UI_MODULE = (() => {
         const latestAiText = aiTexts.at(-1);
         if (!latestAiText) return;
 
-        const hasCard = Boolean(latestAiText.querySelector?.(".ac-folio-card") || latestAiText.getAttribute?.("data-ac-has-card") === "1");
+        const hasCard = Boolean(latestAiText.querySelector?.('.ac-folio-card,[data-ac-regex="1"]') || latestAiText.getAttribute?.("data-ac-has-card") === "1");
         const items = hasCard ? [] : collectFloorSealItems(w);
         if (!items.length) {
           latestAiText.querySelector?.(".ac-floor-seal")?.remove?.();
@@ -3144,6 +3143,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v6.1.0</b> · 规则全明文化与原生正则美化：① 全部玩法总则、6 阶声望特权、分层级奖励口径与 6 大专属标签协议直接写入独立世界书 4 条明文词条（酒馆世界书内直接可读、可改、可单独开关，脚本同步永不覆盖）；② 配套 6 套自然西幻书信/公报/观测录/封缄风格酒馆正文美化正则（专属标签 <code>&lt;ac_echo&gt;</code>、<code>&lt;ac_envoy&gt;</code>、<code>&lt;ac_front&gt;</code>、<code>&lt;ac_rift&gt;</code>、<code>&lt;ac_ripple&gt;</code>、<code>&lt;ac_award&gt;</code>，零外挂感）；③ 顶栏新增「规则与机制透视」实时仪表盘，彻底告别黑箱。</div>
             <div><b>v6.0.1</b> · 紧急热修：① 彻底修复设置页更新日志反引号误触发 <code>mvu_plot is not defined</code> 导致设置无法打开；② 修复诸国阴谋缺省字段触发 <code>secretAgenda is not defined</code>；③ 重构正文星轨铭牌增量预检（仅扫最近 6 楼、绝不盲读超大状态栏 <code>innerHTML</code>）根治长对话与手机端卡顿；④ 加固 MVU 多源探测与 3.5 秒自动重试。</div>
             <div><b>v6.0.0</b> · 原生 DLC 重做里程碑：① 升级《命定之诗》depth:1 双核世界书工作区（<code>[mvu_plot]</code> 剧情表现协议 + 变量更新协议，无负载 0 Token）；② 全大陆诸国自主外交、情报暗战与全面战争轮转引擎（0 额外 API 请求，双层防全知阴谋账本，支持所在国声望阶位与 5 类西幻涉外行动）；③ 聊天框外悬浮微卡默认关闭，实装正文 <code>.mes_text</code> 内无损「星轨纪年铭牌」美化引擎（5 类协议铭牌 + 无标签楼层世界动态折叠条，绝不改写原始消息）；④ 位面卡片去除表面误触按钮与流速计日框，升级为裂隙异常安全观测；⑤ 重构三态就绪对账防漏楼状态机，彻底修复划卡重生成、续写与 MVU 延迟/超时漏更，失败支持顶部胶囊一键重试。</div>
             <div><b>v5.2.2</b> · 新增「正文主动写出的跨时代人物/隔空信物实证识别通道」（0 冷却、不受随机数门控限制）：凡正文里主动写出的过去/未来角色、穿越者或跨时代传讯，经原文证据句硬校验无幻觉后自动升格为原卡 MVU 时空变量任务并点亮未来互动星轨图（若重名则自动合并更新线索与形态，不重复建档）。</div>
@@ -3424,6 +3424,34 @@ const AETHER_UI_MODULE = (() => {
             ${r.status !== "blocked" ? act("send-rumor","下幕正文提一下","echo","","btn primary") : ""}
             ${sheet.planeId && sheet.planeId !== "astaria" && !w.dimensionalWar?.active ? act("rift-listen","追踪这条裂隙","rift",sheet.planeId) : ""}
             ${act("rumor","再投递一次","rift")}</div>`];
+        }
+        case "rules": {
+          const resHit = typeof E.detectResidentPolity === "function" ? E.detectResidentPolity(w) : null;
+          const resPol = resHit?.polity || null;
+          const rep = Number(resPol?.playerRep || 0);
+          const nextTier = rep < 20 ? "荣誉贵宾 (+20)" : rep < 50 ? "特许盟友 (+50)" : rep < 80 ? "执政顾问 (+80)" : "已达最高阶位";
+          const dramaStep = Number(settings.autoPolityDrama ?? 2);
+          const turns = Number(w.autoProgress?.turns || 0);
+          const activeAdvs = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
+          const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
+          const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
+          const pairStr = (focusPreview.pairs || []).map(p => `${p.fromName} ↔ ${p.toName}`).join("；") || "待轮转";
+          return ["规则典籍与实时机制透视", `<div class="stack">
+            <div class="focus-bar"><b>全部规则已明文化写入独立世界书！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，即可直接阅读、修改或单独开关 4 条中文明文规则与奖励口径（脚本同步绝不覆盖你的改动）。</div>
+            ${heading("实时运转透视（告别黑箱）","eye","","h3")}
+            <div class="mvu-card" style="border-left-color:var(--gold)">
+              <div class="mvu-grid">
+                <span>诸国自主博弈：<b>${dramaStep > 0 ? `每 ${dramaStep} 轮自动轮转（当前计数 ${turns}）` : "已切为仅手动"}</b></span>
+                <span>下轮焦点势力：<b>${esc(pairStr)}</b></span>
+                <span>当前所在国声望：<b>${resPol ? `${esc(resPol.name)} · ${esc(resPol.playerStanding || "中立旅人")} (${rep > 0 ? "+" + rep : rep})` : "未定位"}</b></span>
+                <span>下一声望阶位：<b>${esc(nextTier)}</b></span>
+                <span>活跃时空任务：<b>${activeAdvs.length} / 2 席（偏离度 ${w.divergencePct || 0}%）</b></span>
+                <span>发酵中跨国暗战：<b>${activeConsp.length} 起</b></span>
+              </div>
+            </div>
+            ${heading("世界书 4 条明文规则 + 6 套正文美化正则","book","","h3")}
+            <div class="inset">1. <b>[总则]玩法设定指导与防全知铁律</b>（蓝灯常驻）：西幻奥术文风、防全知边界与战斗/主线高潮礼让。\n2. <b>[规则]诸国声望特权、外交与暗战奖励</b>（绿灯按需触发）：6 阶声望（荣誉贵宾免盘查9折 / 特许盟友协防半价传送 / 执政顾问议院建言与国器信物）及揭穿阴谋赏金。\n3. <b>[规则]时空来客四态、位面裂隙与战线奖励</b>（绿灯按需触发）：4 幕推进路线、同生命层级时序遗物/跨世祝福、裂隙采集与法环封印酬金。\n4. <b>[美化]六大玩法专属标签触发协议</b>（depth:1 常驻）：配合 6 套酒馆美化正则，仅在对应剧情真实发生时原地渲染自然书信/公报/军情/观测录/手记/授勋封缄：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄</div>
+          </div>`];
         }
         case "sync-logs": {
           const logs = Array.isArray(w.syncLogs) ? w.syncLogs : [];
@@ -3714,6 +3742,7 @@ const AETHER_UI_MODULE = (() => {
           <div class="brand">${icon("stars",41)}<div><div class="brand-title"><b>虚海纪年仪</b><span class="ver-pill">v${CURRENT_VERSION}</span></div><span class="rubric">AETHER CHRONICLE · v${CURRENT_VERSION}</span></div>
             <span class="edition ${settings.mode}">${sandbox() ? "示范沙盒" : "真实存档"}</span></div>
           <div class="bar-tools">${!sandbox() && ui.tab !== "overview" ? act("sync","同步","sync") : ""}
+            ${glyph("rules","规则与机制透视","scroll")}
             ${glyph("settings","设置与存档","gear")}
             <button type="button" class="close-pill" data-act="close" aria-label="关闭虚海纪年仪" title="关闭纪年仪">${icon("close",15)}<span>关闭</span></button>
           </div>
@@ -4838,6 +4867,7 @@ const AETHER_UI_MODULE = (() => {
           if (!res) return;
           return saveChange(`时空来敌「${res.adv.name}」已落幕并自动撤出战局世界书`);
         }
+        case "rules": return showSheet("rules");
         case "in-story-folio":
           settings.inStoryFolio = settings.inStoryFolio === false;
           saveSettings();

@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v6.0.0 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v6.1.0 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "6.0.1" && verJson.tag === "v6.0.1" && E.compareSemver("6.0.2", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "6.1.0" && verJson.tag === "v6.1.0" && E.compareSemver("6.1.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v6.0.1" && bundled.includes('CURRENT_VERSION = "6.0.1"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v6.1.0" && bundled.includes('CURRENT_VERSION = "6.1.0"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1024,7 +1024,7 @@ console.log("[PASS] 12. 平行宇宙独立百年史、未来多阶段中间经�
 // ===== 13. 一屏全景分支星图 SVG + 独立联动世界书零触碰原卡主书 + 切他卡自动静默休眠防误启动 =====
 const wbStandaloneFile = path.join(dir, `世界书-虚海纪年仪-动态联动书-${curTag}.json`);
 const wbStandalone = JSON.parse(fs.readFileSync(wbStandaloneFile, "utf8"));
-assert(wbStandalone.name === "【虚海纪年仪】动态现世书" && wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪]现世概况与法则", "配套独立联动世界书 JSON 结构完整");
+assert(wbStandalone.name === "【虚海纪年仪】动态现世书" && wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪][总则]玩法设定指导与防全知铁律" && wbStandalone.entries?.["4"]?.comment === "[虚海纪年仪]现世概况与法则", "配套独立联动世界书 JSON 结构完整（含明文规则与动态槽位）");
 
 // 13A. 全景分支历史星图：同时画出主干 + IF + 二级子分枝 + 未来线 + 异界 AU + 每条分支全部幕次 + 时空逆流弧
 const wPano = world41();
@@ -1728,27 +1728,50 @@ console.log("[PASS] 20. 原卡 MVU 时空变量任务（2条并发）+ 敌友中
 
 // ===== 21. v6.0.0 原生 DLC 重做专项验证（depth:1 双核协议 + 诸国自主博弈与防全知阴谋账本 + 位面防误点 + 五大正文星轨铭牌无损渲染 + 三态防漏楼对账） =====
 
-// 21A. depth:1 双 [mvu_plot] 世界书挂载 + 独立联动书出厂 3 条动态模板 + 双源读取回退边界 + 空态 0 Token + 授权隐藏节点
-assert(wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪]现世概况与法则" &&
-  wbStandalone.entries?.["0"]?.position === 1 && wbStandalone.entries?.["0"]?.order === 99700 && wbStandalone.entries?.["0"]?.ignoreBudget === true &&
-  wbStandalone.entries?.["1"]?.comment === "[mvu_plot][虚海纪年仪]剧情与正文表现协议" &&
-  wbStandalone.entries?.["1"]?.position === 4 && wbStandalone.entries?.["1"]?.depth === 1 && wbStandalone.entries?.["1"]?.role === 0 &&
-  wbStandalone.entries?.["1"]?.order === 1170 && wbStandalone.entries?.["1"]?.ignoreBudget === true &&
-  wbStandalone.entries?.["2"]?.comment === "[mvu_plot][虚海纪年仪]变量更新协议" &&
-  wbStandalone.entries?.["2"]?.position === 4 && wbStandalone.entries?.["2"]?.depth === 1 && wbStandalone.entries?.["2"]?.role === 0 &&
-  wbStandalone.entries?.["2"]?.order === 99997 && wbStandalone.entries?.["2"]?.ignoreBudget === true,
-  "独立联动世界书出厂完整内置 3 条核心动态模板（含两条 depth:1, ignoreBudget:true 的 [mvu_plot] 规则）");
+// 21A. depth:1 双 [mvu_plot] 世界书挂载 + 独立联动书出厂 7 条（4条明文规则 + 3条动态模板）+ 双源读取回退边界 + 空态 0 Token + 授权隐藏节点
+assert(Object.keys(wbStandalone.entries || {}).length === 7 &&
+  wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪][总则]玩法设定指导与防全知铁律" &&
+  wbStandalone.entries?.["0"]?.constant === true && wbStandalone.entries?.["0"]?.ignoreBudget === true &&
+  wbStandalone.entries?.["1"]?.comment === "[虚海纪年仪][规则]诸国声望特权、外交与暗战奖励" &&
+  wbStandalone.entries?.["1"]?.selective === true && (wbStandalone.entries?.["1"]?.key || []).length >= 5 &&
+  wbStandalone.entries?.["2"]?.comment === "[虚海纪年仪][规则]时空来客四态、位面裂隙与战线奖励" &&
+  wbStandalone.entries?.["2"]?.selective === true && (wbStandalone.entries?.["2"]?.key || []).length >= 5 &&
+  wbStandalone.entries?.["3"]?.comment === "[虚海纪年仪][美化]六大玩法专属标签触发协议" &&
+  wbStandalone.entries?.["3"]?.position === 4 && wbStandalone.entries?.["3"]?.depth === 1 && wbStandalone.entries?.["3"]?.order === 1165 &&
+  wbStandalone.entries?.["4"]?.comment === "[虚海纪年仪]现世概况与法则" &&
+  wbStandalone.entries?.["4"]?.position === 1 && wbStandalone.entries?.["4"]?.order === 99700 && wbStandalone.entries?.["4"]?.ignoreBudget === true &&
+  wbStandalone.entries?.["5"]?.comment === "[mvu_plot][虚海纪年仪]剧情与正文表现协议" &&
+  wbStandalone.entries?.["5"]?.position === 4 && wbStandalone.entries?.["5"]?.depth === 1 && wbStandalone.entries?.["5"]?.role === 0 &&
+  wbStandalone.entries?.["5"]?.order === 1170 && wbStandalone.entries?.["5"]?.ignoreBudget === true &&
+  wbStandalone.entries?.["6"]?.comment === "[mvu_plot][虚海纪年仪]变量更新协议" &&
+  wbStandalone.entries?.["6"]?.position === 4 && wbStandalone.entries?.["6"]?.depth === 1 && wbStandalone.entries?.["6"]?.role === 0 &&
+  wbStandalone.entries?.["6"]?.order === 99997 && wbStandalone.entries?.["6"]?.ignoreBudget === true,
+  "独立联动世界书出厂完整内置 7 条（4 条中文可读可改明文规则/奖励/美化协议 + 3 条动态模板）");
 // 双源读取：1) 刷新首帧未就绪时回退 getvar；2) 脚本已就绪但返回 null 时严禁误读过期 getvar；3) 脚本已就绪返回数据时优先 window
 const evalTemplateDual = (content, ctxObj) => vm.runInNewContext(content.slice(3, -2), ctxObj);
 let getvarCalls = 0;
 const fakeGetvar = k => { getvarCalls++; return k === "aether_chronicle.prompt.mvuPlot" ? "首帧直读内容" : ""; };
-assert(evalTemplateDual(wbStandalone.entries["1"].content, { window: {}, getvar: fakeGetvar }) === "首帧直读内容" && getvarCalls === 1,
+assert(evalTemplateDual(wbStandalone.entries["5"].content, { window: {}, getvar: fakeGetvar }) === "首帧直读内容" && getvarCalls === 1,
   "刷新首帧脚本未挂载前，动态模板安全回退 getvar 直读楼层镜像");
 getvarCalls = 0;
-assert(evalTemplateDual(wbStandalone.entries["1"].content, { window: { __aetherChronicleArchive: () => null }, getvar: fakeGetvar }) === "" && getvarCalls === 0,
+assert(evalTemplateDual(wbStandalone.entries["5"].content, { window: { __aetherChronicleArchive: () => null }, getvar: fakeGetvar }) === "" && getvarCalls === 0,
   "脚本已就绪且因切卡/纯内存显式返回 null 时，绝不误回退读取过期 getvar");
-assert(evalTemplateDual(wbStandalone.entries["1"].content, { window: { __aetherChronicleArchive: () => ({ prompt: { mvuPlot: "窗口实时值" } }) }, getvar: fakeGetvar }) === "窗口实时值" && getvarCalls === 0,
+assert(evalTemplateDual(wbStandalone.entries["5"].content, { window: { __aetherChronicleArchive: () => ({ prompt: { mvuPlot: "窗口实时值" } }) }, getvar: fakeGetvar }) === "窗口实时值" && getvarCalls === 0,
   "脚本已就绪且有实时数据时优先读取 window 镜像");
+// 验证静态明文规则条目绝不被脚本的动态同步/清理覆盖或误删
+const ruleProtectHost = host5({
+  extra: ({ state }) => {
+    state.book.push(
+      { uid: 9001, name: "[虚海纪年仪][总则]玩法设定指导与防全知铁律", content: "用户自定义修改后的规则文案", enabled: true },
+      { uid: 9002, name: "[虚海纪年仪][美化]六大玩法专属标签触发协议", content: "用户自定义美化标签规则", enabled: true }
+    );
+  }
+});
+await ruleProtectHost.flush();
+assert(ruleProtectHost.state.book.some(e => e.name === "[虚海纪年仪][总则]玩法设定指导与防全知铁律" && e.content === "用户自定义修改后的规则文案") &&
+  ruleProtectHost.state.book.some(e => e.name === "[虚海纪年仪][美化]六大玩法专属标签触发协议" && e.content === "用户自定义美化标签规则"),
+  "脚本同步世界书时绝对保护用户的明文规则条目，0 覆盖、0 误删");
+ruleProtectHost.win.__aetherChronicleDispose();
 
 // 宿主挂载位验证：两条 [mvu_plot] 严格落在 at_depth depth:1 order 1170/99997，且空态为 0 条
 const w21Empty = world41();
@@ -1769,11 +1792,11 @@ assert(plotEntry21?.position?.type === "at_depth" && plotEntry21.position.depth 
   ovEntry21?.position?.type === "after_character_definition" && ovEntry21.position.depth === 4,
   "两条 [mvu_plot] 规则精准挂载至 depth:1 (order 1170/99997)，现世概况等仍稳守 after_character_definition");
 const compiled21A = E.compileWorldbookPromptBundle(host21A.saved());
-assert(compiled21A.mvuPlot.includes("<aether_echo>") &&
+assert(compiled21A.mvuPlot.includes("<ac_echo>") &&
   compiled21A.mvuUpdate.includes("OTHER SPECIFIC REQUIREMENTS") &&
   compiled21A.mvuUpdate.includes("/事件/虚海纪年任务") &&
   !compiled21A.flatFallback.includes("OTHER SPECIFIC REQUIREMENTS"),
-  "mvuPlot 携带星轨协议块规范，mvuUpdate 声明隐藏节点授权且不污染 flatFallback");
+  "mvuPlot 携带专属标签 <ac_echo> 协议，mvuUpdate 声明隐藏节点授权且不污染 flatFallback");
 const forbiddenMeta21 = /未来时间线|未来分支|时间排异|自行崩裂|原本所属未来|正常历史走向|未决预言|禁忌星锚|旁人不可读心|因果盲区/;
 assert(!forbiddenMeta21.test(compiled21A.mvuPlot), "mvuPlot 严守 Suite 16 防全知禁词表，零元叙事泄露");
 host21A.win.__aetherChronicleDispose();
@@ -1853,8 +1876,8 @@ assert(sol21.playerRep === 25 && sol21.playerStanding === "荣誉贵宾" && sol2
 const b21B = E.compileWorldbookPromptBundle(w21B);
 const allPromptOut21B = [b21B.overview, b21B.temporal, b21B.mvuPlot, b21B.mvuUpdate, b21B.flatFallback,
   ...Object.values(b21B.polities).map(x => x.text), ...Object.values(b21B.characters).map(x => x.text)].join("\n");
-assert(b21B.mvuPlot.includes("<aether_envoy>") && (b21B.mvuPlot.includes("护航佣金") || b21B.mvuPlot.includes("拒载") || b21B.mvuPlot.includes("人心惶惶")),
-  "远方自主博弈的公开传闻与现世波及通过 pendingPolityEcho 自然进入 depth:1 mvuPlot 并启用 <aether_envoy> 协议");
+assert(b21B.mvuPlot.includes("<ac_envoy>") && (b21B.mvuPlot.includes("护航佣金") || b21B.mvuPlot.includes("拒载") || b21B.mvuPlot.includes("人心惶惶")),
+  "远方自主博弈的公开传闻与现世波及通过 pendingPolityEcho 自然进入 depth:1 mvuPlot 并启用 <ac_envoy> 专属标签");
 assert(!allPromptOut21B.includes(secretMarker) && !allPromptOut21B.includes(secretAgendaMarker),
   "未曝光的 hiddenPlot 机密黑幕与外交 secretAgenda 在全部正文世界书输出中 0 字节泄露");
 
@@ -1999,14 +2022,15 @@ const folioBody = makeMiniEl("body");
 let folioFilled = "", folioSubmitted = false;
 const folioSendTa = { value: "", focus() {}, setSelectionRange() {}, dispatchEvent() { folioFilled = folioSendTa.value; } };
 const folioSendForm = { parentNode: { insertBefore() { folioSubmitted = true; } } };
-const fiveBlocks = [
-  ["aether_echo", "隔空回响｜友军｜星环密使·薇拉｜珍珠湾｜银片在潮汐钟声中浮现星砂纹路｜向老船长打听星砂银片 / 沿灯塔旧阶寻踪"],
-  ["aether_envoy", "索伦蒂斯贸易联邦｜议会颁布新护航令｜深水港魔导晶石保税航线开放招标｜前往港务执政厅接洽 / 走访跨国商会"],
-  ["aether_front", "星海裂隙保卫战｜82-38-25｜守军击退首波蚀潮魔导舰队｜固守防线 / 突袭裂隙锚点 / 战前交涉"],
-  ["aether_rift", "永冬裂隙｜三阶交汇｜港口外海魔导指针剧烈偏转｜测试法则 / 深入探索 / 构筑封印"],
-  ["aether_ripple", "白焰港立约｜议会提前引入法环监理｜旧港碑文多出一行银叶署名的附注｜查阅港务旧档"]
+const sixBlocks = [
+  ["ac_echo", "隔空回响｜友军｜星环密使·薇拉｜珍珠湾｜银片在潮汐钟声中浮现星砂纹路｜向老船长打听星砂银片 / 沿灯塔旧阶寻踪"],
+  ["ac_envoy", "索伦蒂斯贸易联邦｜议会颁布新护航令｜深水港魔导晶石保税航线开放招标｜前往港务执政厅接洽 / 走访跨国商会"],
+  ["ac_front", "星海裂隙保卫战｜82-38-25｜守军击退首波蚀潮魔导舰队｜固守防线 / 突袭裂隙锚点 / 战前交涉"],
+  ["ac_rift", "永冬裂隙｜三阶交汇｜港口外海魔导指针剧烈偏转｜测试法则 / 深入探索 / 构筑封印"],
+  ["ac_ripple", "白焰港立约｜议会提前引入法环监理｜旧港碑文多出一行银叶署名的附注｜查阅港务旧档"],
+  ["ac_award", "索伦蒂斯声望升阶｜深水港荣誉贵宾徽记｜获准免关税通行自由港并调用执政厅公共藏书室｜查看徽记印纹"]
 ];
-const rawFolioMsgs = fiveBlocks.map(([t, body]) => `正文叙述……\n<${t}>${body}</${t}>`);
+const rawFolioMsgs = sixBlocks.map(([t, body]) => `正文叙述……\n<${t}>${body}</${t}>`);
 rawFolioMsgs.push("这一楼没有任何协议标签，但后台刚产生了大陆新公报。");
 
 for (let i = 0; i < rawFolioMsgs.length; i++) {
@@ -2015,8 +2039,8 @@ for (let i = 0; i < rawFolioMsgs.length; i++) {
   mes.setAttribute("is_user", "false");
   const mt = makeMiniEl("div");
   mt.className = "mes_text";
-  if (i < fiveBlocks.length) {
-    const [tag, body] = fiveBlocks[i];
+  if (i < sixBlocks.length) {
+    const [tag, body] = sixBlocks[i];
     const tagNode = makeMiniEl(tag);
     tagNode.textContent = body;
     mt.appendChild(tagNode);
@@ -2060,9 +2084,10 @@ await folioHost.flush();
 assert(!folioSubmitted, "默认关闭 showStoryBar 后不再向聊天输入框外插入悬浮微卡");
 assert(folioHead.children.some(c => c.id === "aether-chronicle-folio-style"), "成功注入正文铭牌轻量化 Scoped CSS #aether-chronicle-folio-style");
 const renderedCards = folioChatRoot.querySelectorAll(".ac-folio-card");
-assert(renderedCards.length === 5 &&
-  ["echo", "envoy", "front", "rift", "ripple"].every(k => renderedCards.some(c => c.classList.contains("ac-folio-" + k))),
-  "五大玩法协议块全部无损原地渲染为对应西幻星轨铭牌（echo/envoy/front/rift/ripple）");
+assert(renderedCards.length === 6 &&
+  ["echo", "envoy", "front", "rift", "ripple", "award"].every(k => renderedCards.some(c => c.classList.contains("ac-folio-" + k))) &&
+  renderedCards.every(c => !c.innerHTML.includes("打开纪年仪") && !c.innerHTML.includes("星轨图 ›")),
+  "六大玩法专属标签全部无损原地渲染为静谧自然文书卡片（echo/envoy/front/rift/ripple/award），零外挂式跳转按钮");
 // 点击第一张铭牌的草稿按钮：填入输入框但不自动发送
 renderedCards[0].listeners.click({
   stopPropagation() {},
@@ -2149,7 +2174,7 @@ await recHost.flush(); // flush 会推进 15000ms busyTimer 触发超时自愈�
 assert(recHost.calls.length === 4, `场景 5：MVU 异常卡死时 15s 超时自愈归零并完成本楼同步，绝不锁死整局，实测 calls=${recHost.calls.length}`);
 recHost.win.__aetherChronicleDispose();
 
-// 21F. v6.0.1 热修回归：设置面板与政权抽屉真实渲染零 ReferenceError（严防反引号触发 mvu_plot is not defined）、缺省 hiddenPlot 阴谋不抛 secretAgenda is not defined、全页签遍历无报错
+// 21F. v6.1.0 回归：设置抽屉、规则与机制透视抽屉、政权抽屉真实渲染零 ReferenceError + 缺省 hiddenPlot 阴谋不报错 + 全页签遍历无报错
 let trayEl = { innerHTML: "", focus() {} };
 const uiSmoke = host5({
   prefs: { autoCheckUpdate: false },
@@ -2167,8 +2192,12 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国自主外交与情报暗战演进步频") && trayEl.innerHTML.includes("v6.0.1") && trayEl.innerHTML.includes("正文内「星轨纪年铭牌」"),
-  "21F：设置抽屉真实渲染成功并包含 v6.0.1 与步频配置（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国自主外交与情报暗战演进步频") && trayEl.innerHTML.includes("v6.1.0") && trayEl.innerHTML.includes("正文内「星轨纪年铭牌」"),
+  "21F：设置抽屉真实渲染成功并包含 v6.1.0 与步频配置（绝无 mvu_plot is not defined）");
+uiSmoke.click("rules");
+await uiSmoke.tick();
+assert(trayEl.innerHTML.includes("全部规则已明文化写入独立世界书") && trayEl.innerHTML.includes("ac_award") && trayEl.innerHTML.includes("实时运转透视"),
+  "21F：顶栏 [规则] 抽屉真实渲染成功（展示 4 条明文世界书规则、6 个专属标签与实时运转透视）");
 uiSmoke.click("polity", "augustum");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("主角在本国声望与涉外行动") && trayEl.innerHTML.includes("本国视角下的对外关系"),
@@ -2192,5 +2221,40 @@ for (const k of ["conspiracy", "spy", "proxy"]) {
 }
 assert(w21f.polityConspiracies.length >= 1 && Boolean(w21f.polityConspiracies[0].hiddenPlot), "21F：缺省黑幕自动安全补全至后台账本");
 
-console.log("[PASS] 21. v6.0.1 原生 DLC 重做与热修全项验收（depth:1 双核协议 + 诸国自主博弈与防全知阴谋账本 + 位面防误点 + 五大正文星轨铭牌无损渲染 + 三态防漏楼对账 + 设置与防卡顿回归）全通关");
-console.log("\nALL 21 v6.0.1 VERIFICATION SUITES PASSED!");
+// 21G. 6 套原生酒馆正文美化正则（dist/regex/*.json）+ 世界书明文规则卫生验证
+const regexDir = path.join(dir, "dist", "regex");
+const regexIndex = JSON.parse(fs.readFileSync(path.join(regexDir, "regex-pack-index.json"), "utf8"));
+const regexFiles = fs.readdirSync(regexDir).filter(f => f.startsWith("正则") && f.endsWith(".json")).sort();
+assert(Array.isArray(regexIndex) && regexIndex.length === 6 && regexFiles.length === 6, "dist/regex 完整产出 6 套独立酒馆正则 JSON 与合集索引");
+const forbiddenAncient21 = /朝局|朝野|官差|商帮|驿报|襄助|枢密重客|受缉忌惮|合纵连横|图穷匕见|通商互市|旧朝遗老|朝廷|衙门|客栈/;
+const emojiRe21 = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
+for (const e of Object.values(wbStandalone.entries)) {
+  assert(!emojiRe21.test(e.content) && !forbiddenAncient21.test(e.content), `独立世界书条目 ${e.comment} 零 Emoji 且零古风词`);
+}
+const regexSamples = [
+  ["ac_echo", "<ac_echo>隔空回响｜友军｜星环密使·薇拉｜珍珠湾｜潮汐钟声中银片浮现星砂纹路｜向老船长打听</ac_echo>"],
+  ["ac_envoy", "<ac_envoy>索伦蒂斯贸易联邦｜议会颁布护航令｜深水港魔导晶石航线开放｜前往港务执政厅</ac_envoy>"],
+  ["ac_front", "<ac_front>星海裂隙保卫战｜82-38-25｜守军稳住港外灯塔防线｜固守防线 / 突袭锚点</ac_front>"],
+  ["ac_rift", "<ac_rift>永冬裂隙｜三阶交汇｜海面凝霜且罗盘偏转｜测定坐标 / 构筑封印</ac_rift>"],
+  ["ac_ripple", "<ac_ripple>白焰港立约｜议会提前设立法环监理｜碑文尾部多出一行银叶附注｜查阅旧档</ac_ripple>"],
+  ["ac_award", "<ac_award>索伦蒂斯声望升阶｜荣誉贵宾徽记｜免除自由港入港税并开放执政厅藏书室｜检视徽记</ac_award>"]
+];
+for (let i = 0; i < regexFiles.length; i++) {
+  const rf = JSON.parse(fs.readFileSync(path.join(regexDir, regexFiles[i]), "utf8"));
+  assert(rf.markdownOnly === true && rf.promptOnly === false && rf.runOnEdit === true &&
+    Array.isArray(rf.placement) && rf.placement.length === 1 && rf.placement[0] === 2 &&
+    rf.replaceString.includes('data-ac-regex="1"') &&
+    !rf.replaceString.includes("打开纪年仪") && !rf.replaceString.includes("星轨图") &&
+    !emojiRe21.test(rf.replaceString) && !forbiddenAncient21.test(rf.replaceString),
+    `正则 ${rf.scriptName} 契约规范（markdownOnly=true, promptOnly=false, placement=[2], 零外挂按钮/Emoji/古风词）`);
+  const m = /^\/([\s\S]+)\/([gimsuy]*)$/.exec(rf.findRegex);
+  assert(m, `正则 ${rf.scriptName} findRegex 格式有效`);
+  const rx = new RegExp(m[1], m[2]);
+  const [tagName, sample] = regexSamples[i];
+  const outHtml = sample.replace(rx, rf.replaceString);
+  assert(outHtml !== sample && outHtml.includes('data-ac-regex="1"') && !outHtml.includes(`<${tagName}>`),
+    `正则 ${rf.scriptName} 可精准将 <${tagName}> 渲染为自然西幻文书卡片`);
+}
+
+console.log("[PASS] 21. v6.1.0 明文化世界书规则 + 六大专属标签与酒馆原生美化正则 + 规则雷达 + 原生 DLC 全项验收全通关");
+console.log("\nALL 21 v6.1.0 VERIFICATION SUITES PASSED!");

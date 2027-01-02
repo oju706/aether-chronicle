@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "6.0.1";
+const VERSION = "6.1.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 紧急修复 v6.0.0 三项运行隐患：① 修复诸国阴谋缺省字段触发 ReferenceError(secretAgenda is not defined)；② 重构正文星轨铭牌增量预检与重入护栏（仅扫最近 6 楼、绝不盲读超大状态栏 innerHTML），彻底根治长对话/手机端卡顿；③ 加固 MVU 多源探测、3.5 秒重试与生成启动去重。`,
+  notes: `${TAG} · 规则全面明文化与原生正则美化重做：① 全部玩法设定指导、6阶声望特权、分层级奖励口径与专属标签协议直接写入独立世界书 4 条明文词条（可读、可改、可单独开关，脚本绝不覆盖）；② 配套推出 6 套零外挂感西幻书信/公报/观测录风格酒馆正文美化正则（专属标签 <ac_echo>/<ac_envoy>/<ac_front>/<ac_rift>/<ac_ripple>/<ac_award>）；③ 面板新增「规则与机制透视」实时仪表盘，彻底告别黑箱。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
@@ -285,23 +285,25 @@ const loaderJson = {
 };
 fs.writeFileSync(path.join(dir, loaderFileName), JSON.stringify(loaderJson, null, 2), "utf8");
 
-// 独立联动世界书（标准 SillyTavern World Info JSON）：导入后仅绑定给目标角色卡（附加世界书），原卡主世界书 0 修改、切其他卡绝不误启动！
+// 独立联动世界书（标准 SillyTavern World Info JSON）：
+// 4 条明文可读可改规则条（脚本永不覆盖）+ 3 条动态状态槽（仅填活数据，无事件 0 Token）！
 const worldbookFileName = `世界书-虚海纪年仪-动态联动书-${TAG}.json`;
-const makeStandaloneEntry = (uid, comment, kind, { order, position, depth, role = 0 }) => ({
+const makeWorldbookEntry = (uid, comment, content, { constant = true, keys = [], order, position, depth = 4, role = 0, ignoreBudget = true }) => ({
   uid,
-  key: [],
+  displayIndex: uid,
+  key: keys,
   keysecondary: [],
   comment,
-  content: `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt?.${kind}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? getvar("aether_chronicle.prompt.${kind}", { defaults: "" }) : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`,
-  constant: true,
+  content,
+  constant,
   vectorized: false,
-  selective: false,
+  selective: !constant,
   selectiveLogic: 0,
   addMemo: true,
   order,
   position,
   disable: false,
-  ignoreBudget: true,
+  ignoreBudget,
   excludeRecursion: true,
   preventRecursion: true,
   delayUntilRecursion: false,
@@ -321,15 +323,146 @@ const makeStandaloneEntry = (uid, comment, kind, { order, position, depth, role 
   cooldown: 0,
   delay: 0
 });
+const makeStandaloneEntry = (uid, comment, kind, posOpts) => makeWorldbookEntry(
+  uid,
+  comment,
+  `<%- (() => { try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt?.${kind}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? getvar("aether_chronicle.prompt.${kind}", { defaults: "" }) : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`,
+  { constant: true, keys: [], ignoreBudget: true, ...posOpts }
+);
+
+const RULE_OVERVIEW = `【虚海纪年仪 · 玩法总则与防全知铁律（明文可改）】
+1. 世界观定位：本扩展围绕阿斯塔利亚大陆十国演进、跨国情报暗战、跨时代时空回响、异界位面裂隙与次元战线展开，所有演出须贴合《命定之诗》西幻奥术大陆风格（帝国皇室、自由联邦议院、奥术法环、海上城邦议会、冒险者公会、跨国商会、城防卫队），严禁现代出戏词或中式古风腔。
+2. 严格防全知铁律：
+   - 现世角色（含主角与同伴）仅能知晓已亲眼目睹、亲耳听闻或查证属实的线索；严禁凭空读心、提前点破未证实的身份来历、攻略弱点或跨国阴谋的幕后黑手。
+   - 跨时代来客默认遵循四态递进（观测暂不现身 → 隔空回响仅留信物/残图/风声 → 隔空代理借暗线行动 → 实体降临后方正面照面），严禁强行突兀刷脸。
+3. 生态礼让原则：当正文正处于原卡战斗面板流程、原卡主线大事件或同伴核心情感高潮期时，本扩展的日常风声与远方公报自动退居背景，绝不打断当前核心叙事。`;
+
+const RULE_POLITY_REWARDS = `【虚海纪年仪 · 诸国声望特权、外交与暗战奖励规则（明文可改）】
+一、诸国声望六阶待遇（范围 -100 至 +100，由正文实际作为推动，严格兑现）：
+- 通缉敌视（-60 以下）：入城易遭城防卫队盘查或通缉，官方机构拒绝往来，黑市需加价通行。
+- 警戒盘查（-59 至 -20）：关口检查从严、商会溢价约 15%，官方委托暂不开放。
+- 中立旅人（-19 至 +19）：常规通行、市价交易与普通冒险者公会委托。
+- 荣誉贵宾（+20 至 +49）：进出城门免盘查；当地跨国商会常规采购享 9 折优待；在公会或港口酒馆每幕可免费打听 1 条边境或政局实情。
+- 特许盟友（+50 至 +79）：危急时可凭证调动当地城防卫队或商会护卫协防一次；城际魔导传送阵享半价通行；可在官方库房按主角当前生命层级兑换 1 件「优良/稀有」特许军需或秘术卷轴。
+- 执政顾问（+80 至 +100）：享有议院或执政厅列席建言权，可实质游说推动 1 项双边法案、解禁或停战斡旋；晋阶时获赠 1 件贴合主角当前生命层级上限的「国器级特许信物」。
+
+二、跨国情报暗战（3 阶段：潜伏 → 发酵 → 全面引爆）介入回报：
+- 查获暗桩并向受害国官方揭发：受害国声望大幅提升（+20）+ 按生命层级发放反间悬赏金 + 解锁当地情报网优待。
+- 顺势利用暗战在灰市周旋牟利：换取 1 份稀缺魔导或炼金素材与发起方暗线人情（若暴露则受害国声望下降 -15 至 -25）。
+
+三、奖励平衡铁律：所有物品、装备与悬赏金额须严格匹配主角当前生命层级与原卡 <品质效果限定规则>，写入原卡 MVU 背包或金币时不得超模越阶。`;
+
+const RULE_TEMPORAL_RIFT_REWARDS = `【虚海纪年仪 · 时空任务、位面裂隙与次元战线奖励规则（明文可改）】
+一、跨时代来客（敌对 / 友军 / 中立）四幕推进与结案奖励：
+- 推进节奏：第 1 幕现世异象或隔空信物 → 第 2 幕查探线索、削弱敌方根基或接应友军通道 → 第 3 幕关键阻击或护持 → 第 4 幕终局结案（敌对者根基在现世被彻底断绝时，无需正面决战亦可隔空瓦解）。
+- 击败或隔空瓦解敌对者：获得 1 件与主角当前生命层级相称的「时序遗物」（按原卡品质规则生成）+ 所在国声望（+15 至 +25）+ 官方平乱悬赏。
+- 协助跨时代友军完成彼岸托付：获赠「星轨秘术残页」或一次性跨世祝福（后续关键检定 +2 独立加值，持续 1 幕）+ 1 条高价值隐秘情报。
+- 说服或感化中立观察者：建立长期情报暗线，或在后续危机关头获得 1 次跨界援手。
+
+二、位面裂隙探索与封堵回报：
+- 测试法则或深入探索裂隙边缘：按主角当前生命层级采集 1 件异界稀有炼金/魔导素材（须先应对 1 项环境排异阻力，不白送）。
+- 协助奥术法环或城防构筑封印结界：获得法环或驻留国声望（+15）+ 奥术研究酬金与高阶区通行凭证。
+
+三、次元战线攻防回报（城防 / 裂隙 / 停战三轨）：
+- 达成封隙凯旋或双界共存和约：写入大陆重大编年节点，参战国声望直接跃升一阶，获授 1 件战功授勋遗物（严格遵循当前生命层级上限）。`;
+
+const RULE_IN_STORY_TAGS = `【虚海纪年仪 · 六大玩法专属正文标签协议（配合配套正则自动美化）】
+触发铁律：平时日常对话、赶路、休整时严禁输出任何标签（保持纯净小说正文）。仅当本楼正文真实演绎到以下对应时刻时，紧跟在对应剧情段落之后单独另起一行输出 1 条专属标签（内容须保持纯正西幻叙事文风，严禁出现系统术语或剧透）：
+1. 收到跨时代隔空信物/残图/风声，或时空来客现身交锋时：
+   <ac_echo>形态｜阵营｜名号｜地点｜现世可见异象（≤60字）｜自然行动方向1 / 自然行动方向2</ac_echo>
+2. 听闻远方列强同盟、禁运、宣战、新法案或暗战公开传闻传抵当地时：
+   <ac_envoy>势力名｜当前局势｜近期法案或外部见闻（≤70字）｜可顺势介入的方向</ac_envoy>
+3. 处于次元战线前线攻防并发生战况推进时：
+   <ac_front>战役名｜城防X · 裂隙Y · 和谈Z｜本轮战线战况简述（≤70字）｜下步战术焦点</ac_front>
+4. 发现或探查异界位面裂隙、感受周遭魔导法则排异时：
+   <ac_rift>位面或裂隙名｜交汇等级｜周遭魔导与空间异象（≤60字）｜可尝试的探查或封堵手段</ac_rift>
+5. 历史节点改写或因果分支在现世激起可察觉的细微差异时：
+   <ac_ripple>历史节点｜现世新貌摘要（≤50字）｜周遭人事或记忆中的细微出入</ac_ripple>
+6. 主角达成国家声望晋阶、时空任务结案、揭穿跨国阴谋、封堵裂隙或领取战功赏赐时：
+   <ac_award>来源类型｜成就或声望阶位名｜具体获得的特权、遗物、素材或赏金明细（≤80字）</ac_award>`;
+
 const standaloneWorldbook = {
   name: "【虚海纪年仪】动态现世书",
   entries: {
-    "0": makeStandaloneEntry(0, "[虚海纪年仪]现世概况与法则", "overview", { order: 99700, position: 1, depth: 4, role: 0 }),
-    "1": makeStandaloneEntry(1, "[mvu_plot][虚海纪年仪]剧情与正文表现协议", "mvuPlot", { order: 1170, position: 4, depth: 1, role: 0 }),
-    "2": makeStandaloneEntry(2, "[mvu_plot][虚海纪年仪]变量更新协议", "mvuUpdate", { order: 99997, position: 4, depth: 1, role: 0 })
+    "0": makeWorldbookEntry(0, "[虚海纪年仪][总则]玩法设定指导与防全知铁律", RULE_OVERVIEW, { constant: true, order: 99680, position: 1, depth: 4, role: 0, ignoreBudget: true }),
+    "1": makeWorldbookEntry(1, "[虚海纪年仪][规则]诸国声望特权、外交与暗战奖励", RULE_POLITY_REWARDS, { constant: false, keys: ["声望","公会","议院","执政厅","市政厅","商会","法案","委托","悬赏","外交","禁运","阴谋","暗桩","城防","领主","政权","公报","贵族","特使"], order: 99685, position: 1, depth: 4, role: 0, ignoreBudget: false }),
+    "2": makeWorldbookEntry(2, "[虚海纪年仪][规则]时空来客四态、位面裂隙与战线奖励", RULE_TEMPORAL_RIFT_REWARDS, { constant: false, keys: ["异象","裂隙","回响","时空","信物","残图","星轨","封印","位面","异界","战线","锚点","防线","授勋","遗物","法环"], order: 99690, position: 1, depth: 4, role: 0, ignoreBudget: false }),
+    "3": makeWorldbookEntry(3, "[虚海纪年仪][美化]六大玩法专属标签触发协议", RULE_IN_STORY_TAGS, { constant: true, order: 1165, position: 4, depth: 1, role: 0, ignoreBudget: true }),
+    "4": makeStandaloneEntry(4, "[虚海纪年仪]现世概况与法则", "overview", { order: 99700, position: 1, depth: 4, role: 0 }),
+    "5": makeStandaloneEntry(5, "[mvu_plot][虚海纪年仪]剧情与正文表现协议", "mvuPlot", { order: 1170, position: 4, depth: 1, role: 0 }),
+    "6": makeStandaloneEntry(6, "[mvu_plot][虚海纪年仪]变量更新协议", "mvuUpdate", { order: 99997, position: 4, depth: 1, role: 0 })
   }
 };
 fs.writeFileSync(path.join(dir, worldbookFileName), JSON.stringify(standaloneWorldbook, null, 2), "utf8");
+
+// 生成 6 套标准 SillyTavern 正文美化正则（自然西幻书信/公报/手记/封缄质感，0 外挂按钮、0 改原文、仅展示层 markdownOnly:true）
+const regexDir = path.join(dir, "dist", "regex");
+fs.mkdirSync(regexDir, { recursive: true });
+const makeRegexCard = ({ id, file, scriptName, findRegex, replaceString }) => {
+  const obj = {
+    id,
+    scriptName,
+    findRegex,
+    replaceString,
+    trimStrings: [],
+    placement: [2],
+    disabled: false,
+    markdownOnly: true,
+    promptOnly: false,
+    runOnEdit: true,
+    substituteRegex: 0,
+    minDepth: null,
+    maxDepth: null
+  };
+  fs.writeFileSync(path.join(regexDir, file), JSON.stringify(obj, null, 2), "utf8");
+  return obj;
+};
+
+const regexPack = [
+  makeRegexCard({
+    id: "ac-regex-echo-v610",
+    file: "正则1-时空回响-ac_echo.json",
+    scriptName: "[虚海纪年仪] 时空回响 · 星砂残笺美化",
+    findRegex: "/<(?:ac|aether)_echo>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_echo>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_echo" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(130,196,180,.38);border-left:3px solid #7ec6b4;background:linear-gradient(135deg,rgba(14,29,36,.88),rgba(10,16,26,.94));color:#e6efe9;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.22)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(130,196,180,.2)"><span style="font-size:11.5px;letter-spacing:.14em;color:#8fcdbb">◇ 星砂残笺 · $1 · $2</span><span style="font-size:11.5px;color:#a8beb8">$4</span></div><div style="font-size:15.5px;font-weight:600;color:#f3f7f4;margin-bottom:4px">$3</div><div style="color:#d6e3df;font-style:italic">$5</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(130,196,180,.22);font-size:12px;color:#9ebdb4">可循端倪：$6</div></div>`
+  }),
+  makeRegexCard({
+    id: "ac-regex-envoy-v610",
+    file: "正则2-大陆公报-ac_envoy.json",
+    scriptName: "[虚海纪年仪] 大陆公报 · 火漆简报美化",
+    findRegex: "/<(?:ac|aether)_envoy>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_envoy>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_envoy" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(214,183,124,.42);border-left:3px solid #d6b77c;background:linear-gradient(135deg,rgba(32,25,16,.9),rgba(15,18,27,.94));color:#f0e6d2;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.22)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(214,183,124,.22)"><span style="font-size:11.5px;letter-spacing:.14em;color:#d6b77c">◈ 大陆见闻简报</span><span style="font-size:11.5px;color:#c9b48a">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#f7efe0;margin-bottom:4px">$1</div><div style="color:#e2d7c2">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(214,183,124,.22);font-size:12px;color:#c3ae86">风声余音：$4</div></div>`
+  }),
+  makeRegexCard({
+    id: "ac-regex-front-v610",
+    file: "正则3-战线简报-ac_front.json",
+    scriptName: "[虚海纪年仪] 次元战线 · 战地军情美化",
+    findRegex: "/<(?:ac|aether)_front>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_front>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_front" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(217,119,108,.44);border-left:3px solid #d9776c;background:linear-gradient(135deg,rgba(40,18,22,.91),rgba(14,15,24,.95));color:#f2e4e2;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.24)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(217,119,108,.24)"><span style="font-size:11.5px;letter-spacing:.14em;color:#eda096">◇ 前线军情简报</span><span style="font-size:11.5px;color:#d6b1ac">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#faeae8;margin-bottom:4px">$1</div><div style="color:#e6d4d1">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(217,119,108,.24);font-size:12px;color:#d9a6a0">阵前焦点：$4</div></div>`
+  }),
+  makeRegexCard({
+    id: "ac-regex-rift-v610",
+    file: "正则4-裂隙观测-ac_rift.json",
+    scriptName: "[虚海纪年仪] 位面裂隙 · 魔导观测美化",
+    findRegex: "/<(?:ac|aether)_rift>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)(?:[｜|]([^<\\r\\n]+))?\\s*<\\/(?:ac|aether)_rift>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_rift" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(181,156,214,.42);border-left:3px solid #b59cd6;background:linear-gradient(135deg,rgba(28,20,42,.9),rgba(12,15,26,.95));color:#ede8f5;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.22)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(181,156,214,.22)"><span style="font-size:11.5px;letter-spacing:.14em;color:#c7b4e2">◇ 魔导裂隙观测录</span><span style="font-size:11.5px;color:#b8a8cf">$2</span></div><div style="font-size:15.5px;font-weight:600;color:#f5f0fb;margin-bottom:4px">$1</div><div style="color:#ddd5ea;font-style:italic">$3</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(181,156,214,.22);font-size:12px;color:#bcaad6">可试手段：$4</div></div>`
+  }),
+  makeRegexCard({
+    id: "ac-regex-ripple-v610",
+    file: "正则5-时间线涟漪-ac_ripple.json",
+    scriptName: "[虚海纪年仪] 因果涟漪 · 时序手记美化",
+    findRegex: "/<(?:ac|aether)_ripple>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^<\\r\\n]+)\\s*<\\/(?:ac|aether)_ripple>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_ripple" style="margin:14px 0;padding:13px 16px;border-radius:4px;border:1px solid rgba(200,155,110,.4);border-left:3px solid #c89b6e;background:linear-gradient(135deg,rgba(34,24,18,.9),rgba(13,16,26,.94));color:#f0e5d8;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 14px rgba(0,0,0,.2)"><div style="margin-bottom:5px;padding-bottom:5px;border-bottom:1px solid rgba(200,155,110,.22);font-size:11.5px;letter-spacing:.14em;color:#d2ab84">◈ 时序手记 · $1</div><div style="color:#e7dacb">$2</div><div style="margin-top:6px;padding-left:9px;border-left:2px solid rgba(200,155,110,.45);font-size:12.5px;color:#c5b39e;font-style:italic">$3</div></div>`
+  }),
+  makeRegexCard({
+    id: "ac-regex-award-v610",
+    file: "正则6-纪年授勋-ac_award.json",
+    scriptName: "[虚海纪年仪] 纪年授勋 · 奖赏封缄美化",
+    findRegex: "/<(?:ac|aether)_award>\\s*([^｜|<\\r\\n]+)[｜|]([^｜|<\\r\\n]+)[｜|]([^<\\r\\n]+)\\s*<\\/(?:ac|aether)_award>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_award" style="margin:14px 0;padding:14px 16px;border-radius:4px;border:1px solid rgba(232,199,122,.52);border-left:3px solid #e8c77a;background:linear-gradient(135deg,rgba(42,33,16,.92),rgba(16,18,28,.95));color:#faf2df;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 4px 16px rgba(0,0,0,.25)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(232,199,122,.28)"><span style="font-size:11.5px;letter-spacing:.14em;color:#ecd08c">◈ 纪年封缄 · $1</span><span style="font-size:11.5px;color:#d6be86">既定回报</span></div><div style="font-size:16px;font-weight:600;color:#fff6e2;margin-bottom:4px">$2</div><div style="color:#eadec4">$3</div></div>`
+  })
+];
+fs.writeFileSync(path.join(regexDir, "regex-pack-index.json"), JSON.stringify(regexPack, null, 2), "utf8");
 
 const previewHtml = `<!doctype html>
 <html lang="zh-CN">
