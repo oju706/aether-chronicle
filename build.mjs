@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "7.0.1";
+const VERSION = "7.0.2";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 基于真机试玩与全链路引擎模拟的 4 项精细打磨：1) 非降临态 <ac_echo> 严格使用地方风声与异象（防提前泄露战斗态细节），且 <ac_ripple> 2/3 段去重分化；2) 彻底清理隐蔽微古风词（全量西幻词净化）；3) 390×844 窄屏移动端优化（折叠条单列换行、血谱底部单栏堆叠、触发先祖危机自动平滑回顶）；4) 收紧单聊 localStorage 副本上限至 ≤150KB，其余全走 IndexedDB。`,
+  notes: `${TAG} · 默认仅识别到原卡 MVU 完成更新后才触发副 API，叠加 503/429/空楼/系统报错废楼硬拦截与楼层无变化校验，彻底根治主模型 503 报错时的副 API 虚空调用，完整保留 6 卷纯西幻硬规则典籍与 IndexedDB 零占 10MB 架构。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

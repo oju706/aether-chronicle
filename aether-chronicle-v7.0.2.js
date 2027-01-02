@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v7.0.1
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v7.0.2
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -2774,6 +2774,7 @@ const AETHER_ENGINE_MODULE = (() => {
       theme: "celestial",
       soundEnabled: false, // 手机端默认静音更省心，可一键开启
       autoRealtimeSync: true, // 自动全托管，仅在新正文完成时计数
+      syncOnMvuOnly: true, // 默认仅在识别到原卡 MVU 完成更新后再触发副 API（彻底防 503/空楼虚空调用）
       autoTurnDrama: true, // 每回合自动顺带演化 1 条背着主角的 NPC/诸国幕后互动暗流（同一趟 API 调用，不多花额外请求！）
       autoWorldEvents: true, // 大变局时后台极克制地自动酝酿 1 条地区风声与绿灯来客（绝不强行拍脸，由正文行动自然触发）
       ecosystemYield: true, // 多插件生态礼让与优势协同（自动跳过外部 EJS 词条、战斗/终局礼让，并与群像助手/任务助手宏观分工联动）
@@ -2784,6 +2785,33 @@ const AETHER_ENGINE_MODULE = (() => {
       autoCheckUpdate: true, // 打开时自动静默检查 GitHub 仓库新版本
       updateManifestUrl: "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@main/version.json" // 默认指向官方仓库更新清单
     };
+  }
+
+  // ===== 503 / 空楼 / 报错 / 流式截断废楼硬拦截过滤器（彻底杜绝虚空调用副 API）=====
+  function isInvalidOrErrorReplyText(text) {
+    const raw = String(text ?? "");
+    if (!raw.trim()) return true;
+    // 1. 截断识别：若存在未闭合的 <think> / <thinking> / <UpdateVariable> 标签，说明流式输出被 429 或断网半路截断
+    for (const tag of ["think", "thinking", "UpdateVariable"]) {
+      const openRe = new RegExp(`<${tag}(?:\\s[^>]*)?>`, "gi");
+      const closeRe = new RegExp(`<\\/${tag}\\s*>`, "gi");
+      let lastOpen = -1, lastClose = -1, openCnt = 0, closeCnt = 0, m;
+      while ((m = openRe.exec(raw)) !== null) { openCnt++; lastOpen = m.index; }
+      while ((m = closeRe.exec(raw)) !== null) { closeCnt++; lastClose = m.index; }
+      if (openCnt > closeCnt || (lastOpen >= 0 && lastOpen > lastClose)) return true;
+    }
+    // 2. 剥离空白、HTML 注释与思维链块，校验有效正文长度
+    const cleaned = raw
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<think(?:\s[^>]*)?>[\s\S]*?<\/think\s*>/gi, " ")
+      .replace(/<thinking(?:\s[^>]*)?>[\s\S]*?<\/thinking\s*>/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!cleaned || cleaned.length < 12) return true;
+    // 3. 识别 HTTP 503/502/429 等报错文本（且不含长正文 < 120 字）
+    const errRe = /\b(?:500|502|503|504|429|401|403|404)\b|Service Unavailable|Bad Gateway|Gateway Timeout|Too Many Requests|Rate Limit|Overloaded|ECONNRESET|ETIMEDOUT|fetch failed|API Error|Request failed|服务器繁忙|服务不可用|连接超时|请求失败|生成失败/i;
+    if (cleaned.length < 120 && errRe.test(cleaned)) return true;
+    return false;
   }
 
   // ===== 工业级容错 JSON 修复器（专治中文引号、未转义换行、思维标签、多代码块、半截截断）=====
@@ -12278,6 +12306,7 @@ const AETHER_ENGINE_MODULE = (() => {
     formatChronicleDateLabel,
     compareChronicleEvents,
     defaultSettings,
+    isInvalidOrErrorReplyText,
     repairAndParseJson,
     normalizeArchivePayload,
     resolveContextLocation,
@@ -13283,7 +13312,7 @@ const AETHER_VISUALS_MODULE = (() => {
 })();
 
 
-// src/ui.js · 虚海纪年仪 v7.0.1
+// src/ui.js · 虚海纪年仪 v7.0.2
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -14058,6 +14087,7 @@ const AETHER_UI_MODULE = (() => {
       s.directorCues = [];
       s.tokenBudget = Math.trunc(E.clamp(s.tokenBudget, 0, E.MAX_TOKEN_BUDGET || 12000));
       s.autoRealtimeSync = s.autoRealtimeSync !== false;
+      s.syncOnMvuOnly = s.syncOnMvuOnly !== false;
       s.autoTurnDrama = s.autoTurnDrama !== false;
       s.autoPolityDrama = typeof E.normalizePolityDramaMode === "function"
       ? E.normalizePolityDramaMode(s.autoPolityDrama)
@@ -14306,7 +14336,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "7.0.1";
+    const CURRENT_VERSION = "7.0.2";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -14339,6 +14369,46 @@ const AETHER_UI_MODULE = (() => {
     let genTicket = { active: false, session: 0, startedAt: 0, beforeKey: "", source: "", received: false, ended: false };
     let pendingReconcile = null;
     const pendingReplies = new Set();
+    const syncedReplyKeys = new Set();
+    const lastSyncedTextByChat = new Map();
+    let inFlightAutoKey = "";
+    let mvuObservedInSession = false;
+    const getLatestAiRawText = () => {
+      if (typeof bridge.getLatestAiMessageText === "function") return String(bridge.getLatestAiMessageText(12000) ?? "");
+      if (typeof bridge.getRecentChatText === "function") return String(bridge.getRecentChatText(1, { maxPerFloor: 12000, maxTotal: 12000 }) ?? "");
+      return "";
+    };
+    const isInvalidReply = (text) => {
+      if (typeof E.isInvalidOrErrorReplyText === "function") return E.isInvalidOrErrorReplyText(text);
+      const clean = String(text || "")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/<(?:think|thinking)\b[^>]*>[\s\S]*?<\/(?:think|thinking)>/gi, "")
+        .replace(/\s+/g, " ").trim();
+      return clean.length < 12;
+    };
+    const normalizeReplyTextFp = (raw) => {
+      const t = String(raw || "")
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/<(?:think|thinking|UpdateVariable|StatusPlaceHolderImpl)\b[^>]*>[\s\S]*?<\/(?:think|thinking|UpdateVariable|StatusPlaceHolderImpl)>/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      return t ? E.fastHash(t) : "";
+    };
+    const isAlreadySyncedFloor = (w, key, latestText) => {
+      if (!w) return false;
+      if (key && (w.autoProgress?.synced === key || syncedReplyKeys.has(`${w.chatId}|${key}`))) return true;
+      const fp = normalizeReplyTextFp(latestText);
+      if (fp && (w.lastSyncedTextFp === fp || lastSyncedTextByChat.get(w.chatId) === fp)) return true;
+      return false;
+    };
+    const hasHostMvu = () => Boolean(
+      mvuObservedInSession ||
+      bridge.isMvuReady?.() ||
+      Object.keys(ui.recentStat || {}).length > 0 ||
+      bridge.getThApi?.("Mvu") ||
+      win.Mvu ||
+      win.TavernHelper?.Mvu
+    );
     const validReply = key => !!key && !disposed && !cleaning && !sandbox() && !bridge.preview && settings.enabled && settings.autoRealtimeSync &&
       bridge.getChatId() === live.chatId && bridge.hasRealUserTurns?.() === true && bridge.latestReplyKey?.() === key;
     let disposed = false, session = 0, task = 0, syncJob = null, pendingSync = false, syncDelay = 0, autoTimer = 0, probeTimer = 0;
@@ -16510,6 +16580,7 @@ const AETHER_UI_MODULE = (() => {
         ${pilotToggle()}
         <details><summary>独立连接与模型设置（可选）${icon("down")}</summary><div id="connection">${apiFields()}</div></details>
         <small>${esc(sourceHints)}${ui.lastSyncNote ? " · " + esc(ui.lastSyncNote) : ""}</small>
+        ${toggle("sync-on-mvu-only",settings.syncOnMvuOnly !== false ? "仅识别到原卡 MVU 更新后才触发副 API（推荐 · 彻底防 503/截断虚空调用）· 开" : "仅识别到原卡 MVU 更新后才触发副 API · 关（生成结束即触发）","shield",settings.syncOnMvuOnly !== false)}
         ${toggle("auto-drama",settings.autoTurnDrama ? "同步演化幕后暗流 · 开" : "同步演化幕后暗流 · 关","eye",settings.autoTurnDrama)}
         ${toggle("auto-world-events",settings.autoWorldEvents !== false ? "大变局自动酝酿地方风声与绿灯来客 · 开" : "大变局自动酝酿地方风声 · 关（仅手动）","stars",settings.autoWorldEvents !== false)}
         ${toggle("ecosystem-yield",settings.ecosystemYield !== false ? "多插件生态礼让与宏观协同（兼容群像助手 / 任务助手 / 战斗与终局礼让）· 开" : "多插件生态礼让与宏观协同 · 关","shield",settings.ecosystemYield !== false)}
@@ -16589,6 +16660,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v7.0.2</b> · 彻底根治 503 / 429 截断与重复处理虚空调用副 API：① 默认开启「仅识别到原卡 MVU 更新后才触发副 API」（<code>syncOnMvuOnly: true</code>），主模型报 503/429 未完成 MVU 更新时严格 0 副 API 调用；② 新增 503/429/空楼/未闭合 <code>&lt;think&gt;</code>/<code>&lt;UpdateVariable&gt;</code> 截断废楼硬过滤与楼层无变化拦截；③ 自动通道与 MVU「重新处理变量」新增楼层与正文指纹双重去重，内容未变严格 0 重复调用（面板手动点「立即同步」照常放行不受限）。</div>
             <div><b>v7.0.1</b> · 真机 390×844 试玩精修与防剧透收口：① 非降临态 <code>&lt;ac_echo&gt;</code> 骨架严格改用地方风声防阶段 1 泄密，<code>&lt;ac_ripple&gt;</code> 去除第 2/3 段文本重复；② 修复窄屏下「规则」抽屉 MVU 折叠条挤压折行与血谱页底部双栏过窄问题，点击「模拟先祖篡改危机」自动平滑回顶展示警报卡；③ 进一步收紧 <code>localStorage</code> 热副本至单聊 ≤150KB（其余全走 <code>IndexedDB</code>）；④ 清扫原典隐蔽微古风词，保持 100% 纯正西幻奥术文风。</div>
             <div><b>v7.0.0</b> · 6 卷核心级明文硬规则典籍 × 先祖因果博弈 × 主 MVU 统一账本 × 六大国态强传导 × TT 10MB 内存根治：① 独立世界书升级为 9 条目（6 卷超详尽中文明文硬规则典籍 + 3 条双源自动数据槽），全链路打通六大国态物价/盘查/公会悬赏传导、百年血谱联结与国家/人物双向潜台词入正文；② 新增「先祖因果博弈」玩法，血谱页支持先祖篡改警报卡（护守纹章·稳住羁绊 / 追溯先祖·重塑旧约 / 推进侵蚀观测 / 接受新史定格）、逐代「改写此代先祖」触发四重蝴蝶效应与导演演练开关；③ 打通主 MVU 统一隔离账本 <code>stat_data.事件.虚海纪年</code> 实时同频与「一键彻底清理」同步清空 <code>IndexedDB</code>（<code>aether_chronicle_idb_v1</code>）+ <code>localStorage</code> + 主 MVU 0 残留；④ 顶栏「规则」面板升级为六大国态实时传导 + 主 MVU 账本预览 + 6 卷硬规则速查 + 3 槽动态文本全文透视。</div>
             <div><b>v6.3.0</b> · 彻底解决 TT 10MB localStorage 爆满 + 顶级核心级硬严谨规则重塑：① 热更新 1MB+ 代码缓存与楼层快照环全部迁入大容量 <code>IndexedDB</code>（启动自动释放旧版残留，<code>localStorage</code> 占用直降 95%+ 至 &lt;150KB）；② 存档与楼层镜像新增 <code>compactWorldForStorage()</code> 剥离静态冗余，楼层镜像默认收敛至 6 层，旧聊自动转存 IndexedDB；③ 独立世界书 4 条明文规则升级为 P0/P1/P2 硬分级、硬数值上限、生命层级×品质硬映射表与三阶段状态机协议。</div>
@@ -17490,14 +17562,14 @@ const AETHER_UI_MODULE = (() => {
         const isInitial = fullRebuild || !w.archiveInitialized || !!pasted;
         const recentRounds = isInitial ? Math.max(16, settings.autoSyncEvery) : Math.max(settings.autoSyncEvery,opts.rounds || 0);
         const recentTextNow = sandbox() ? "" : bridge.getRecentChatText(recentRounds, { maxPerFloor: 60000, maxTotal: 350000 });
+        const latestAiTextNow = sandbox() ? "" : getLatestAiRawText();
         const reply = sandbox() ? "" : bridge.latestReplyKey?.();
         // 建档可读前情，战报只能来自本战开打之后的楼层。
         const afterMessageId = w.dimensionalWar?.active ? w.dimensionalWar.afterMessageId : undefined;
         const newStory = fullRebuild || pasted || sandbox() ? "" :
           bridge.getRecentChatText(opts.rounds || (isInitial ? 1 : settings.autoSyncEvery), { afterMessageId });
-        if (silent && (!recentTextNow || reply !== opts.reply)) return;
-        if (!fullRebuild && !forceRetry && !pasted && reply && w.autoProgress.synced === reply) {
-          if (!silent) toast("这段剧情已经同步。");
+        if (silent && (!recentTextNow || reply !== opts.reply || isInvalidReply(latestAiTextNow))) return;
+        if (silent && !fullRebuild && !forceRetry && !pasted && isAlreadySyncedFloor(w, reply, latestAiTextNow)) {
           return;
         }
         const earlyDigest = (!sandbox() && isInitial && bridge.getChatMilestoneDigest)
@@ -17539,8 +17611,7 @@ const AETHER_UI_MODULE = (() => {
         );
         const signature = E.fastHash(JSON.stringify([isInitial ? "init" : "rt", sources, w.floorChain.at(-1)?.fp,
           ui.recentStat.世界, ui.recentStat.主角?.姓名, ui.recentStat.关系列表]));
-        if (!fullRebuild && !forceRetry && w.lastSourceHash === signature) {
-          if (!silent) toast("这段剧情已经同步。");
+        if (silent && !fullRebuild && !forceRetry && w.lastSourceHash === signature) {
           return;
         }
         const hasMvu = Object.keys(ui.recentStat).length > 0;
@@ -17592,7 +17663,15 @@ const AETHER_UI_MODULE = (() => {
               E.commitPolityClock(draft, polityGateNow, didGeo);
             }
           }
-          if (reply && !pasted) draft.autoProgress = { lastReply: reply, synced: reply, turns: 0 };
+          if (reply && !pasted) {
+            draft.autoProgress = { lastReply: reply, synced: reply, turns: 0 };
+            syncedReplyKeys.add(`${draft.chatId}|${reply}`);
+          }
+          const syncedTextFp = !pasted ? normalizeReplyTextFp(latestAiTextNow) : "";
+          if (syncedTextFp) {
+            draft.lastSyncedTextFp = syncedTextFp;
+            lastSyncedTextByChat.set(draft.chatId, syncedTextFp);
+          }
           return result;
         };
         const result = (pasted || fullRebuild) ? apply() : E.trackFloorChanges(draft, apply);
@@ -18734,6 +18813,7 @@ const AETHER_UI_MODULE = (() => {
           if (!u) return;
           return saveChange(`已安排「${u.title}」在下幕正文自然露出蛛丝马迹！`);
         }
+        case "sync-on-mvu-only": settings.syncOnMvuOnly = settings.syncOnMvuOnly === false; break;
         case "auto-drama": settings.autoTurnDrama = !settings.autoTurnDrama; break;
         case "auto-world-events": settings.autoWorldEvents = settings.autoWorldEvents === false; break;
         case "ecosystem-yield": settings.ecosystemYield = settings.ecosystemYield === false; renderStoryBar(); break;
@@ -19171,11 +19251,14 @@ const AETHER_UI_MODULE = (() => {
     scheduleDecorateFolios();
     if (!sandbox()) loadWorld();
 
-    // ===== 模块 E：三态就绪对账防漏楼状态机 =====
-    function reconcileLatestFloor(triggerSource = "generation_ended") {
+    // ===== 模块 E：三态就绪对账 + 防 503/截断/重复处理三重护栏状态机 =====
+    function reconcileLatestFloor(triggerSource = "generation_ended", meta = {}) {
       if (disposed || cleaning || sandbox() || isDormantCard()) return Promise.resolve();
+      const isMvuEnded = triggerSource === "mvu_ended";
+      const isMvuSettled = isMvuEnded || triggerSource === "mvu_timeout";
+      if (isMvuEnded && meta?.hasStatData) mvuObservedInSession = true;
       const hasTicket = Boolean(genTicket.active || pendingReconcile);
-      if (!hasTicket) {
+      if (!hasTicket && !isMvuEnded) {
         scheduleDecorateFolios();
         return Promise.resolve();
       }
@@ -19187,13 +19270,44 @@ const AETHER_UI_MODULE = (() => {
         }
         return safeSyncMvu();
       }
-      // 若本次生成未产生新回复（如中途取消且无新楼落盘），不消耗同步次数
-      if (genTicket.active && key === genTicket.beforeKey && !genTicket.received && !pendingReconcile) {
+      // 护栏 1（楼层无变化拦截）：即便误收 received 或 generation_ended，只要 key === beforeKey 说明 503/取消没产生任何新楼，直接清票 0 调用！
+      if (genTicket.active && key === genTicket.beforeKey && !pendingReconcile) {
         genTicket.active = false;
+        pendingReconcile = null;
+        return safeSyncMvu();
+      }
+      // 护栏 2（503 / 429 / 空楼 / 未闭合标签截断废楼硬过滤）：绝不递增 turns、绝不调用副 API！
+      const hasTextReader = typeof bridge.getLatestAiMessageText === "function" || typeof bridge.getRecentChatText === "function";
+      const latestText = hasTextReader ? getLatestAiRawText() : "";
+      if (hasTextReader && isInvalidReply(latestText)) {
+        genTicket.active = false;
+        pendingReconcile = null;
+        pendingReplies.delete(key);
+        scheduleDecorateFolios();
+        return safeSyncMvu();
+      }
+      // 自动通道与 MVU 重复处理去重：同一楼或正文内容未变化 → 仅刷新本地 MVU，严格 0 次副 API 调用！
+      if (isAlreadySyncedFloor(live, key, latestText)) {
+        genTicket.active = false;
+        pendingReconcile = null;
+        pendingReplies.delete(key);
+        scheduleDecorateFolios();
+        return safeSyncMvu();
+      }
+      // 防止同一楼已排队或正在后台同步时重复入队（含 mvu_ended 先于 generation_ended 到达场景）
+      if (inFlightAutoKey === key || (pendingReconcile && pendingReconcile.key === key && pendingReconcile.session === session && !pendingReconcile.waitingMvu)) {
+        return Promise.resolve();
+      }
+      // 护栏 3（MVU 更新门控）：默认仅识别到原卡 MVU 更新后才触发副 API
+      const mvuGated = settings.syncOnMvuOnly !== false && hasHostMvu();
+      if (mvuGated && !isMvuSettled) {
+        genTicket.ended = true;
+        pendingReconcile = { key, session, waitingMvu: true, triggerSource };
+        scheduleDecorateFolios();
         return safeSyncMvu();
       }
       const version = session;
-      pendingReconcile = { key, session: version, triggerSource };
+      pendingReconcile = { key, session: version, waitingMvu: false, triggerSource };
       pendingReplies.add(key);
 
       const current = () => !disposed && !cleaning && session === version && validReply(key);
@@ -19205,7 +19319,15 @@ const AETHER_UI_MODULE = (() => {
         }
         await safeSyncMvu();
         if (!current()) return;
-        if (live.autoProgress.lastReply === key && live.autoProgress.synced === key) {
+        const textAtCapture = hasTextReader ? getLatestAiRawText() : "";
+        if (hasTextReader && isInvalidReply(textAtCapture)) {
+          genTicket.active = false;
+          pendingReconcile = null;
+          pendingReplies.delete(key);
+          scheduleDecorateFolios();
+          return;
+        }
+        if (isAlreadySyncedFloor(live, key, textAtCapture)) {
           genTicket.active = false;
           pendingReconcile = null;
           pendingReplies.delete(key);
@@ -19230,7 +19352,8 @@ const AETHER_UI_MODULE = (() => {
         }
         clearTimeout(autoTimer);
         const dispatch = () => {
-          if (!current() || live.autoProgress.synced === key) {
+          const textAtDispatch = hasTextReader ? getLatestAiRawText() : "";
+          if (!current() || (hasTextReader && isInvalidReply(textAtDispatch)) || isAlreadySyncedFloor(live, key, textAtDispatch)) {
             genTicket.active = false;
             pendingReconcile = null;
             return;
@@ -19241,7 +19364,9 @@ const AETHER_UI_MODULE = (() => {
           }
           genTicket.active = false;
           pendingReconcile = null;
-          syncArchive("", { silent: true, reply: key, rounds: live.autoProgress.turns, triggerSource });
+          inFlightAutoKey = key;
+          Promise.resolve(syncArchive("", { silent: true, reply: key, rounds: live.autoProgress.turns, triggerSource }))
+            .finally(() => { if (inFlightAutoKey === key) inFlightAutoKey = ""; });
         };
         autoTimer = setTimeout(dispatch, 450);
       };
@@ -19257,6 +19382,8 @@ const AETHER_UI_MODULE = (() => {
         if (disposed) return;
         genTicket = { active: false, session: 0, startedAt: 0, beforeKey: "", source: "", received: false, ended: false };
         pendingReconcile = null;
+        inFlightAutoKey = "";
+        mvuObservedInSession = false;
         resetView(); storageWarning = "";
         return loadWorld();
       },
@@ -19265,9 +19392,11 @@ const AETHER_UI_MODULE = (() => {
         // 关键护栏：若正处于生成期凭证激活中（例如划卡 Swipe 触发新生成），保留凭证绝不误杀！
         const keepTicket = Boolean(genTicket.active && (Date.now() - genTicket.startedAt) < 180000);
         clearTimeout(syncDelay); clearTimeout(autoTimer);
+        lastSyncedTextByChat.delete(live.chatId);
         if (!keepTicket) {
           pendingReplies.clear();
           pendingReconcile = null;
+          inFlightAutoKey = "";
         }
         task++; session++; busy(""); ui.cueInFlight = ""; ui.recentStat = {};
         ui.sheet = null;
@@ -19277,7 +19406,11 @@ const AETHER_UI_MODULE = (() => {
       handleGenerationStart(source = "unknown") {
         if (disposed || sandbox() || isDormantCard()) return;
         const dupStart = Boolean(genTicket.active && (Date.now() - genTicket.startedAt) < 1500 && genTicket.session === session);
-        if (!dupStart) syncFloorDriftIfNeeded();
+        if (!dupStart) {
+          syncFloorDriftIfNeeded();
+          pendingReconcile = null;
+          inFlightAutoKey = "";
+        }
         const beforeKey = genTicket.active && (Date.now() - genTicket.startedAt) < 15000
           ? genTicket.beforeKey
           : (bridge.latestReplyKey?.() || "");
@@ -19316,11 +19449,14 @@ const AETHER_UI_MODULE = (() => {
         observeChatFolios();
         scheduleDecorateFolios();
       },
-      handleFloorSettled(reason = "mvu_ended") {
+      handleFloorSettled(reason = "mvu_ended", meta = {}) {
         if (disposed || cleaning || sandbox() || isDormantCard()) return;
         scheduleDecorateFolios();
-        if (pendingReconcile || (genTicket.active && (genTicket.ended || genTicket.received || reason === "mvu_timeout"))) {
-          reconcileLatestFloor(reason);
+        const isMvuEnded = reason === "mvu_ended";
+        if (isMvuEnded && meta?.hasStatData) mvuObservedInSession = true;
+        const hasPending = Boolean(pendingReconcile || (genTicket.active && (genTicket.ended || genTicket.received || reason === "mvu_timeout")));
+        if (hasPending || (isMvuEnded && settings.autoRealtimeSync)) {
+          reconcileLatestFloor(reason, meta);
         }
       },
       handleGenerationEnded(completed) {
@@ -19940,7 +20076,9 @@ const AETHER_UI_MODULE = (() => {
 
   const tavernBridge = {
     DEDICATED_BOOK, findDedicatedBook, targetWorldbook, detectCardEligibility, allowCurrentCard,
-    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, syncMvuChronicleNode, syncMvuTemporalQuestNode, isMvuBusy, floorToken, aiFloorMeta,
+    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, syncMvuChronicleNode, syncMvuTemporalQuestNode, isMvuBusy,
+    isMvuReady: () => { const api = getThApi("Mvu"); return Boolean(api && (typeof api.getMvuData === "function" || api.events)); },
+    getThApi, floorToken, aiFloorMeta,
     bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() &&
       activeBook.name === (activeBook.isDedicated ? findDedicatedBook() : primaryBook()) && supportsTemplates(),
     activeBookName: () => activeBook?.name || "",
@@ -20392,13 +20530,16 @@ const AETHER_UI_MODULE = (() => {
       return blocks.join("\n\n");
     },
     getLatestAiMessageText(maxChars = 8000) {
-      const chat = getStContext()?.chat;
+      const chat = readChat();
       if (Array.isArray(chat) && chat.length) {
+        const last = chat.at(-1);
+        if (last && last.is_user !== true && last.role !== "user") {
+          return bodyOf(last).slice(-maxChars);
+        }
         for (let i = chat.length - 1; i >= 0; i--) {
           const m = chat[i];
-          if (!visible(m) || isUser(m) || (m.role && m.role !== "assistant")) continue;
-          const body = bodyOf(m);
-          if (body) return body.slice(-maxChars);
+          if (!m || m.is_user === true || m.role === "user") continue;
+          return bodyOf(m).slice(-maxChars);
         }
         return "";
       }
@@ -20493,7 +20634,7 @@ const AETHER_UI_MODULE = (() => {
   bindEvent(tEv.GENERATION_ENDED || "generation_ended", external(() => app.handleGenerationEnded(true)));
   bindEvent(tEv.GENERATION_STOPPED || "generation_stopped", external(() => app.handleGenerationEnded(false)));
   bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => {
-    busyDepth = 0; settling = false; clearTimeout(settleTimer); clearTimeout(busyTimer);
+    busyDepth = 0; settling = false; pendingMvuHasStatData = false; clearTimeout(settleTimer); clearTimeout(busyTimer);
     activeBook = lastPrune = null; lastBookSignature = ""; lastMvuQuestSig = ""; lastMvuChronicleSig = "";
     cancelOwnCalls(); clearMemory(); app.handleChatChanged();
   });
@@ -20523,6 +20664,7 @@ const AETHER_UI_MODULE = (() => {
       }
     }
   } catch (_) {}
+  let pendingMvuHasStatData = false;
   const scheduleBusyWatchdog = (left = 3) => {
     clearTimeout(busyTimer);
     if (disposed || busyDepth <= 0) return;
@@ -20534,9 +20676,11 @@ const AETHER_UI_MODULE = (() => {
       }
       busyDepth = 0;
       settling = false;
+      const hasStatData = pendingMvuHasStatData;
+      pendingMvuHasStatData = false;
       if (!cleaned) {
         app.safeSyncMvu();
-        app.handleFloorSettled?.("mvu_timeout");
+        app.handleFloorSettled?.("mvu_timeout", { hasStatData, hadMvuStart: true });
       }
     }, 5000);
   };
@@ -20555,15 +20699,18 @@ const AETHER_UI_MODULE = (() => {
       if (!cleaned && app.mirroring() && before?.aether_chronicle && after && typeof after === "object" && !after.aether_chronicle) {
         try { after.aether_chronicle = before.aether_chronicle; } catch (_) {}
       }
+      if (after?.stat_data || before?.stat_data) pendingMvuHasStatData = true;
       busyDepth = Math.max(0, busyDepth - 1);
       if (busyDepth === 0) clearTimeout(busyTimer);
       settling = true;
       clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
+        const hasStatData = pendingMvuHasStatData;
+        pendingMvuHasStatData = false;
         settling = false;
         if (!disposed && !cleaned) {
           app.safeSyncMvu();
-          app.handleFloorSettled?.("mvu_ended");
+          app.handleFloorSettled?.("mvu_ended", { hasStatData });
         }
       }, 180);
     });

@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v7.0.1 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v7.0.2 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "7.0.1" && verJson.tag === "v7.0.1" && E.compareSemver("7.0.2", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "7.0.2" && verJson.tag === "v7.0.2" && E.compareSemver("7.0.3", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v7.0.1" && bundled.includes('CURRENT_VERSION = "7.0.1"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v7.0.2" && bundled.includes('CURRENT_VERSION = "7.0.2"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -248,7 +248,7 @@ function mockTavern(prefs = {}, init = true, prepare = () => {}, setup = () => {
   const start = world41();
   start.worldQuests.push({...E.generateWorldQuestLocally(start),id:"trial"});
   prepare(start,chat);
-  store.set(E.SETTINGS_KEY,JSON.stringify({autoCheckUpdate:false,...prefs}));
+  store.set(E.SETTINGS_KEY,JSON.stringify({autoCheckUpdate:false,syncOnMvuOnly:false,...prefs}));
   store.set(E.STORAGE_PREFIX+st.chatId,JSON.stringify(start));
   const emit = (name, ...args) => handlers.get(name)?.(...args);
   const helper = {
@@ -320,7 +320,7 @@ host.emit("generation_after_commands");host.emit("generation_ended");
 host.emit("generation_after_commands");host.emit("generation_stopped");
 await host.flush();
 assert(!host.calls.length && host.saved().autoProgress.turns===0,"变量刷新、无正文、停止、重复结束均不计数");
-host.turn("港务官接到旧账。");await host.flush();
+host.turn("港务官接到旧账后立即命人封存码头账房。");await host.flush();
 assert(!host.calls.length && host.saved().autoProgress.turns===1,"第 1/2 轮不生成");
 host.launch(); await host.flush();
 assert(!host.calls.length, "热更不偷跑");
@@ -352,14 +352,14 @@ manual.turn("真实推进");await manual.flush();
 assert(!manual.calls.length,"手动精控无后台请求");
 const bad=mockTavern();
 bad.helper.generateRaw=async options=>{bad.calls.push(options);return "不是 JSON";};
-bad.turn("珍珠湾宣布结盟。");await bad.flush();
+bad.turn("珍珠湾议会今日在海湾灯塔前正式宣布对外结盟。");await bad.flush();
 assert(bad.calls.length===2 && bad.calls[1].ordered_prompts[1].content.includes("JSON 解析失败") && bad.saved().syncLogs[0].status==="offline","无效 JSON 带错重试一次后本地降级");
 for (let i=0;i<4;i++){bad.turn("珍珠湾港务官核对货单，第"+i+"次。");await bad.flush();}
 assert(bad.calls.length===4 && bad.saved().syncLogs.length===5, "连续失败两批后，三批只做本地同步");
-bad.turn("港口再次报关。");await bad.flush();
+bad.turn("港口商船队在晨雾散尽后再次向港务厅提交报关货单。");await bad.flush();
 assert(bad.calls.length===6, "冷却结束后恢复请求及单次格式纠正");
 const rapid=mockTavern({autoSyncEvery:2});
-rapid.turn("两次紧邻回复的第一段。");rapid.turn("两次紧邻回复的第二段。");await rapid.flush();
+rapid.turn("两次紧邻回复的第一段完整剧情叙述在此展开。");rapid.turn("两次紧邻回复的第二段完整剧情叙述紧随其后。");await rapid.flush();
 assert(rapid.calls.length===1 && rapid.calls[0].ordered_prompts[1].content.includes("第一段"),"连续两轮均计数，合并为一次生成");
 const onFront=mockTavern({autoSyncEvery:2},true,(w,chat)=>{
   chat[1].mes="珍珠湾失守。";
@@ -367,7 +367,7 @@ const onFront=mockTavern({autoSyncEvery:2},true,(w,chat)=>{
   assert(!w.archiveInitialized,"先开战仍可接续旧聊天建档");
   w.autoProgress.turns=1;
 });
-onFront.turn("港务官在城头增派人手。");await onFront.flush();
+onFront.turn("港务官在城头增派人手并点亮防务烽火台。");await onFront.flush();
 assert(onFront.calls.length===1 && onFront.saved().dimensionalWar.active,"建档可读旧楼，战前的失守不能直接结算新战役");
 const malformed=mockTavern();
 malformed.helper.generateRaw=async cfg=>{malformed.calls.push(cfg);return '{"hasMajorChange":true}';};
@@ -2125,7 +2125,7 @@ assert(!folioHead.children.some(c => c.id === "aether-chronicle-folio-style") &&
 
 // 21E. 三态就绪对账器防漏楼验证（纯翻看旧 Swipe 0 调用 + Swipe 重生成 + Continue 续写 + MVU 延迟 + MVU 15s 超时自愈）
 const recHost = host5({
-  prefs: { autoRealtimeSync: true, autoSyncEvery: 1 },
+  prefs: { autoRealtimeSync: true, autoSyncEvery: 1, syncOnMvuOnly: false },
   seed: ({ state, chat, start, data }) => {
     const s0 = E.deepClone(start); s0.currentEraName = "旧卡零号";
     const s1 = E.deepClone(start); s1.currentEraName = "旧卡一号";
@@ -2210,8 +2210,8 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.0.1") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
-  "21F：设置抽屉真实渲染成功并包含 v7.0.1、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.0.2") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
+  "21F：设置抽屉真实渲染成功并包含 v7.0.2、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
 uiSmoke.click("rules");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("全部 6 卷核心硬规则已明文化写入独立世界书") && trayEl.innerHTML.includes("当前所在国六大国态环境传导实时状态") && trayEl.innerHTML.includes("主 MVU 统一账本") && trayEl.innerHTML.includes("卷一·总则") && trayEl.innerHTML.includes("卷六·美化") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的 3 条动态数据槽全文预览"),
@@ -2762,8 +2762,8 @@ await ui22.flush();
 ui22.click("open");
 ui22.click("settings");
 await ui22.tick();
-assert(tray22.innerHTML.includes("v7.0.1") && tray22.innerHTML.includes("stat_data.事件.虚海纪年"),
-  "22G：settings 抽屉真实渲染 0 报错且包含 v7.0.1 与主 MVU 统一账本说明");
+assert(tray22.innerHTML.includes("v7.0.2") && tray22.innerHTML.includes("stat_data.事件.虚海纪年") && tray22.innerHTML.includes("sync-on-mvu-only"),
+  "22G：settings 抽屉真实渲染 0 报错且包含 v7.0.2、主 MVU 统一账本说明与 syncOnMvuOnly 开关");
 assert(bundled.includes("MAX_LS_CHATS = 1") && bundled.includes("MAX_LS_CHAT_CHARS = 75000") && bundled.includes(".gen-extras"),
   "22G(v7.0.1)：单聊 localStorage 150KB 硬封顶与 390×844 窄屏排版修复已打入生产产物");
 ui22.click("rules");
@@ -2810,5 +2810,94 @@ await ui22.flush();
 assert(ui22.saved().ancestorTamper?.status === "repelled", "22G：点击「护守纹章·稳住羁绊」成功击退先祖篡改危机");
 ui22.win.__aetherChronicleDispose();
 
-console.log("[PASS] 22. v7.0.1 全量红队总验收（9条目6卷典籍 + 0古风/0Emoji + 10MB瘦身 + 先祖博弈四重连锁 + 主MVU统一账本 + 六大国态强传导 + 390×844真机打磨）全通关");
-console.log("\nALL 22 v7.0.1 VERIFICATION SUITES PASSED!");
+// 22H. v7.0.2 专项红队验证：503/429/502/空楼/未闭合标签截断 0 虚空调用 + 默认 syncOnMvuOnly:true 门控 + MVU 重复处理去重 + 手动同步放行 + 纯翻旧 Swipe 0 调用
+assert(E.defaultSettings().syncOnMvuOnly === true, "22H：默认开启 syncOnMvuOnly:true 防 503 虚空调用");
+assert(E.isInvalidOrErrorReplyText("") === true &&
+  E.isInvalidOrErrorReplyText("   \n<!-- 注释 -->  ") === true &&
+  E.isInvalidOrErrorReplyText("太短了") === true &&
+  E.isInvalidOrErrorReplyText("503 Service Unavailable") === true &&
+  E.isInvalidOrErrorReplyText("Error 429: Too Many Requests / Rate Limit exceeded") === true &&
+  E.isInvalidOrErrorReplyText("502 Bad Gateway - 服务器繁忙，请求失败") === true &&
+  E.isInvalidOrErrorReplyText("<think>正在推演港口局势……（流式输出被 429 中断未闭合）") === true &&
+  E.isInvalidOrErrorReplyText("海风掠过白焰港石阶，众人正在商议。\n<UpdateVariable><Analysis>半路截断未闭合") === true &&
+  E.isInvalidOrErrorReplyText("<think>思考完毕</think>海风掠过白焰港石阶，港务执政官将盖有火漆印的护航令递到你的掌心。<UpdateVariable>ok</UpdateVariable>") === false &&
+  E.isInvalidOrErrorReplyText("港务执政官在星海灯塔下接见了来自索伦蒂斯的商船代表，双方就魔导晶石税率达成新的共识。") === false,
+  "22H：isInvalidOrErrorReplyText 精准拦截空楼/过短/503/429/502/未闭合 <think>/<UpdateVariable> 截断，并放行正常完整正文");
+
+const g503Host = host5({
+  prefs: { autoRealtimeSync: true, autoSyncEvery: 1, syncOnMvuOnly: true },
+  seed: ({ store }) => {
+    // 移除 syncOnMvuOnly 显式键，真实检验生产环境下未手动配置时默认即开启 syncOnMvuOnly: true！
+    const cur = JSON.parse(store.get(E.SETTINGS_KEY) || "{}");
+    delete cur.syncOnMvuOnly;
+    store.set(E.SETTINGS_KEY, JSON.stringify(cur));
+  }
+});
+await g503Host.flush();
+assert(g503Host.calls.length === 0, "22H：启动静默 0 调用");
+
+// ① 503 根本未产出新楼（key === beforeKey）→ 0 调用
+g503Host.emit("generation_started");
+g503Host.emit("generation_ended");
+await g503Host.flush();
+assert(g503Host.calls.length === 0, "22H：503 未产生新楼（key===beforeKey）严格 0 副 API 调用");
+
+// ② 产生 503 / 429 / 502 / 空楼 / 未闭合标签截断废楼（即便连带误发 mvu_end）→ 全部 0 调用且不递增 turns！
+for (const badMes of [
+  "",
+  "503 Service Unavailable",
+  "429 Too Many Requests",
+  "502 Bad Gateway 请求失败",
+  "港口的夜色正在降临，卫队刚走到钟楼下方……\n<UpdateVariable><Analysis>断网截断",
+  "<think>正在思考人物动作，但 429 突然中断了流式输出"
+]) {
+  g503Host.chat.push({ is_user: true, mes: "继续推进" });
+  g503Host.emit("message_sent");
+  g503Host.emit("generation_started");
+  g503Host.chat.push({ is_user: false, mes: badMes });
+  g503Host.emit("message_received");
+  g503Host.emit("generation_ended");
+  g503Host.emit("mvu_end", { stat_data: { 世界: { 当前地点: "珍珠湾" } } }, {});
+  await g503Host.flush();
+}
+assert(g503Host.calls.length === 0 && g503Host.saved().autoProgress.turns === 0,
+  `22H：空楼/503/429/502/未闭合截断废楼全程严格 0 副 API 调用且 0 计数，实测 calls=${g503Host.calls.length}, turns=${g503Host.saved().autoProgress.turns}`);
+
+// ③ 默认 syncOnMvuOnly:true 下，正常正文仅有 generation_ended（无 mvu_end）→ 严格 0 调用，静候 MVU 更新！
+const goodFloorMes = "白焰港的钟楼敲响了暮色之钟，港务执政官宣布正式开放东湾魔导商道，商船队在灯塔指引下陆续进港。";
+g503Host.chat.push({ is_user: true, mes: "前往港口查看" });
+g503Host.emit("message_sent");
+g503Host.emit("generation_started");
+g503Host.chat.push({ is_user: false, mes: goodFloorMes });
+g503Host.emit("message_received");
+g503Host.emit("generation_ended");
+await g503Host.flush();
+assert(g503Host.calls.length === 0,
+  `22H：默认 syncOnMvuOnly:true 下未收到 mvu_end 前严格 0 调用，实测 calls=${g503Host.calls.length}`);
+
+// ④ 收到真实 mvu_end 后精准触发 1 次同步！
+g503Host.emit("mvu_end", { stat_data: { 世界: { 当前地点: "珍珠湾" } } }, {});
+await g503Host.flush();
+assert(g503Host.calls.length === 1, `22H：收到本楼真实 mvu_end 后精准触发 1 次副 API 同步，实测 calls=${g503Host.calls.length}`);
+
+// ⑤ 同一已同步楼层连续触发 3 次 mvu_end（模拟玩家反复点 MVU「重新处理变量」）→ 严格仍只有 1 次，0 重复虚空调用！
+for (let k = 0; k < 3; k++) {
+  g503Host.emit("mvu_end", { stat_data: { 世界: { 当前地点: "珍珠湾" } } }, {});
+  await g503Host.flush();
+}
+assert(g503Host.calls.length === 1, `22H：同一已同步楼层连点 3 次 MVU 重新处理仍严格 1 次调用，0 重复虚空调用，实测 calls=${g503Host.calls.length}`);
+
+// ⑥ 手动点击面板「立即同步」（手动除外！）→ 照常放行第 2 次调用！
+g503Host.click("sync");
+await g503Host.flush();
+assert(g503Host.calls.length === 2, `22H：玩家手动点击「立即同步」不受自动去重拦截，正常放行，实测 calls=${g503Host.calls.length}`);
+
+// ⑦ 纯翻旧 Swipe（无新生成）→ 严格 0 调用！
+g503Host.chat[g503Host.chat.length - 1].swipe_id = 0;
+g503Host.emit("message_swiped");
+await g503Host.flush();
+assert(g503Host.calls.length === 2, `22H：纯翻看旧 Swipe 严格 0 额外调用，实测 calls=${g503Host.calls.length}`);
+g503Host.win.__aetherChronicleDispose();
+
+console.log("[PASS] 22. v7.0.2 全量红队总验收（9条目6卷典籍 + 0古风/0Emoji + 10MB瘦身 + 先祖博弈四重连锁 + 主MVU统一账本 + 六大国态强传导 + 防503/截断/MVU门控与去重）全通关");
+console.log("\nALL 22 v7.0.2 VERIFICATION SUITES PASSED!");

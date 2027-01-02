@@ -569,7 +569,9 @@
 
   const tavernBridge = {
     DEDICATED_BOOK, findDedicatedBook, targetWorldbook, detectCardEligibility, allowCurrentCard,
-    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, syncMvuChronicleNode, syncMvuTemporalQuestNode, isMvuBusy, floorToken, aiFloorMeta,
+    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, syncMvuChronicleNode, syncMvuTemporalQuestNode, isMvuBusy,
+    isMvuReady: () => { const api = getThApi("Mvu"); return Boolean(api && (typeof api.getMvuData === "function" || api.events)); },
+    getThApi, floorToken, aiFloorMeta,
     bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() &&
       activeBook.name === (activeBook.isDedicated ? findDedicatedBook() : primaryBook()) && supportsTemplates(),
     activeBookName: () => activeBook?.name || "",
@@ -1021,13 +1023,16 @@
       return blocks.join("\n\n");
     },
     getLatestAiMessageText(maxChars = 8000) {
-      const chat = getStContext()?.chat;
+      const chat = readChat();
       if (Array.isArray(chat) && chat.length) {
+        const last = chat.at(-1);
+        if (last && last.is_user !== true && last.role !== "user") {
+          return bodyOf(last).slice(-maxChars);
+        }
         for (let i = chat.length - 1; i >= 0; i--) {
           const m = chat[i];
-          if (!visible(m) || isUser(m) || (m.role && m.role !== "assistant")) continue;
-          const body = bodyOf(m);
-          if (body) return body.slice(-maxChars);
+          if (!m || m.is_user === true || m.role === "user") continue;
+          return bodyOf(m).slice(-maxChars);
         }
         return "";
       }
@@ -1122,7 +1127,7 @@
   bindEvent(tEv.GENERATION_ENDED || "generation_ended", external(() => app.handleGenerationEnded(true)));
   bindEvent(tEv.GENERATION_STOPPED || "generation_stopped", external(() => app.handleGenerationEnded(false)));
   bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => {
-    busyDepth = 0; settling = false; clearTimeout(settleTimer); clearTimeout(busyTimer);
+    busyDepth = 0; settling = false; pendingMvuHasStatData = false; clearTimeout(settleTimer); clearTimeout(busyTimer);
     activeBook = lastPrune = null; lastBookSignature = ""; lastMvuQuestSig = ""; lastMvuChronicleSig = "";
     cancelOwnCalls(); clearMemory(); app.handleChatChanged();
   });
@@ -1152,6 +1157,7 @@
       }
     }
   } catch (_) {}
+  let pendingMvuHasStatData = false;
   const scheduleBusyWatchdog = (left = 3) => {
     clearTimeout(busyTimer);
     if (disposed || busyDepth <= 0) return;
@@ -1163,9 +1169,11 @@
       }
       busyDepth = 0;
       settling = false;
+      const hasStatData = pendingMvuHasStatData;
+      pendingMvuHasStatData = false;
       if (!cleaned) {
         app.safeSyncMvu();
-        app.handleFloorSettled?.("mvu_timeout");
+        app.handleFloorSettled?.("mvu_timeout", { hasStatData, hadMvuStart: true });
       }
     }, 5000);
   };
@@ -1184,15 +1192,18 @@
       if (!cleaned && app.mirroring() && before?.aether_chronicle && after && typeof after === "object" && !after.aether_chronicle) {
         try { after.aether_chronicle = before.aether_chronicle; } catch (_) {}
       }
+      if (after?.stat_data || before?.stat_data) pendingMvuHasStatData = true;
       busyDepth = Math.max(0, busyDepth - 1);
       if (busyDepth === 0) clearTimeout(busyTimer);
       settling = true;
       clearTimeout(settleTimer);
       settleTimer = setTimeout(() => {
+        const hasStatData = pendingMvuHasStatData;
+        pendingMvuHasStatData = false;
         settling = false;
         if (!disposed && !cleaned) {
           app.safeSyncMvu();
-          app.handleFloorSettled?.("mvu_ended");
+          app.handleFloorSettled?.("mvu_ended", { hasStatData });
         }
       }, 180);
     });

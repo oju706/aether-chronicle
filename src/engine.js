@@ -926,6 +926,7 @@ const AETHER_ENGINE_MODULE = (() => {
       theme: "celestial",
       soundEnabled: false, // 手机端默认静音更省心，可一键开启
       autoRealtimeSync: true, // 自动全托管，仅在新正文完成时计数
+      syncOnMvuOnly: true, // 默认仅在识别到原卡 MVU 完成更新后再触发副 API（彻底防 503/空楼虚空调用）
       autoTurnDrama: true, // 每回合自动顺带演化 1 条背着主角的 NPC/诸国幕后互动暗流（同一趟 API 调用，不多花额外请求！）
       autoWorldEvents: true, // 大变局时后台极克制地自动酝酿 1 条地区风声与绿灯来客（绝不强行拍脸，由正文行动自然触发）
       ecosystemYield: true, // 多插件生态礼让与优势协同（自动跳过外部 EJS 词条、战斗/终局礼让，并与群像助手/任务助手宏观分工联动）
@@ -936,6 +937,33 @@ const AETHER_ENGINE_MODULE = (() => {
       autoCheckUpdate: true, // 打开时自动静默检查 GitHub 仓库新版本
       updateManifestUrl: "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@main/version.json" // 默认指向官方仓库更新清单
     };
+  }
+
+  // ===== 503 / 空楼 / 报错 / 流式截断废楼硬拦截过滤器（彻底杜绝虚空调用副 API）=====
+  function isInvalidOrErrorReplyText(text) {
+    const raw = String(text ?? "");
+    if (!raw.trim()) return true;
+    // 1. 截断识别：若存在未闭合的 <think> / <thinking> / <UpdateVariable> 标签，说明流式输出被 429 或断网半路截断
+    for (const tag of ["think", "thinking", "UpdateVariable"]) {
+      const openRe = new RegExp(`<${tag}(?:\\s[^>]*)?>`, "gi");
+      const closeRe = new RegExp(`<\\/${tag}\\s*>`, "gi");
+      let lastOpen = -1, lastClose = -1, openCnt = 0, closeCnt = 0, m;
+      while ((m = openRe.exec(raw)) !== null) { openCnt++; lastOpen = m.index; }
+      while ((m = closeRe.exec(raw)) !== null) { closeCnt++; lastClose = m.index; }
+      if (openCnt > closeCnt || (lastOpen >= 0 && lastOpen > lastClose)) return true;
+    }
+    // 2. 剥离空白、HTML 注释与思维链块，校验有效正文长度
+    const cleaned = raw
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(/<think(?:\s[^>]*)?>[\s\S]*?<\/think\s*>/gi, " ")
+      .replace(/<thinking(?:\s[^>]*)?>[\s\S]*?<\/thinking\s*>/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!cleaned || cleaned.length < 12) return true;
+    // 3. 识别 HTTP 503/502/429 等报错文本（且不含长正文 < 120 字）
+    const errRe = /\b(?:500|502|503|504|429|401|403|404)\b|Service Unavailable|Bad Gateway|Gateway Timeout|Too Many Requests|Rate Limit|Overloaded|ECONNRESET|ETIMEDOUT|fetch failed|API Error|Request failed|服务器繁忙|服务不可用|连接超时|请求失败|生成失败/i;
+    if (cleaned.length < 120 && errRe.test(cleaned)) return true;
+    return false;
   }
 
   // ===== 工业级容错 JSON 修复器（专治中文引号、未转义换行、思维标签、多代码块、半截截断）=====
@@ -10430,6 +10458,7 @@ const AETHER_ENGINE_MODULE = (() => {
     formatChronicleDateLabel,
     compareChronicleEvents,
     defaultSettings,
+    isInvalidOrErrorReplyText,
     repairAndParseJson,
     normalizeArchivePayload,
     resolveContextLocation,

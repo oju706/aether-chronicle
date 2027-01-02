@@ -1,5 +1,12 @@
 # 《虚海纪年仪 · AETHER CHRONICLE》更新记录（Changelog）
 
+## v7.0.2
+
+- **彻底根治主模型 503 / 429 截断与 MVU 重复处理导致的虚空调用副 API**：
+  - **默认开启「仅识别到原卡 MVU 更新后才触发副 API」**（`syncOnMvuOnly: true`，可在「设置 → 托管模式」随时切换）：当宿主具备 MVU 能力时，`generation_ended` 仅静候本楼 `VARIABLE_UPDATE_ENDED`（`mvu_ended`）完成信号再放行同步，主模型报 503/429 未落定 MVU 时严格 0 副 API 调用；
+  - **三重废楼硬拦截**：新增楼层无变化拦截（`key === beforeKey` 直接清票）、`isInvalidOrErrorReplyText()` 503/502/504/429/空楼与未闭合 `<think>`/`<thinking>`/`<UpdateVariable>` 截断废楼硬过滤，绝不递增轮次、绝不调用副 API；
+  - **自动通道与 MVU「重新处理变量」精准去重（手动同步除外）**：按 `chatId|key` 与规范化正文指纹（`lastSyncedTextFp`）双重去重，同一楼正文未变时反复点击 MVU「重新处理变量」仅静默刷新本地 MVU、严格 0 次副 API 调用；玩家在面板主动点击「立即同步」则照常放行不受内容去重限制。
+
 ## v7.0.1
 
 - **390×844 真机试玩交互与排版精修**：
