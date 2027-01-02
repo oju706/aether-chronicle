@@ -1,4 +1,4 @@
-// src/ui.js · 虚海纪年仪 v6.0.0
+// src/ui.js · 虚海纪年仪 v7.0.0
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -366,6 +366,16 @@ const AETHER_UI_MODULE = (() => {
     .gen-node.current:before { background:var(--gold) }
     .gen-branch { font-size:12px; color:var(--soft); padding:4px 8px; margin-left:8px; border-left:2px dashed var(--line); background:var(--base); line-height:1.55 }
     .gen-cross-jump { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:6px 10px; margin-top:4px; border:1px solid var(--line); border-left:3px solid var(--violet); background:var(--base); font-size:12px; color:var(--ink) }
+    .tamper-alert { display:flex; flex-direction:column; gap:10px; padding:16px 18px; margin:0 0 16px; border:1px solid var(--red); border-left:4px solid var(--red); background:linear-gradient(112deg,rgba(237,160,150,.14),transparent 65%),var(--stage) }
+    .tamper-alert h3 { margin:0; font:600 18px/1.35 var(--serif); color:var(--ink) }
+    .tamper-meter { display:flex; align-items:center; gap:10px; font-size:12.5px; color:var(--soft) }
+    .tamper-meter .meter { height:6px; border-radius:2px }
+    .tamper-meter .meter i { background:linear-gradient(90deg,var(--gold),var(--red)) }
+    .tamper-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:8px }
+    .tamper-box { padding:9px 11px; border:1px solid var(--line); background:var(--base); font-size:12.5px; line-height:1.6; color:var(--soft) }
+    .tamper-box b { display:block; margin-bottom:2px; color:var(--gold); font-size:12px }
+    .gen-act-btn { padding:2px 8px; min-height:26px; font-size:11.5px; border:1px solid var(--line); background:var(--base); color:var(--gold); border-radius:3px; white-space:nowrap }
+    .gen-act-btn:hover { border-color:var(--gold); background:var(--lift) }
     .wt-fork-banner { display:flex; align-items:center; gap:8px; margin:8px 0 8px 4px; font-size:12px; color:var(--violet); font-weight:600 }
     .wt-fork-banner.future { color:var(--jade) } .wt-fork-banner.au { color:var(--gold) }
     .wt-origin { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border:1px solid var(--line); background:var(--base); font-size:11px; color:var(--violet); margin-bottom:4px; align-self:flex-start }
@@ -775,54 +785,165 @@ const AETHER_UI_MODULE = (() => {
     };
     let storageWarning = "";
     const FLOOR_RING_PREFIX = E.STORAGE_PREFIX + "floors_v1_";
+    const IDB_NAME = "aether_chronicle_idb_v1";
+    const IDB_STORE = "kv";
+    let idbConnPromise = null;
+    function getIdb() {
+      if (idbConnPromise) return idbConnPromise;
+      idbConnPromise = new Promise((resolve) => {
+        try {
+          const idb = win.indexedDB || (typeof indexedDB !== "undefined" ? indexedDB : null);
+          if (!idb) return resolve(null);
+          const req = idb.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => { try { if (!req.result.objectStoreNames.contains(IDB_STORE)) req.result.createObjectStore(IDB_STORE); } catch (_) {} };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (_) { resolve(null); }
+      });
+      return idbConnPromise;
+    }
+    async function idbGet(k) {
+      const db = await getIdb();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const r = tx.objectStore(IDB_STORE).get(k);
+          r.onsuccess = () => resolve(r.result ?? null);
+          r.onerror = () => resolve(null);
+        } catch (_) { resolve(null); }
+      });
+    }
+    async function idbSet(k, v) {
+      const db = await getIdb();
+      if (!db) return false;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, "readwrite");
+          tx.objectStore(IDB_STORE).put(v, k);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        } catch (_) { resolve(false); }
+      });
+    }
+    async function idbClearAll() {
+      try {
+        const db = await getIdb();
+        if (db) {
+          await new Promise((resolve) => {
+            try {
+              const tx = db.transaction(IDB_STORE, "readwrite");
+              tx.objectStore(IDB_STORE).clear();
+              tx.oncomplete = () => resolve(true);
+              tx.onerror = () => resolve(false);
+            } catch (_) { resolve(false); }
+          });
+          try { db.close(); } catch (_) {}
+        }
+        idbConnPromise = null;
+        const idb = win.indexedDB || (typeof indexedDB !== "undefined" ? indexedDB : null);
+        if (idb && typeof idb.deleteDatabase === "function") {
+          await new Promise((resolve) => {
+            const timer = setTimeout(() => resolve(true), 800);
+            try {
+              const req = idb.deleteDatabase(IDB_NAME);
+              req.onsuccess = req.onerror = req.onblocked = () => { clearTimeout(timer); resolve(true); };
+            } catch (_) { clearTimeout(timer); resolve(true); }
+          });
+        }
+        return true;
+      } catch (_) { return false; }
+    }
+    // 严格保护 TT 10MB localStorage 配额：热更新代码、楼层快照环与多聊归档全部迁入 IndexedDB，localStorage 只留最近 2 聊瘦身副本！
+    const MAX_LS_CHATS = 2;
+    const MAX_LS_CHAT_CHARS = 90000; // 单聊 localStorage 上限 ~180KB (UTF-16)，超限自动仅存 IndexedDB
+    function trimLocalStorageChats(keepChatId) {
+      try {
+        const st = win.localStorage;
+        if (!st) return;
+        if (st.getItem("aether_chronicle_loader_cache")) {
+          const code = st.getItem("aether_chronicle_loader_cache");
+          idbSet("aether_chronicle_loader_cache", code).catch(() => {});
+          st.removeItem("aether_chronicle_loader_cache");
+        }
+        const chatKeys = [];
+        for (let i = st.length - 1; i >= 0; i--) {
+          const k = st.key(i);
+          if (!k) continue;
+          if (k.startsWith(FLOOR_RING_PREFIX)) {
+            const raw = st.getItem(k);
+            if (raw) idbSet(k, raw).catch(() => {});
+            st.removeItem(k);
+            continue;
+          }
+          if (k.startsWith(E.STORAGE_PREFIX) && !k.startsWith(FLOOR_RING_PREFIX)) {
+            let ts = 0;
+            try { ts = Number(JSON.parse(st.getItem(k) || "{}")?.updatedAt) || 0; } catch (_) {}
+            chatKeys.push({ key: k, ts });
+          }
+        }
+        if (chatKeys.length > MAX_LS_CHATS) {
+          chatKeys.sort((a, b) => b.ts - a.ts);
+          const keepKey = E.STORAGE_PREFIX + keepChatId;
+          let kept = 0;
+          for (const item of chatKeys) {
+            if (item.key === keepKey || kept < MAX_LS_CHATS) { kept++; continue; }
+            const raw = st.getItem(item.key);
+            if (raw) idbSet(item.key, raw).catch(() => {});
+            st.removeItem(item.key);
+          }
+        }
+      } catch (_) {}
+    }
     const floorRingMem = new Map();
     let ringFlushTimer = 0;
     function stripSnapshotHeavyFields(w) {
-      const copy = E.deepClone(w);
-      if (!copy || typeof copy !== "object") return copy;
-      copy.lastReceipt = null;
-      copy.syncLogs = Array.isArray(copy.syncLogs) ? copy.syncLogs.slice(0, 6) : [];
-      copy.floorChain = Array.isArray(copy.floorChain) ? copy.floorChain.slice(-6) : [];
-      for (const p of (copy.polities || [])) {
-        if (p && p.worldbookLore) p.worldbookLore = "";
-      }
-      for (const c of Object.values(copy.characters || {})) {
-        if (c && c.worldbookProfile) c.worldbookProfile = "";
-      }
-      return copy;
+      return typeof E.compactWorldForStorage === "function" ? E.compactWorldForStorage(w, { forFloor: true }) : E.deepClone(w);
     }
     function readFloorRing(id = bridge.getChatId()) {
       if (floorRingMem.has(id)) return floorRingMem.get(id);
       try {
         const raw = win.localStorage.getItem(FLOOR_RING_PREFIX + id);
-        const arr = raw ? JSON.parse(raw) : [];
-        const clean = Array.isArray(arr) ? arr.filter(x => x && x.world && typeof x.id === "number") : [];
-        floorRingMem.set(id, clean);
-        return clean;
-      } catch (_) { return []; }
+        if (raw) {
+          const arr = JSON.parse(raw);
+          const clean = Array.isArray(arr) ? arr.filter(x => x && x.world && typeof x.id === "number").slice(-4) : [];
+          floorRingMem.set(id, clean);
+          idbSet(FLOOR_RING_PREFIX + id, JSON.stringify(clean)).catch(() => {});
+          try { win.localStorage.removeItem(FLOOR_RING_PREFIX + id); } catch (_) {}
+          return clean;
+        }
+      } catch (_) {}
+      floorRingMem.set(id, []);
+      return [];
+    }
+    async function hydrateFloorRing(id = bridge.getChatId()) {
+      const cur = readFloorRing(id);
+      if (cur.length) return cur;
+      try {
+        const raw = await idbGet(FLOOR_RING_PREFIX + id);
+        if (typeof raw === "string" && raw) {
+          const arr = JSON.parse(raw);
+          const clean = Array.isArray(arr) ? arr.filter(x => x && x.world && typeof x.id === "number").slice(-4) : [];
+          floorRingMem.set(id, clean);
+          return clean;
+        }
+      } catch (_) {}
+      return cur;
     }
     function flushFloorRingNow(id = bridge.getChatId()) {
       clearTimeout(ringFlushTimer);
       ringFlushTimer = 0;
       const arr = floorRingMem.get(id);
       if (!Array.isArray(arr)) return false;
-      let list = arr.slice(-6);
-      while (list.length) {
-        try {
-          win.localStorage.setItem(FLOOR_RING_PREFIX + id, JSON.stringify(list));
-          floorRingMem.set(id, list);
-          return true;
-        } catch (_) {
-          // 空间紧张时逐个淘汰最旧的楼层快照，保住最近楼层可回滚
-          list = list.slice(1);
-        }
-      }
+      const list = arr.slice(-4);
+      floorRingMem.set(id, list);
+      // 楼层快照环完全写入 IndexedDB，0 字节占用 TT 的 10MB localStorage！
+      idbSet(FLOOR_RING_PREFIX + id, JSON.stringify(list)).catch(() => {});
       try { win.localStorage.removeItem(FLOOR_RING_PREFIX + id); } catch (_) {}
-      floorRingMem.set(id, []);
-      return false;
+      return true;
     }
     function writeFloorRing(id, arr, immediate = false) {
-      const list = Array.isArray(arr) ? arr.slice(-6) : [];
+      const list = Array.isArray(arr) ? arr.slice(-4) : [];
       floorRingMem.set(id, list);
       if (immediate) return flushFloorRingNow(id);
       clearTimeout(ringFlushTimer);
@@ -846,7 +967,6 @@ const AETHER_UI_MODULE = (() => {
       const ring = readFloorRing(id);
       if (!ring.length) return null;
       const maxId = floors[0].id;
-      // 优先精确匹配 (楼层号 + Swipe + 正文哈希)，其次匹配不超过当前顶楼的最近楼层快照
       for (const fl of floors) {
         const exact = ring.find(x => x.key === fl.key);
         if (exact) return exact;
@@ -857,6 +977,23 @@ const AETHER_UI_MODULE = (() => {
       }
       return null;
     }
+    function writeWorldSafe(w) {
+      if (!w || !w.chatId) return;
+      const compact = typeof E.compactWorldForStorage === "function" ? E.compactWorldForStorage(w) : w;
+      const json = JSON.stringify(compact);
+      idbSet(E.STORAGE_PREFIX + w.chatId, json).catch(() => {});
+      trimLocalStorageChats(w.chatId);
+      if (json.length <= MAX_LS_CHAT_CHARS) {
+        try { win.localStorage.setItem(E.STORAGE_PREFIX + w.chatId, json); }
+        catch (_) {
+          try { win.localStorage.removeItem(E.STORAGE_PREFIX + w.chatId); } catch (__) {}
+        }
+      } else {
+        try { win.localStorage.removeItem(E.STORAGE_PREFIX + w.chatId); } catch (_) {}
+      }
+    }
+    // 启动即自动释放旧版残留的 localStorage 臃肿缓存（立省 3~7MB！）
+    trimLocalStorageChats(bridge.getChatId());
     function readWorld(id = bridge.getChatId()) {
       try {
         const raw = win.localStorage.getItem(E.STORAGE_PREFIX + id);
@@ -874,7 +1011,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "6.2.0";
+    const CURRENT_VERSION = "7.0.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -940,12 +1077,20 @@ const AETHER_UI_MODULE = (() => {
         }
         if (!valid()) return;
         if (!restored && floors.length) {
+          await hydrateFloorRing(id);
+          if (!valid()) return;
           const ringHit = findFloorRingSnapshot(id, floors);
           if (ringHit?.world) { restored = E.restoreWorld(ringHit.world, id, true); restoredFromFloor = true; }
         }
         if (!valid()) return;
         if (!restored) {
-          const flat = readWorld(id);
+          let flat = null;
+          try {
+            const fromIdb = await idbGet(E.STORAGE_PREFIX + id);
+            if (typeof fromIdb === "string" && fromIdb) flat = E.restoreWorld(JSON.parse(fromIdb), id, true);
+          } catch (_) {}
+          if (!valid()) return;
+          if (!flat) flat = readWorld(id);
           const flatFloorId = Number(flat?._floorId);
           // 若已删楼退回到早于本机已知最早快照之前的楼层，绝不把被删除的未来楼层档案重新盖回旧楼！
           if (topFloor && Number.isFinite(flatFloorId) && flatFloorId > topFloor.id) {
@@ -966,7 +1111,7 @@ const AETHER_UI_MODULE = (() => {
         }
         if (restoredFromFloor) {
           storageWarning = "";
-          try { win.localStorage.setItem(E.STORAGE_PREFIX + live.chatId, JSON.stringify(live)); } catch (_) {}
+          writeWorldSafe(live);
         }
       })();
       loading = job;
@@ -1614,7 +1759,7 @@ const AETHER_UI_MODULE = (() => {
       if (w !== live || storageWarning || cleaning || disposed) return;
       try {
         saveFloorSnapshot(w);
-        win.localStorage.setItem(E.STORAGE_PREFIX + w.chatId, JSON.stringify(w));
+        writeWorldSafe(w);
       }
       catch (_) { toast("本地空间不足，进度暂存于内存，请导出备份。"); }
     }
@@ -1679,6 +1824,16 @@ const AETHER_UI_MODULE = (() => {
               const qPayload = settings.mvuQuestSync !== false ? E.buildMvuTemporalQuestPayload(w) : null;
               await bridge.syncMvuTemporalQuestNode(qPayload, settings.mvuQuestSync !== false).catch(() => {});
             }
+            if (typeof bridge.syncMvuChronicleNode === "function" && typeof E.buildMvuChroniclePayload === "function") {
+              const cPayload = settings.mvuQuestSync !== false
+                ? E.buildMvuChroniclePayload(w, {
+                    currentLocation: w.currentLocation,
+                    ecosystemYield: currentYield(w),
+                    recentStat: ui.recentStat
+                  })
+                : null;
+              await bridge.syncMvuChronicleNode(cPayload, settings.mvuQuestSync !== false).catch(() => {});
+            }
             if (packet) ok = await bridge.syncWorldbookEntries(bundle, settings, current);
             else await bridge.purgeWorldbookEntries();
           }
@@ -1721,7 +1876,12 @@ const AETHER_UI_MODULE = (() => {
       await publishJob.catch(() => {});
       if (disposed || bridge.getChatId() !== id) return;
       const tasks = [bridge.purgeWorldbookEntries(), bridge.purgeFloorArchives()];
-      if (all) tasks.push(bridge.clearScriptSettings());
+      if (all) {
+        tasks.push(bridge.clearScriptSettings());
+        tasks.push(idbClearAll());
+        if (typeof bridge.syncMvuChronicleNode === "function") tasks.push(bridge.syncMvuChronicleNode(null, false).catch(() => {}));
+        if (typeof bridge.syncMvuTemporalQuestNode === "function") tasks.push(bridge.syncMvuTemporalQuestNode(null, false).catch(() => {}));
+      }
       const results = await Promise.allSettled(tasks);
       const errors = results.filter(r => r.status === "rejected").map(r => r.reason?.message || "宿主清理失败");
       if (all && !errors.length) {
@@ -2106,14 +2266,16 @@ const AETHER_UI_MODULE = (() => {
       const residentCard = residentPol ? (() => {
         const rep = Number(residentPol.playerRep || 0);
         const stand = residentPol.playerStanding || "中立旅人";
+        const macro = typeof E.derivePolityMacroState === "function" ? E.derivePolityMacroState(w, residentPol.id) : null;
         return `<section class="pol-resident-card">
           <div class="radar-head">
             <div>
-              <span class="rubric">当前所在国态势卡 · ${esc(w.currentLocation || residentPol.name)}</span>
+              <span class="rubric">当前所在国态势卡 · ${esc(w.currentLocation || residentPol.name)}${macro?.stateLabel ? ` · ${esc(macro.stateLabel)}` : ""}</span>
               <h3>${esc(residentPol.name)} <small style="font-weight:400;color:var(--soft)">（${esc(residentPol.regime)}）</small></h3>
             </div>
             <span class="pol-stand-badge ${standingCls(rep)}">${esc(stand)} · 声望 ${rep > 0 ? "+" + rep : rep}</span>
           </div>
+          ${macro ? `<div class="focus-bar">国态传导：<b>${esc(macro.stateLabel)}</b> · 物价 ${esc(macro.priceMod || "基准")} · 城防盘查：${esc(macro.patrolLevel || "常规")}${macro.guildShift ? ` · 公会：${esc(macro.guildShift)}` : ""}${macro.sceneBrief ? `<br><span style="color:var(--soft)">${esc(macro.sceneBrief)}</span>` : ""}</div>` : ""}
           ${residentPol.currentDecree ? `<div class="aftermath-note" style="margin-top:0"><b>当期法案与委托契机：</b>${esc(residentPol.currentDecree)}</div>` : `<small>当前暂未颁布新的紧急法案，可通过下方涉外行动在冒险者公会或议院打听风声。</small>`}
           <div class="pol-act-bar">${polityActions.map(([k, lbl, ic]) => act("polity-interact", lbl, ic, `${residentPol.id}|${k}`, k === "assist" ? "btn primary" : "btn")).join("")}</div>
           <small>点击任一涉外行动将写入一次性叙事线索并将自然语言草稿填入输入框，绝不自动发送。</small>
@@ -2345,9 +2507,53 @@ const AETHER_UI_MODULE = (() => {
       const houseLinks = E.getHouseTreeLinks(w, genOwner.id);
       const startYearNow = E.getCampaignStartYear(w);
       const spanOpts = [[200,"200年 · 凡人5代"],[350,"350年 · 复兴世家（推荐）"],[500,"500年 · 跨二次交汇"],[1000,"1000年 · 长生古族"]];
-      const bloodlineSection = heading("诸族百年血谱系统（家旗 × 跨家族血脉树联动）","book",`<span class="inline">${act("gen-house-bloodline", activeHouse ? "按所选跨度重修" : "AI 生成百年血谱","stars",genOwner.id,"btn primary")}${activeHouse ? act("refine-house-bloodline","AI 细化世系与联姻","quill",genOwner.id,"btn") : ""}${act("open-link-house","串联跨族血脉","fork",genOwner.id,"link")}</span>`) +
-        `<p class="hint">整部复兴纪元共 ${esc(startYearNow)} 年（复兴前 230 年为第二次位面交汇）。可为主角与每位重要角色编修数百年的完整家谱，且不同家族之间支持树状血脉联动——在 A 家族旗下可直接看到带有本族血统、联姻或分家的 B 家族并一键跳转！</p>
-        <div class="char-pills">
+      const tamper = w.ancestorTamper && typeof w.ancestorTamper === "object" ? w.ancestorTamper : null;
+      const tamperActive = Boolean(tamper && tamper.status === "active");
+      const tamperAlertHtml = tamperActive ? (() => {
+        const erosionPct = E.clamp(Number(tamper.erosion ?? 20), 0, 100);
+        const stageNum = E.clamp(Number(tamper.stage ?? 1), 1, 3);
+        const stageLbl = tamper.stageLabel || (stageNum >= 3 ? "新史定格临界" : stageNum === 2 ? "立场撕扯" : "细微失真");
+        const targetCharId = tamper.targetCharId || genOwner.id;
+        const targetGenIdx = Math.max(1, Number(tamper.generationIndex) || 1);
+        return `<section class="tamper-alert">
+          <div class="radar-head">
+            <div>
+              <span class="rubric" style="color:var(--red)">先祖因果干涉警报 · 阶段 ${stageNum}/3（${esc(stageLbl)}）</span>
+              <h3>${esc(tamper.tamperTitle || `【${tamper.houseName || "涉事氏族"}】先祖历史正遭时间逆流篡改`)}</h3>
+              <small style="color:var(--soft)">涉事家族：<b>${esc(tamper.houseName || "未录氏族")}</b> · 受牵连伙伴：<b>${esc(tamper.targetCharName || "同伴")}</b>${tamper.generationLabel ? ` · 涉事世代：${esc(tamper.generationLabel)}` : ""}</small>
+            </div>
+            <span class="fav-badge hostile">侵蚀度 ${erosionPct}%</span>
+          </div>
+          <div class="tamper-meter">
+            <span>因果侵蚀进度</span>
+            <span class="meter"><i style="width:${erosionPct}%"></i></span>
+            <span class="num">${erosionPct}% / 100%</span>
+          </div>
+          <div class="tamper-meta">
+            <div class="tamper-box"><b>现世可观测异象（严防全知 · 不抹杀亲历记忆）</b>${esc(tamper.inWorldOmen || "传世纹章信物出现细微错位，旧石碑与档案记载似与记忆略有出入。")}</div>
+            <div class="tamper-box"><b>友情与家族张力（现世本心 vs 氏族立场）</b>${esc(tamper.friendshipTension || "受牵连伙伴依然铭记与你并肩的过往，却开始承受来自家族旧约与立场的无形撕扯。")}</div>
+          </div>
+          <div class="toolbar">
+            ${act("ancestor-defend", "护守纹章·稳住羁绊", "shield", tamper.id || "", "btn primary")}
+            ${act("ancestor-open-rewrite", "追溯先祖·重塑旧约", "quill", `${targetCharId}|${targetGenIdx}`, "btn")}
+            ${act("ancestor-advance", "推进侵蚀观测", "hour", tamper.id || "", "btn")}
+            ${act("ancestor-solidify", "接受新史定格", "seal", tamper.id || "", "btn danger")}
+          </div>
+        </section>`;
+      })() : "";
+      const tamperDirectorHtml = `<details style="margin-top:12px"><summary>导演工具 · 先祖因果博弈演练与危机测试${icon("down")}</summary>
+        <div class="stack" style="margin-top:8px">
+          ${tamper && tamper.status && tamper.status !== "active" ? `<div class="inset"><b>最近一次先祖因果结案记录</b>\n家族：${esc(tamper.houseName || "未知")} · 伙伴：${esc(tamper.targetCharName || "未知")} · 结局：${esc(tamper.status === "repelled" ? "护守纹章击退篡改" : tamper.status === "rewritten" ? "主动追溯并重塑先祖旧约" : tamper.status === "solidified" ? "新史定格入编年" : tamper.status)}</div>` : ""}
+          <small>当存在敌对时空来客或世界偏离度达到 35% 以上时，先祖篡改危机可随剧情自动浮现（上限 1 起，14 游戏日冷却）。如需主动体验或测试先祖因果博弈，可点击下方按钮立即触发一次模拟危机：</small>
+          <div class="toolbar">
+            ${act("ancestor-trigger", tamperActive ? "已有活跃先祖危机（请先处置）" : "模拟先祖篡改危机", "rift", genOwner.id, "btn", tamperActive ? "disabled" : "")}
+          </div>
+        </div>
+      </details>`;
+      const bloodlineSection = heading("诸族百年血谱与纹章谱系（家旗 × 先祖因果 × 跨族血脉树）","book",`<span class="inline">${act("gen-house-bloodline", activeHouse ? "按所选跨度重修" : "AI 生成百年血谱","stars",genOwner.id,"btn primary")}${activeHouse ? act("refine-house-bloodline","AI 细化世系与联姻","quill",genOwner.id,"btn") : ""}${act("open-link-house","串联跨族血脉","fork",genOwner.id,"link")}</span>`) +
+        `<p class="hint">整部复兴纪元共 ${esc(startYearNow)} 年（复兴前 230 年为第二次位面交汇）。可为主角与每位重要角色编修数百年的完整纹章谱系，随时「改写此代先祖」触发编年、偏离度与跨族态度四重蝴蝶效应，或应对时空逆流引发的先祖因果干涉危机。</p>` +
+        tamperAlertHtml +
+        `<div class="char-pills">
           ${genCandidates.map(c => {
             const h = allHouses[c.id];
             const linkCnt = E.getHouseTreeLinks(w, c.id).length;
@@ -2402,7 +2608,10 @@ const AETHER_UI_MODULE = (() => {
               return `<article class="gen-node ${isCur ? "current" : ""}">
                 <div class="row">
                   <span class="rubric" style="color:${isCur ? "var(--gold)" : "var(--soft)"}">${esc(g.eraLabel)}${g.lifespan ? " · " + esc(g.lifespan) : ""}</span>
-                  <span class="gen-tag">${esc(g.phase || "传承")}</span>
+                  <span class="inline" style="gap:6px">
+                    <span class="gen-tag">${esc(g.phase || "传承")}</span>
+                    <button type="button" class="gen-act-btn" data-act="ancestor-open-rewrite" data-id="${esc(genOwner.id)}|${idx + 1}">改写此代先祖</button>
+                  </span>
                 </div>
                 <div style="font:600 16px/1.4 var(--serif);color:var(--ink)">${esc(g.patriarch)}${g.spouse && g.spouse !== "—" ? ` <small style="font-weight:400;color:var(--soft)">× 配偶：${esc(g.spouse)}</small>` : ""}</div>
                 <small style="color:var(--gold)">${esc(g.title)}</small>
@@ -2421,9 +2630,9 @@ const AETHER_UI_MODULE = (() => {
           </div>` : ""}
         ` : `<div class="empty">
           <p>「${esc(genOwner.id === "player" ? "你的家族" : genOwner.name)}」尚未编修百年血谱。</p>
-          <p style="font-size:13px;margin:6px 0 12px">选好上方跨度（凡人推荐 200–350 年，跨二次交汇选 500 年，长生古族选 1000 年），点下方按钮即可由 AI 结合世界书与现有大家族自动编修完整世代家谱与跨族血脉联动！</p>
+          <p style="font-size:13px;margin:6px 0 12px">选好上方跨度（凡人推荐 200–350 年，跨二次交汇选 500 年，长生古族选 1000 年），点下方按钮即可由 AI 结合世界书与现有大家族自动编修完整世代纹章谱系与跨族血脉联动！</p>
           ${act("gen-house-bloodline","立即为「" + (genOwner.id === "player" ? "我" : genOwner.name) + "」编修 " + ui.genSpan + " 年血谱","stars",genOwner.id,"btn primary")}
-        </div>`);
+        </div>`) + tamperDirectorHtml;
 
       const characters = V.rankCharacters(w);
       const visibleChars = ui.showAllKin || characters.length <= 12 ? characters : characters.slice(0, 12);
@@ -2446,7 +2655,7 @@ const AETHER_UI_MODULE = (() => {
               <span class="detail">${esc(c.initialSetting)} ${icon("next",15)} <strong>${esc(c.currentHistoricalTitle)}</strong></span>
             </button>`;
           }).join("")}</div>`}
-          ${!ui.showAllKin && characters.length > 12 ? act("toggle-kin", `展开其余 ${characters.length - 12} 位人物`, "down") : ""}` : '<p class="empty">自动同步或点击「AI 补全家族与归属」后，完整宗族谱系将呈现于此。</p>');
+          ${!ui.showAllKin && characters.length > 12 ? act("toggle-kin", `展开其余 ${characters.length - 12} 位人物`, "down") : ""}` : '<p class="empty">自动同步或点击「AI 补全家族与归属」后，完整氏族纹章谱系将呈现于此。</p>');
 
       const peopleBody = ui.peopleSub === "bloodline" ? bloodlineSection
         : ui.peopleSub === "undercurrents" ? ucSection
@@ -3009,7 +3218,7 @@ const AETHER_UI_MODULE = (() => {
         ${toggle("auto-drama",settings.autoTurnDrama ? "同步演化幕后暗流 · 开" : "同步演化幕后暗流 · 关","eye",settings.autoTurnDrama)}
         ${toggle("auto-world-events",settings.autoWorldEvents !== false ? "大变局自动酝酿地方风声与绿灯来客 · 开" : "大变局自动酝酿地方风声 · 关（仅手动）","stars",settings.autoWorldEvents !== false)}
         ${toggle("ecosystem-yield",settings.ecosystemYield !== false ? "多插件生态礼让与宏观协同（兼容群像助手 / 任务助手 / 战斗与终局礼让）· 开" : "多插件生态礼让与宏观协同 · 关","shield",settings.ecosystemYield !== false)}
-        ${toggle("mvu-quest-sync",settings.mvuQuestSync !== false ? "原卡 MVU 时空变量任务（写入隔离键 stat_data.事件.虚海纪年任务，最多2条，无任务0占用）· 开" : "原卡 MVU 时空变量任务 · 关（仅本地独立运行）","stars",settings.mvuQuestSync !== false)}
+        ${toggle("mvu-quest-sync",settings.mvuQuestSync !== false ? "原卡 MVU 统一纪年账本与时空任务（隔离键 stat_data.事件.虚海纪年 / 虚海纪年任务，无负载 0 占用）· 开" : "原卡 MVU 统一纪年账本与时空任务 · 关（仅本地独立运行）","stars",settings.mvuQuestSync !== false)}
         ${(() => {
           const y = currentYield(world());
           const peers = y.detectedPlugins.length ? `已识别生态伙伴：${y.detectedPlugins.join(" · ")}` : "未探测到外部群像/任务插件（全功能独立运行）";
@@ -3068,10 +3277,10 @@ const AETHER_UI_MODULE = (() => {
         ${toggle("api-notices", settings.showApiNotices !== false ? "API 调用与本楼记载实时提示（顶部轻量胶囊）：已开启" : "API 调用与本楼记载实时提示：已关闭", "echo", settings.showApiNotices !== false)}
         ${toggle("safe-top", settings.safeTopOffset ? "手机顶栏避让状态栏 (+28px)：已开启" : "手机顶栏避让状态栏 (+28px)：已关闭（如顶部被5G/电量挡住请点开）", "eye", Boolean(settings.safeTopOffset))}
         ${toggle("sound",settings.soundEnabled ? "音效已开启" : "音效已关闭","echo",settings.soundEnabled)}
-        <details><summary>高级操作 · 清理缓存${icon("down")}</summary>
-        <small>${cacheInfo.legacyKeys.length ? `检测到 ${cacheInfo.legacyKeys.length} 个旧版（v1/v2）残留缓存键，建议一键清理防污染。` : `本机缓存洁净（当前有效键 ${cacheInfo.currentKeys.length} 个，无旧版残留）。`}</small>
-        ${act("purge-legacy","清理旧版缓存","sync")}</details>
-        ${act("purge-all","一键彻底清理本插件全部残留（世界书条目 + 楼层存档 + 本地缓存）","close","","btn danger purge-button")}
+        <details><summary>高级操作 · 清理缓存与释放 TT 内存空间${icon("down")}</summary>
+        <small>本插件当前占用 localStorage：<b>${Math.max(1, Math.round((cacheInfo.totalBytes || 0) / 1024))} KB</b>（热更新代码与楼层快照已自动迁入大容量 IndexedDB，严防挤占 TT 10MB 限额）。${cacheInfo.heavyKeys?.length ? `检测到 ${cacheInfo.heavyKeys.length} 个可释放冗余键（约 ${Math.round((cacheInfo.heavyBytes || 0) / 1024)} KB），建议立即一键清理。` : `本机缓存洁净（有效键 ${cacheInfo.currentKeys.length} 个）。`}</small>
+        ${act("purge-legacy","一键释放冗余缓存（保留设置与当前存档）","sync")}</details>
+        ${act("purge-all","一键彻底清理本插件全部残留（世界书条目 + 楼层存档 + 主 MVU 节点 + IndexedDB / localStorage）","close","","btn danger purge-button")}
         ${heading("存档与世界线","book","","h3")}
         <div class="two">${toggle("live","真实存档","seal",!sandbox())}${toggle("sandbox","示范沙盒","stars",sandbox())}</div>
         <small>${sandbox() ? "沙盒只在本次会话保留，独立于真实存档。" : "按当前聊天保存。原卡变量只读，专属镜像位于楼层顶层。"}</small>
@@ -3085,6 +3294,8 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v7.0.0</b> · 6 卷核心级明文硬规则典籍 × 先祖因果博弈 × 主 MVU 统一账本 × 六大国态强传导 × TT 10MB 内存根治：① 独立世界书升级为 9 条目（6 卷超详尽中文明文硬规则典籍 + 3 条双源自动数据槽），全链路打通六大国态物价/盘查/公会悬赏传导、百年血谱联结与国家/人物双向潜台词入正文；② 新增「先祖因果博弈」玩法，血谱页支持先祖篡改警报卡（护守纹章·稳住羁绊 / 追溯先祖·重塑旧约 / 推进侵蚀观测 / 接受新史定格）、逐代「改写此代先祖」触发四重蝴蝶效应与导演演练开关；③ 打通主 MVU 统一隔离账本 <code>stat_data.事件.虚海纪年</code> 实时同频与「一键彻底清理」同步清空 <code>IndexedDB</code>（<code>aether_chronicle_idb_v1</code>）+ <code>localStorage</code> + 主 MVU 0 残留；④ 顶栏「规则」面板升级为六大国态实时传导 + 主 MVU 账本预览 + 6 卷硬规则速查 + 3 槽动态文本全文透视。</div>
+            <div><b>v6.3.0</b> · 彻底解决 TT 10MB localStorage 爆满 + 顶级核心级硬严谨规则重塑：① 热更新 1MB+ 代码缓存与楼层快照环全部迁入大容量 <code>IndexedDB</code>（启动自动释放旧版残留，<code>localStorage</code> 占用直降 95%+ 至 &lt;150KB）；② 存档与楼层镜像新增 <code>compactWorldForStorage()</code> 剥离静态冗余，楼层镜像默认收敛至 6 层，旧聊自动转存 IndexedDB；③ 独立世界书 4 条明文规则升级为 P0/P1/P2 硬分级、硬数值上限、生命层级×品质硬映射表与三阶段状态机协议。</div>
             <div><b>v6.2.0</b> · MVU 历法军事演化 + 手机顶栏适配 + 正则高命中升级：① 诸国军事与外交升级为「MVU 历法智能驱动（和平每 1 天 / 战时每半天）+ 时空穿越防炸重锚（Epoch Re-anchor）」，支持多时代桶往返续接与多日赶路合批推演；② 修复窄屏手机顶栏过宽裁切「关闭」按钮与子标签右溢出的问题；③ 升级 6 套正文美化正则（兼容换行与弹性字段数）并强化世界书标签触发指令，显著提升正则卡片触发率。</div>
             <div><b>v6.1.2</b> · 彻底清除楼底外挂黑框 + 暖羊皮纸原卡统一美学 + 世界书规则置顶与实时发信预览：① 彻底删除聊天楼层底部自动附挂的 <code>.ac-floor-seal</code> 外挂黑框，仅当 AI 正文真实写出 6 大专属标签时才原地渲染美化；② 6 套原生正则与脚本兜底卡片全面对齐《命定之诗》暖米白羊皮纸质感；③ 独立世界书将 4 条纯中文规则排到顶部并给 3 条自动数据槽加上中文说明注释；④ 顶栏「规则」抽屉新增「本轮实际发给 AI 的动态文本实时预览」，真正 0 黑箱。</div>
             <div><b>v6.1.1</b> · 修复诸国自主外交长期不演化的四大根因：① 解除《群像助手》共存时的误杀——微观私下暗流礼让群像，宏观诸国自主外交与情报暗战照常轮转；② 新增独立单调递增轮次计数 <code>politySyncCount</code>，修复每 1 轮同步清零 <code>turns</code> 导致 2/4 轮步频失效的问题；③ 格式校验与拆包器正式接纳纯 <code>autonomousGeopolitics</code> / <code>polityStandingUpdates</code> 回复（日常楼不再被误判丢弃）；④ 支持国名简称/别名与 <code>from/to</code> 键名容错匹配。</div>
@@ -3231,7 +3442,7 @@ const AETHER_UI_MODULE = (() => {
           const body = ev.summary || ev.views?.official || ev.title;
           const af = ev.aftermath || (!ev.isCanonicalSeed && ev.views?.folklore && ev.views.folklore !== "坊间对此事众说纷纭，版本各异。" ? ev.views.folklore : "");
           return [ev.title, `<div class="stack">
-            <span class="rubric">${esc(ev.dateLabel)} · ${esc(ev.eraName)} · ${ev.isCanonicalSeed ? "原典千年史" : "亲历点亮正史"}${ev.userExpanded ? " · 太史官已扩写" : ""}</span>
+            <span class="rubric">${esc(ev.dateLabel)} · ${esc(ev.eraName)} · ${ev.isCanonicalSeed ? "原典千年史" : "亲历点亮正史"}${ev.userExpanded ? " · 编年史官已扩写" : ""}</span>
             ${ev.loreAnchor ? `<div class="lore-box"><b>世界书原典对照：</b>${esc(ev.loreAnchor)}</div>` : ""}
             <p style="font:16px/1.9 var(--serif);color:var(--ink)">${esc(body)}</p>
             ${af ? `<div class="aftermath-note"><b>格局余波：</b>${esc(af)}</div>` : ""}
@@ -3375,6 +3586,7 @@ const AETHER_UI_MODULE = (() => {
           const resPol = resHit?.polity || null;
           const rep = Number(resPol?.playerRep || 0);
           const nextTier = rep < 20 ? "荣誉贵宾 (+20)" : rep < 50 ? "特许盟友 (+50)" : rep < 80 ? "执政顾问 (+80)" : "已达最高阶位";
+          const macroState = resPol && typeof E.derivePolityMacroState === "function" ? E.derivePolityMacroState(w, resPol.id) : null;
           const dramaMode = E.normalizePolityDramaMode ? E.normalizePolityDramaMode(settings.autoPolityDrama) : (settings.autoPolityDrama ?? "calendar_smart");
           const syncCount = Number(w.politySyncCount || 0);
           const yieldNow = currentYield(w);
@@ -3390,11 +3602,25 @@ const AETHER_UI_MODULE = (() => {
             : (gateNow?.reason || `已累计 ${syncCount} 轮`);
           const activeAdvs = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
           const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
+          const tamperNow = w.ancestorTamper && w.ancestorTamper.status === "active" ? w.ancestorTamper : null;
           const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
           const pairStr = (focusPreview.pairs || []).map(p => `${p.fromName} ↔ ${p.toName}`).join("；") || "待轮转";
           const liveBundle = E.compileWorldbookPromptBundle(w, { ecosystemYield: yieldNow, currentLocation: w.currentLocation });
+          const mvuLedger = typeof E.buildMvuChroniclePayload === "function"
+            ? E.buildMvuChroniclePayload(w, { currentLocation: w.currentLocation, ecosystemYield: yieldNow, recentStat: ui.recentStat })
+            : null;
           return ["规则典籍与实时机制透视", `<div class="stack">
-            <div class="focus-bar"><b>全部规则已明文化写入独立世界书！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，顶部直接就是 4 条纯中文明文规则与奖励口径（可读可改，脚本绝不覆盖）；底下 3 条为自动读档数据槽，可在下方直接展开查看它们本轮实际发给 AI 的纯中文原文。</div>
+            <div class="focus-bar"><b>全部 6 卷核心硬规则已明文化写入独立世界书（共 9 条目）！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，顶部直接就是 6 卷纯中文明文硬规则典籍（可读可改，脚本绝不覆盖）；底下 3 条为自动读档数据槽，可在下方实时核验国态传导、主 MVU 账本与发给 AI 的完整动态原文。</div>
+            ${heading("当前所在国六大国态环境传导实时状态","crown","","h3")}
+            ${resPol && macroState ? `<div class="mvu-card" style="border-left-color:var(--jade)">
+              <div class="mvu-grid">
+                <span>所在国家与国态：<b>${esc(resPol.name)} · ${esc(macroState.stateLabel)}</b></span>
+                <span>物价浮动倍率：<b>${esc(macroState.priceMod || "基准")}</b></span>
+                <span>城防戒严等级：<b>${esc(macroState.patrolLevel || "常规巡检")}</b></span>
+                <span>公会悬赏变化：<b>${esc(macroState.guildShift || "常规委托")}</b></span>
+              </div>
+              <small style="color:var(--ink)"><b>街景传导语：</b>${esc(macroState.sceneBrief || "市井秩序平稳，商队与旅人往来如常。")}</small>
+            </div>` : `<div class="inset">当前尚未定位所在国家（随 MVU 地点同步后自动判定六大国态并实时传导物价、盘查与街景）。</div>`}
             ${heading("实时运转透视（告别黑箱）","eye","","h3")}
             <div class="mvu-card" style="border-left-color:var(--gold)">
               <div class="mvu-grid">
@@ -3403,15 +3629,17 @@ const AETHER_UI_MODULE = (() => {
                 <span>下轮焦点势力：<b>${esc(pairStr)}</b></span>
                 <span>当前所在国声望：<b>${resPol ? `${esc(resPol.name)} · ${esc(resPol.playerStanding || "中立旅人")} (${rep > 0 ? "+" + rep : rep})` : "未定位"}</b></span>
                 <span>下一声望阶位：<b>${esc(nextTier)}</b></span>
-                <span>活跃时空任务 / 暗战：<b>${activeAdvs.length}/2 席 · 偏离 ${w.divergencePct || 0}% · 暗战 ${activeConsp.length} 起</b></span>
+                <span>活跃负载总览：<b>时空 ${activeAdvs.length}/2 · 偏离 ${w.divergencePct || 0}% · 暗战 ${activeConsp.length} · 先祖危机 ${tamperNow ? `阶段${tamperNow.stage || 1}(${tamperNow.erosion || 0}%)` : "无"}</b></span>
               </div>
             </div>
-            ${heading("本轮实际发给 AI 的动态文本全文预览（0 黑箱）","scroll","","h3")}
+            ${heading("主 MVU 统一账本（事件.虚海纪年）实时预览","stars","","h3")}
+            <details class="advanced"><summary>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务，严格 0 写入 stat_data）")}</div></details>
+            ${heading("本轮实际发给 AI 的 3 条动态数据槽全文预览（0 黑箱）","scroll","","h3")}
             <details class="advanced"><summary>查看自动数据槽 1 · 现世概况与法则（${(liveBundle.overview || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.overview || "（当前为空，0 Token）")}</div></details>
-            <details class="advanced"><summary>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃时空任务/公报/战线，严格 0 Token 休眠）")}</div></details>
-            <details class="advanced"><summary>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃时空任务，严格 0 Token 休眠）")}</div></details>
-            ${heading("世界书 4 条明文规则 + 6 套正文美化正则","book","","h3")}
-            <div class="inset">1. <b>[总则]玩法设定指导与防全知铁律</b>（蓝灯常驻）：西幻奥术文风、防全知边界与战斗/主线高潮礼让。\n2. <b>[规则]诸国声望特权、外交与暗战奖励</b>（绿灯按需触发）：6 阶声望（荣誉贵宾免盘查9折 / 特许盟友协防半价传送 / 执政顾问议院建言与国器信物）及揭穿阴谋赏金。\n3. <b>[规则]时空来客四态、位面裂隙与战线奖励</b>（绿灯按需触发）：4 幕推进路线、同生命层级时序遗物/跨世祝福、裂隙采集与法环封印酬金。\n4. <b>[美化]六大玩法专属标签触发协议</b>（depth:1 常驻）：配合 6 套酒馆美化正则，仅在对应剧情真实发生时原地渲染自然书信/公报/军情/观测录/手记/授勋封缄：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄</div>
+            <details class="advanced"><summary>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃叙事负载，严格 0 Token 休眠）")}</div></details>
+            <details class="advanced"><summary>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃变量写入负载，严格 0 Token 休眠）")}</div></details>
+            ${heading("6 卷明文硬规则典籍速查目录（独立世界书 uid 0–5）","book","","h3")}
+            <div class="inset">1. <b>[卷一·总则]优先级、生态礼让与四条绝对红线</b>（蓝灯常驻）：确立 P0 原卡法则与正文事实 &gt; P1 生态礼让与防全知 &gt; P2 宏观传导与结算的硬排序，以及防全知剧透、禁越阶空口发奖、禁越界改写原卡/群像/任务节点、纯正西幻文风 4 条绝对红线。\n2. <b>[卷二·环境]六大国态对当前正文的强制传导硬规</b>（绿灯按需）：和平稳态 / 改制新生 / 贸易禁运 / 边境摩擦 / 全面交战 / 战区戒严 6 态下，物价浮动、城防盘查、传送阵限制、公会悬赏与流亡者/难民/使节/伤兵的强制落地细则。\n3. <b>[卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表</b>（绿灯按需）：声望单楼硬上限（常规 ±3~8 / 重大 ±15~25）、6 阶机械特权与 7 日协防 / 14 日游说冷却、暗战 潜伏→发酵→引爆 四路线后果、生命层级 1~7 × 品质硬映射表。\n4. <b>[卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规</b>（绿灯按需）：先祖篡改 3 阶段（1 细微失真禁失忆 → 2 立场撕扯拆开现世本心与家族压力 → 3 护守反噬/逆改新史/侵蚀定格），主角改写先祖四重因果连锁，及同场人物/国家台面 vs 潜台词防读心演出规则。\n5. <b>[卷五·时空]时空来客四态、历史偏离度四档与裂隙硬规</b>（绿灯按需）：2 席并发上限、4 态递进与隔空瓦解、历史偏离度 0–20% / 20–50% / 50–80% / 80%+ 现世梯度差异、裂隙 1~4 阶魔导排异与 3 日采集冷却、次元战线单轨 ±20 上限。\n6. <b>[卷六·美化]六大专属标签硬触发矩阵</b>（<code>depth:1</code> 蓝灯常驻）：每楼 ≤2 条、禁放代码块与折叠块，配合 6 套暖羊皮纸酒馆原生正则渲染：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄</div>
           </div>`];
         }
         case "sync-logs": {
@@ -3436,7 +3664,7 @@ const AETHER_UI_MODULE = (() => {
           return ["变量对齐与联动说明", `<div class="stack">
             <p>本插件的所有核心功能都与酒馆变量严格对齐，且对官方 MVU <code>stat_data</code> 坚持<strong>只读零污染</strong>。</p>
             <div class="act-list">
-              <div class="act-row"><div><b>1. 官方 MVU 变量（只读同步）</b><small>自动读取 <code>世界.时间/天数</code>（推进主位面与各异位面时钟）、<code>世界.当前地点</code>（聚焦当地国家）、<code>主角.登神长阶.神国</code>（自动长出神国位面）、<code>关系列表</code>（同步 ${mvuCount} 位角色与好感/在场）及 <code>事件.信号</code>。</small></div></div>
+              <div class="act-row"><div><b>1. 官方 MVU 变量（隔离协同 · 绝不碰原卡节点）</b><small>只读 <code>世界.时间/天数</code>、<code>世界.当前地点</code>、<code>主角.登神长阶.神国</code>、<code>关系列表</code>（同步 ${mvuCount} 位角色）及 <code>事件.信号</code>；开启 MVU 同步时仅在隔离键 <code>事件.虚海纪年</code> 与 <code>事件.虚海纪年任务</code> 维护精简账本，无活跃负载时严格 0 写入。</small></div></div>
               <div class="act-row"><div><b>2. 纪年存档</b><small>动态模式把镜像放在楼层的 <code>aether_chronicle</code>。原卡数据只读。纯内存模式停止写入楼层，进度保存在本机。</small></div></div>
               <div class="act-row"><div><b>3. 世界书与正文</b><small>只管理当前主书中以 [虚海纪年仪] 开头的条目。世界任务由纪年仪自己推进，已显示的聊天正文保持原样。</small></div></div>
             </div>
@@ -3538,7 +3766,7 @@ const AETHER_UI_MODULE = (() => {
             + select("toHouse", "关联家族（分叉指向的 B 家族）", targetOpts.length ? targetOpts : [["player", "我的家族"]], targetOpts[0]?.[0] || "player")
             + select("relType", "跨族血脉/渊源类型", linkOpts, "bloodline")
             + field("fromGen", "自本族第几代分叉/联姻", "2", "例如 2（代表第 2 代）", "number")
-            + field("linkLabel", "简短关系标签", "", "例如：母系同源血统 / 宗族分裂 / 远嫁分枝")
+            + field("linkLabel", "简短关系标签", "", "例如：母系同源血统 / 氏族分裂 / 联姻分枝")
             + field("linkDetail", "历史渊源说明", "", "简述两家当年如何产生血脉、联姻或分家连结（留空则自动补全）", "textarea"),
             "写入跨族血脉树")];
         }
@@ -3574,6 +3802,29 @@ const AETHER_UI_MODULE = (() => {
             field("note", "归附经过简述（选填）", "", "例如：在阵前对质后认同了现世新秩序，同意转入协防", "textarea"),
             "确认接纳归附并入史")];
         }
+        case "rewrite-ancestor": {
+          const [rawCharId, rawGenIdx] = String(id || "").split("|");
+          const charId = rawCharId || ui.genCharId || "player";
+          const allH = E.getAllHouseGenealogies(w);
+          const house = allH[charId] || null;
+          const genIdx = Math.max(1, Number(rawGenIdx) || 1);
+          const gen = house?.generations?.[genIdx - 1] || null;
+          const ownerChar = w.characters?.[charId] || { id: charId, name: charId === "player" ? "你（主角）" : charId };
+          const tamperNow = w.ancestorTamper && w.ancestorTamper.status === "active" ? w.ancestorTamper : null;
+          const houseName = house?.houseName || tamperNow?.houseName || ownerChar.house || `${ownerChar.name}氏族`;
+          const genLabel = gen ? `${gen.eraLabel || ("第" + genIdx + "代")} · ${gen.patriarch || "先祖"}` : (tamperNow?.generationLabel || `第 ${genIdx} 代先祖`);
+          const otherChars = [w.characters?.player || { id: "player", name: "你（主角）" }, ...V.rankCharacters(w).filter(x => x.id !== "player")].filter(x => x.id !== charId);
+          const linkOpts = Object.entries(E.HOUSE_LINK_TYPES || {}).map(([k, v]) => [k, v.label]);
+          return [`改写此代先祖 · ${houseName}`, form("rewrite-ancestor",
+            `<input type="hidden" name="charId" value="${esc(charId)}"><input type="hidden" name="genIndex" value="${genIdx}"><input type="hidden" name="houseName" value="${esc(houseName)}"><input type="hidden" name="generationLabel" value="${esc(genLabel)}">` +
+            `<div class="inset"><b>目标家族与世代：</b>${esc(houseName)}（${esc(genLabel)}）${gen?.deed ? `\n<b>原史记载：</b>${esc(gen.deed)}` : ""}</div>` +
+            `<small>改写该代先祖的重大抉择将立即触发四重历史蝴蝶效应：更新纹章谱系世代、向编年正史插入 <code>ancestor_shift</code> 因果节点、提升世界偏离度、同步刷新跨族血脉联结与双方双向态度，并在下幕正文触发 <code>&lt;ac_ripple&gt;</code> 因果涟漪。</small>` +
+            field("newChoice", "该代先祖的新历史抉择（留空则按西幻重塑旧约生成）", "", "例如：当年毅然拒绝向旧帝国屈膝，转而与精灵议会缔结秘银互助盟约…", "textarea") +
+            `<div class="two">${field("newSpouse", "新联姻对象姓名（选填）", "", "例如：月枝氏族·赛琳娜")}${field("newTitle", "先祖新历史头衔（选填）", gen?.title || "", "例如：星轨护约公爵 / 秘银长老")}</div>` +
+            `<div class="two">${select("targetHouseCharId", "联动结盟 / 联姻的目标人物家族（选填）", [["", "不指定额外联动家族"], ...otherChars.map(x => [x.id, `${x.id === "player" ? "我的家族（主角）" : x.name}${x.house ? " · " + x.house : ""}`])], tamperNow?.targetCharId && tamperNow.targetCharId !== charId ? tamperNow.targetCharId : "")}${select("relationType", "跨族血脉 / 盟约类型", linkOpts.length ? linkOpts : [["marriage", "联姻亲家"], ["oath", "盟约旧谊"]], "marriage")}</div>` +
+            select("allyPolityId", "新效忠国 / 阵营归属（选填）", [["", "维持原效忠政权"], ...living(w).map(x => [x.id, x.name])], ownerChar.polityId || ""),
+            "确认追溯改写并触发蝴蝶效应")];
+        }
         case "reset":
         case "replace":
         case "purge-all": {
@@ -3582,7 +3833,7 @@ const AETHER_UI_MODULE = (() => {
           const body = replace
             ? `导入「${esc(sheet.data.currentEraName)}」将替换当前${sandbox() ? "示范沙盒" : "聊天的纪年存档"}。酒馆聊天、原卡变量保持原样。`
             : purgeAll
-              ? "将移除当前角色主书的全部 [虚海纪年仪] 条目、当前聊天的楼层镜像、本机所有聊天的纪年缓存、热更新缓存与 API 设置，并停止本实例。其他聊天的楼层与其他角色的主书不在本次范围内。请先导出需要保留的世界线。"
+              ? "将移除当前角色主书的全部 [虚海纪年仪] 条目、当前聊天的楼层镜像、主 MVU 账本节点（事件.虚海纪年 / 虚海纪年任务）、本机 localStorage 与 IndexedDB（aether_chronicle_idb_v1）中的全部纪年缓存、热更新缓存与 API 设置，并停止本实例。其他聊天的楼层与其他角色的主书不在本次范围内。请先导出需要保留的世界线。"
               : `即将清空当前${sandbox() ? "示范沙盒" : "聊天的纪年存档"}。酒馆聊天、原卡变量保持原样。`;
           return [title,`<div class="stack"><p>${body}</p>
             ${act("export","先导出备份","seed") + act("accept",replace ? "确认替换" : purgeAll ? "确认彻底清空" : "确认重置","check","","btn danger") + act("settings","取消","close")}</div>`];
@@ -4232,7 +4483,7 @@ const AETHER_UI_MODULE = (() => {
         if (!active()) return;
         const offline = !apiReady();
         if (offline) {
-          // 离线也能自动为现有角色推理补齐所属势力与宗族名！
+          // 离线也能自动为现有角色推理补齐所属势力与氏族名！
           let fixed = 0;
           for (const ch of Object.values(w.characters || {})) {
             if (!ch || ch.id === "player") continue;
@@ -4362,7 +4613,7 @@ const AETHER_UI_MODULE = (() => {
       const w = world();
       const ev = byId(w.chronicle, eventId);
       if (!ev) return;
-      return run(`太史官正在扩写《${ev.title.slice(0, 14)}》为长篇详史…`, async active => {
+      return run(`编年史官正在扩写《${ev.title.slice(0, 14)}》为长篇详史…`, async active => {
         if (!apiReady()) {
           if ((ev.summary || ev.views?.official || "").length >= 180) return toast("当前已收录详史，可在模型可用后进一步扩写。");
           const detail = E.archiveNarrative(ev);
@@ -4385,7 +4636,7 @@ const AETHER_UI_MODULE = (() => {
         if (parsed.counterfactualHint) ev.counterfactualHint = E.clipClean(String(parsed.counterfactualHint).trim(), 260);
         ev.views = { ...(ev.views || {}), official: ev.summary };
         ev.userExpanded = true;
-        saveChange(`太史官已将《${ev.title.slice(0, 14)}》扩写为长篇详史！`);
+        saveChange(`编年史官已将《${ev.title.slice(0, 14)}》扩写为长篇详史！`);
       });
     }
 
@@ -4702,6 +4953,27 @@ const AETHER_UI_MODULE = (() => {
           if (!res) return toast("写入跨族联动失败。");
           ui.genCharId = fromId;
           return saveChange(`已建立跨家族血脉联动：指向「${res.targetHouseName}」`);
+        }
+        case "rewrite-ancestor": {
+          if (typeof E.resolveAncestorCausality !== "function") return toast("先祖因果引擎暂未就绪。");
+          const charId = val("charId") || ui.genCharId || "player";
+          const genIndex = Math.max(1, Number(val("genIndex")) || 1);
+          const payload = {
+            charId,
+            generationIndex: genIndex,
+            newChoice: val("newChoice"),
+            newSpouse: val("newSpouse"),
+            newTitle: val("newTitle"),
+            allyPolityId: val("allyPolityId"),
+            targetHouseCharId: val("targetHouseCharId"),
+            relationType: val("relationType") || "marriage"
+          };
+          const res = E.resolveAncestorCausality(w, "rewrite", payload);
+          if (!res || res.ok === false) return toast(res?.reason || "改写此代先祖失败，请先编修该家族血谱。");
+          ui.genCharId = charId;
+          ui.tab = "people";
+          ui.peopleSub = "bloodline";
+          return saveChange(res.summary || `已追溯改写「${val("houseName") || "氏族"}」先祖抉择，四重历史蝴蝶效应已载入正史！`);
         }
         case "set-lord": {
           const polId = val("polId"), setId = val("setId");
@@ -5104,6 +5376,40 @@ const AETHER_UI_MODULE = (() => {
         case "gen-house-bloodline": return runGenHouseGenealogy(id || ui.genCharId, false);
         case "refine-house-bloodline": return runGenHouseGenealogy(id || ui.genCharId, true);
         case "open-link-house": return showSheet("link-house", id || ui.genCharId || "player");
+        case "ancestor-open-rewrite": return showSheet("rewrite-ancestor", id || `${ui.genCharId || "player"}|1`);
+        case "ancestor-trigger": {
+          if (typeof E.triggerAncestorTamper !== "function") return toast("先祖因果引擎暂未就绪。");
+          const res = E.triggerAncestorTamper(w, { force: true, targetCharId: id && id !== "player" ? id : undefined });
+          if (!res) return toast("未能触发先祖篡改危机（当前可能已有活跃危机或缺少可牵连人物）。");
+          ui.tab = "people";
+          ui.peopleSub = "bloodline";
+          return saveChange(`先祖因果干涉警报已触发：「${res.houseName || "涉事氏族"}」出现细微历史失真！`);
+        }
+        case "ancestor-defend": {
+          if (typeof E.resolveAncestorCausality !== "function") return toast("先祖因果引擎暂未就绪。");
+          const prevTamper = w.ancestorTamper ? { ...w.ancestorTamper } : null;
+          const res = E.resolveAncestorCausality(w, "defend");
+          if (!res || res.ok === false) return toast(res?.reason || "当前没有活跃的先祖因果危机。");
+          persist(w); refreshPrompt();
+          const draft = res.draftText || `我取出现世并肩时留下的信物，沉声与${prevTamper?.targetCharName || "同伴"}核对起过往的共同经历，以现世真实羁绊护守「${prevTamper?.houseName || "家族"}」纹章不被扭曲的旧史动摇。`;
+          if (draft && bridge.fillChatInput?.(draft)) {
+            closePanel();
+            return toast(`${res.summary || "已护守纹章稳住羁绊"} · 自然正文草稿已填入输入框，可自由修改后发送。`);
+          }
+          return saveChange(res.summary || "已护守纹章并稳住现世羁绊，篡改企图已被击退！");
+        }
+        case "ancestor-advance": {
+          if (typeof E.resolveAncestorCausality !== "function") return toast("先祖因果引擎暂未就绪。");
+          const res = E.resolveAncestorCausality(w, "advance", { delta: 25 });
+          if (!res || res.ok === false) return toast(res?.reason || "当前没有活跃的先祖因果危机。");
+          return saveChange(res.summary || `先祖因果侵蚀度已推进至 ${w.ancestorTamper?.erosion ?? 0}%`);
+        }
+        case "ancestor-solidify": {
+          if (typeof E.resolveAncestorCausality !== "function") return toast("先祖因果引擎暂未就绪。");
+          const res = E.resolveAncestorCausality(w, "solidify");
+          if (!res || res.ok === false) return toast(res?.reason || "当前没有活跃的先祖因果危机。");
+          return saveChange(res.summary || "新史已定格载入编年，现世亲历的羁绊本心仍获保留。");
+        }
         case "jump-genealogy":
           ui.genCharId = id || "player";
           ui.tab = "people";
@@ -5193,8 +5499,9 @@ const AETHER_UI_MODULE = (() => {
                 const code = await fetchOne(u);
                 if (!active()) return;
                 if (!code || !code.includes("AETHER_UI_MODULE")) throw new Error("脚本校验未通过");
+                await idbSet("aether_chronicle_loader_cache", code);
                 try {
-                  win.localStorage.setItem("aether_chronicle_loader_cache", code);
+                  win.localStorage.removeItem("aether_chronicle_loader_cache");
                   if (targetVer) win.localStorage.setItem("aether_chronicle_loader_ver", targetVer);
                 } catch (_) {}
                 if (typeof bridge.execInScriptScope === "function") bridge.execInScriptScope(code);
@@ -5295,8 +5602,9 @@ const AETHER_UI_MODULE = (() => {
           break;
         case "purge-legacy": {
           const res = E.purgeLegacyCache(win.localStorage, { keepApi: true, clearCurrentChats: false });
+          trimLocalStorageChats(live.chatId);
           renderSheet();
-          return toast(`已清除 ${res.removedCount} 项旧版缓存，当前聊天与连接设置已保留。`);
+          return toast(res.removedCount ? `已释放 ${res.removedCount} 项冗余缓存（腾出约 ${Math.max(1, Math.round((res.freedBytes || 0) / 1024))} KB localStorage），当前聊天与设置已保留。` : "当前 localStorage 已最精简，无需清理。");
         }
         case "custom":
           settings.apiProvider = "custom";

@@ -1,5 +1,5 @@
 // src/bootstrap.js
-// 《虚海纪年仪 · AETHER CHRONICLE v6.0》TavernHelper / SillyTavern 宿主桥接与幂等热更层
+// 《虚海纪年仪 · AETHER CHRONICLE v7.0》TavernHelper / SillyTavern 宿主桥接与幂等热更层
 
 (() => {
   "use strict";
@@ -257,15 +257,22 @@
   async function purgeFloorArchives() {
     const token = floorToken();
     lastPrune = null;
+    lastMvuQuestSig = "";
+    lastMvuChronicleSig = "";
     await removeFloorKeys(0, readChat().length - 1, () => !disposed && token === floorToken());
+    try { await syncMvuChronicleNode(null, false); } catch (_) {}
     try { await syncMvuTemporalQuestNode(null, false); } catch (_) {}
   }
-  async function commitFloorArchive(world, bundle, retentionFloors = 15, isCurrent = () => true) {
+  async function commitFloorArchive(world, bundle, retentionFloors = 6, isCurrent = () => true) {
     const update = getThApi("updateVariablesWith");
     const [id] = aiFloors(1), chat = getChatIdSafe(), token = floorToken();
     const valid = () => !disposed && !cleaned && isCurrent() && world.chatId === chat && floorToken() === token;
     if (!update || id == null || !valid() || isMvuBusy()) return false;
-    const archive = { world: AETHER_ENGINE_MODULE.deepClone(world), prompt: bundle, updatedAt: Date.now(), version: "5.0.0" };
+    const compactWorld = typeof AETHER_ENGINE_MODULE.compactWorldForStorage === "function"
+      ? AETHER_ENGINE_MODULE.compactWorldForStorage(world, { forFloor: true })
+      : AETHER_ENGINE_MODULE.deepClone(world);
+    const { flatFallback, ...slimPrompt } = (bundle && typeof bundle === "object") ? bundle : {};
+    const archive = { world: compactWorld, prompt: slimPrompt, updatedAt: Date.now(), version: "5.0.0" };
     let saved = false;
     await update(vars => {
       if (!valid() || isMvuBusy()) return vars;
@@ -273,7 +280,7 @@
       return { ...vars, aether_chronicle: archive };
     }, messageOption(id));
     if (!saved || !valid() || isMvuBusy()) return false;
-    const cutoff = id - Math.max(1, Math.trunc(retentionFloors) || 15);
+    const cutoff = id - Math.max(1, Math.trunc(retentionFloors) || 6);
     const start = lastPrune?.chat === chat && lastPrune.end <= cutoff ? lastPrune.end + 1 : 0;
     await removeFloorKeys(start, cutoff, valid);
     lastPrune = { chat, end: cutoff };
@@ -392,7 +399,7 @@
   }
   const isStaticRuleEntry = e => {
     const nm = String(e?.name || e?.comment || "");
-    return /^\[虚海纪年仪\]\[(?:总则|规则|美化)\]/.test(nm);
+    return /^\[虚海纪年仪\]\[(?:总则|规则|环境|权谋|血脉|时空|美化|卷[一二三四五六](?:[·・][^\]\r\n]+)?)\]/.test(nm);
   };
   const ownEntry = e => {
     if (isStaticRuleEntry(e)) return false;
@@ -436,6 +443,37 @@
     }));
   }
   let lastMvuQuestSig = "";
+  let lastMvuChronicleSig = "";
+  async function syncMvuChronicleNode(payload, enabled = true) {
+    if (disposed || cleaned || isMvuBusy()) return false;
+    const update = getThApi("updateVariablesWith");
+    const [id] = aiFloors(1);
+    if (!update || id == null) return false;
+    const opt = messageOption(id);
+    const curVars = getThApi("getVariables")?.(opt) || {};
+    const curSd = curVars.stat_data;
+    if (!curSd || typeof curSd !== "object") return false;
+    const hasExisting = Boolean(curSd["事件"] && typeof curSd["事件"] === "object" && Object.hasOwn(curSd["事件"], "虚海纪年"));
+    // 无活跃数据时若原 stat_data 本来就没有该隔离键，严格保持 0 写入！
+    if ((!enabled || !payload) && !hasExisting) { lastMvuChronicleSig = ""; return false; }
+    const sig = JSON.stringify([getChatIdSafe(), id, enabled ? payload : null]);
+    if (sig === lastMvuChronicleSig) return true;
+    await update(vars => {
+      if (disposed || cleaned || isMvuBusy() || !vars?.stat_data || typeof vars.stat_data !== "object") return vars;
+      const nextSd = { ...vars.stat_data };
+      const ev = nextSd["事件"] && typeof nextSd["事件"] === "object" && !Array.isArray(nextSd["事件"]) ? { ...nextSd["事件"] } : {};
+      if (!enabled || !payload) {
+        if (!Object.hasOwn(ev, "虚海纪年")) return vars;
+        delete ev["虚海纪年"];
+      } else {
+        ev["虚海纪年"] = AETHER_ENGINE_MODULE.deepClone(payload);
+      }
+      nextSd["事件"] = ev;
+      return { ...vars, stat_data: nextSd };
+    }, opt);
+    lastMvuChronicleSig = sig;
+    return true;
+  }
   async function syncMvuTemporalQuestNode(payload, enabled = true) {
     if (disposed || cleaned || isMvuBusy()) return false;
     const update = getThApi("updateVariablesWith");
@@ -445,17 +483,23 @@
     const curVars = getThApi("getVariables")?.(opt) || {};
     const curSd = curVars.stat_data;
     if (!curSd || typeof curSd !== "object") return false;
-    const hasExisting = Boolean(curSd["事件"] && typeof curSd["事件"] === "object" && Object.hasOwn(curSd["事件"], "虚海纪年任务"));
+    const evNow = curSd["事件"] && typeof curSd["事件"] === "object" && !Array.isArray(curSd["事件"]) ? curSd["事件"] : null;
+    const hasExisting = Boolean(evNow && Object.hasOwn(evNow, "虚海纪年任务"));
+    const hasDeprecated = Boolean(evNow && (Object.hasOwn(evNow, "虚海纪年_旧") || Object.hasOwn(evNow, "aether_chronicle_quest")));
     // 无活跃任务且原 stat_data 本来就没有本插件节点时，严格保持 0 写入！
-    if ((!enabled || !payload) && !hasExisting) { lastMvuQuestSig = ""; return false; }
+    if ((!enabled || !payload) && !hasExisting && !hasDeprecated) { lastMvuQuestSig = ""; return false; }
     const sig = JSON.stringify([getChatIdSafe(), id, enabled ? payload : null]);
-    if (sig === lastMvuQuestSig) return true;
+    if (sig === lastMvuQuestSig && !hasDeprecated) return true;
     await update(vars => {
       if (disposed || cleaned || isMvuBusy() || !vars?.stat_data || typeof vars.stat_data !== "object") return vars;
       const nextSd = { ...vars.stat_data };
       const ev = nextSd["事件"] && typeof nextSd["事件"] === "object" && !Array.isArray(nextSd["事件"]) ? { ...nextSd["事件"] } : {};
+      let touched = false;
+      for (const legacyKey of ["虚海纪年_旧", "aether_chronicle_quest"]) {
+        if (Object.hasOwn(ev, legacyKey)) { delete ev[legacyKey]; touched = true; }
+      }
       if (!enabled || !payload) {
-        if (!Object.hasOwn(ev, "虚海纪年任务")) return vars;
+        if (!Object.hasOwn(ev, "虚海纪年任务") && !touched) return vars;
         delete ev["虚海纪年任务"];
       } else {
         ev["虚海纪年任务"] = AETHER_ENGINE_MODULE.deepClone(payload);
@@ -525,7 +569,7 @@
 
   const tavernBridge = {
     DEDICATED_BOOK, findDedicatedBook, targetWorldbook, detectCardEligibility, allowCurrentCard,
-    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, syncMvuTemporalQuestNode, isMvuBusy, floorToken, aiFloorMeta,
+    readFloorArchive, commitFloorArchive, purgeFloorArchives, syncWorldbookEntries, purgeWorldbookEntries, syncMvuChronicleNode, syncMvuTemporalQuestNode, isMvuBusy, floorToken, aiFloorMeta,
     bookActive: () => !!activeBook && activeBook.chat === getChatIdSafe() &&
       activeBook.name === (activeBook.isDedicated ? findDedicatedBook() : primaryBook()) && supportsTemplates(),
     activeBookName: () => activeBook?.name || "",
@@ -1079,7 +1123,7 @@
   bindEvent(tEv.GENERATION_STOPPED || "generation_stopped", external(() => app.handleGenerationEnded(false)));
   bindEvent(tEv.CHAT_CHANGED || "chat_id_changed", () => {
     busyDepth = 0; settling = false; clearTimeout(settleTimer); clearTimeout(busyTimer);
-    activeBook = lastPrune = null; lastBookSignature = ""; lastMvuQuestSig = "";
+    activeBook = lastPrune = null; lastBookSignature = ""; lastMvuQuestSig = ""; lastMvuChronicleSig = "";
     cancelOwnCalls(); clearMemory(); app.handleChatChanged();
   });
   let historyTimer = null;

@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v6.2.0 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v7.0.0 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "6.2.0" && verJson.tag === "v6.2.0" && E.compareSemver("6.2.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "7.0.0" && verJson.tag === "v7.0.0" && E.compareSemver("7.0.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v6.2.0" && bundled.includes('CURRENT_VERSION = "6.2.0"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v7.0.0" && bundled.includes('CURRENT_VERSION = "7.0.0"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -670,7 +670,7 @@ assert(country(dynasty,"lusentia").settlements[0].lord==="旧政权旧主（已�
   country(dynasty,"norsgard").lifecycle==="reformed","明示覆灭、状态推断、否定及自续分开处理");
 const bundle5 = E.compileWorldbookPromptBundle(republic);
 assert(Object.keys(bundle5).sort().join()==="characters,flatFallback,mvuPlot,mvuUpdate,overview,polities,temporal" && !bundle5.polities[past.id] &&
-  bundle5.temporal==="" && bundle5.mvuPlot==="" && bundle5.mvuUpdate==="" && bundle5.overview.includes("已覆灭政权") && bundle5.overview.includes(newNation.name) && bundle5.overview.includes("严禁") &&
+  bundle5.temporal==="" && bundle5.overview.includes("已覆灭政权") && bundle5.overview.includes(newNation.name) && bundle5.overview.includes("严禁") &&
   !bundle5.overview.includes("异线渗漏") && !bundle5.overview.includes("时空异动"), "世界书合法结构，已覆灭政权只作历史，无未激活时空项");
 assert(bundle5.polities[court.id].text.includes(charter) && !bundle5.polities[court.id].text.includes("凤凰王") &&
   bundle5.polities[newNation.id].text.includes(newNation.customLore) && bundle5.flatFallback.includes(newNation.customLore) &&
@@ -704,7 +704,13 @@ function host5({prefs={},ejs=true,primary=true,seed,extra}={}) {
       getVariables:stat,
       updateVariablesWith:(fn,opt)=>{
         const prev = stat(opt), next=fn(prev);
-        assert(opt.type==="message" && prev.stat_data===next.stat_data && prev.neighbor===next.neighbor,"变量写入只替换顶层专属键");
+        const sameStat = prev.stat_data===next.stat_data || (
+          prev.stat_data && next.stat_data &&
+          prev.stat_data.世界===next.stat_data.世界 && prev.stat_data.主角===next.stat_data.主角 &&
+          Object.keys(next.stat_data).every(k => k==="事件" || next.stat_data[k]===prev.stat_data[k]) &&
+          Object.keys(next.stat_data.事件||{}).every(k => k==="虚海纪年" || k==="虚海纪年任务" || next.stat_data.事件[k]===prev.stat_data.事件?.[k])
+        );
+        assert(opt.type==="message" && sameStat && prev.neighbor===next.neighbor,"变量写入只替换顶层专属键或隔离的 stat_data.事件.虚海纪年* 节点");
         writes.push([opt.message_id,next]);state.floors.set(opt.message_id,next);return next;
       },
       getCharWorldbookNames:()=>({primary:primary?"主书":null,additional:["副书"]}),
@@ -796,9 +802,9 @@ const manyFloors=host5({seed:({chat,data,helper,state,start})=>{
   };
 }});
 await manyFloors.flush();
-assert([1,63,65,129,147].every(i=>!manyFloors.state.floors.get(i).aether_chronicle) &&
-  [149,161,163].every(i=>manyFloors.state.floors.get(i).aether_chronicle) && pagesRead<16,
-  "长聊天按区段清理过期楼层，默认保留最新 AI 楼及之前十四楼范围内的快照");
+assert([1,63,65,129,147,149].every(i=>!manyFloors.state.floors.get(i).aether_chronicle) &&
+  [161,163].every(i=>manyFloors.state.floors.get(i).aether_chronicle) && pagesRead<16,
+  "长聊天按区段清理过期楼层，默认保留最新 AI 楼及之前 6 楼范围内的瘦身快照");
 manyFloors.change("promptMode","inject");await manyFloors.flush();
 assert([...manyFloors.state.floors.values()].every(data=>!data.aether_chronicle && data.neighbor.keep==="原值"),"跨区段清理仍只移除顶层镜像");
 manyFloors.win.__aetherChronicleDispose();
@@ -1024,7 +1030,7 @@ console.log("[PASS] 12. 平行宇宙独立百年史、未来多阶段中间经�
 // ===== 13. 一屏全景分支星图 SVG + 独立联动世界书零触碰原卡主书 + 切他卡自动静默休眠防误启动 =====
 const wbStandaloneFile = path.join(dir, `世界书-虚海纪年仪-动态联动书-${curTag}.json`);
 const wbStandalone = JSON.parse(fs.readFileSync(wbStandaloneFile, "utf8"));
-assert(wbStandalone.name === "【虚海纪年仪】动态现世书" && wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪][总则]玩法设定指导与防全知铁律" && wbStandalone.entries?.["4"]?.comment === "[虚海纪年仪]现世概况与法则", "配套独立联动世界书 JSON 结构完整（含明文规则与动态槽位）");
+assert(wbStandalone.name === "【虚海纪年仪】动态现世书" && wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪][卷一·总则]优先级、生态礼让与四条绝对红线" && wbStandalone.entries?.["6"]?.comment === "[虚海纪年仪]现世概况与法则", "配套独立联动世界书 JSON 结构完整（含 6 卷明文规则与 3 条动态槽位）");
 
 // 13A. 全景分支历史星图：同时画出主干 + IF + 二级子分枝 + 未来线 + 异界 AU + 每条分支全部幕次 + 时空逆流弧
 const wPano = world41();
@@ -1609,12 +1615,15 @@ assert(newStoryChar && newStoryChar.present === true && newStoryChar.mvuMood ===
   !Object.values(w20.characters).some(c => c.name === "战况总览"),
   "自动识别正文 {角色名}(状态) 同步新出场剧情角色并严格过滤 {战况总览} 等系统面板词");
 
-// 全部结案后：mvuPlot / mvuUpdate 自动归空（0 Token），payload 返回 null
+// 全部结案后：时空任务 payload 返回 null，且切回和平无活跃态后 mvuPlot / mvuUpdate 自动归空（0 Token）
 E.resolveTemporalAdversary(w20, figAlly.id, "allied");
 E.resolveTemporalAdversary(w20, figNeut.id, "allied");
-const b20Empty = E.compileWorldbookPromptBundle(w20);
-assert(b20Empty.mvuPlot === "" && b20Empty.mvuUpdate === "" && E.buildMvuTemporalQuestPayload(w20) === null,
-  "所有时空变量任务结案后 [mvu_plot]/[mvu_update] 自动清空为 0 Token 且 MVU 节点自动撤除");
+assert(E.buildMvuTemporalQuestPayload(w20) === null && !E.compileWorldbookPromptBundle(w20).mvuPlot.includes("时空危局"),
+  "所有时空变量任务结案后时空任务载荷自动归空且不再输出时空危局协议");
+const w20Calm = world41();
+const b20Calm = E.compileWorldbookPromptBundle(w20Calm);
+assert(b20Calm.mvuPlot === "" && b20Calm.mvuUpdate === "" && E.buildMvuTemporalQuestPayload(w20Calm) === null,
+  "和平空世界下 [mvu_plot]/[mvu_update] 自动清空为 0 Token 且 MVU 节点自动撤除");
 
 // 20G. 真实宿主桥接验证：开启活跃时空任务后写入 stat_data.事件.虚海纪年任务 与双条目世界书，结案后干净移除且原卡其他字段引用级 0 改动
 const mvuHost20 = host5({
@@ -1728,49 +1737,59 @@ console.log("[PASS] 20. 原卡 MVU 时空变量任务（2条并发）+ 敌友中
 
 // ===== 21. v6.0.0 原生 DLC 重做专项验证（depth:1 双核协议 + 诸国自主博弈与防全知阴谋账本 + 位面防误点 + 五大正文星轨铭牌无损渲染 + 三态防漏楼对账） =====
 
-// 21A. depth:1 双 [mvu_plot] 世界书挂载 + 独立联动书出厂 7 条（4条明文规则 + 3条动态模板）+ 双源读取回退边界 + 空态 0 Token + 授权隐藏节点
-assert(Object.keys(wbStandalone.entries || {}).length === 7 &&
-  wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪][总则]玩法设定指导与防全知铁律" &&
+// 21A. depth:1 双 [mvu_plot] 世界书挂载 + 独立联动书出厂 9 条（6 卷核心明文硬规则 + 3 条动态模板）+ 双源读取回退边界 + 空态 0 Token + 授权隐藏节点
+assert(Object.keys(wbStandalone.entries || {}).length === 9 &&
+  wbStandalone.entries?.["0"]?.comment === "[虚海纪年仪][卷一·总则]优先级、生态礼让与四条绝对红线" &&
   wbStandalone.entries?.["0"]?.constant === true && wbStandalone.entries?.["0"]?.ignoreBudget === true &&
-  wbStandalone.entries?.["1"]?.comment === "[虚海纪年仪][规则]诸国声望特权、外交与暗战奖励" &&
-  wbStandalone.entries?.["1"]?.selective === true && (wbStandalone.entries?.["1"]?.key || []).length >= 5 &&
-  wbStandalone.entries?.["2"]?.comment === "[虚海纪年仪][规则]时空来客四态、位面裂隙与战线奖励" &&
-  wbStandalone.entries?.["2"]?.selective === true && (wbStandalone.entries?.["2"]?.key || []).length >= 5 &&
-  wbStandalone.entries?.["3"]?.comment === "[虚海纪年仪][美化]六大玩法专属标签触发协议" &&
-  wbStandalone.entries?.["3"]?.position === 4 && wbStandalone.entries?.["3"]?.depth === 1 && wbStandalone.entries?.["3"]?.order === 1165 &&
-  wbStandalone.entries?.["4"]?.comment === "[虚海纪年仪]现世概况与法则" &&
-  wbStandalone.entries?.["4"]?.position === 1 && wbStandalone.entries?.["4"]?.order === 99700 && wbStandalone.entries?.["4"]?.ignoreBudget === true &&
-  wbStandalone.entries?.["5"]?.comment === "[mvu_plot][虚海纪年仪]剧情与正文表现协议" &&
-  wbStandalone.entries?.["5"]?.position === 4 && wbStandalone.entries?.["5"]?.depth === 1 && wbStandalone.entries?.["5"]?.role === 0 &&
-  wbStandalone.entries?.["5"]?.order === 1170 && wbStandalone.entries?.["5"]?.ignoreBudget === true &&
-  wbStandalone.entries?.["6"]?.comment === "[mvu_plot][虚海纪年仪]变量更新协议" &&
-  wbStandalone.entries?.["6"]?.position === 4 && wbStandalone.entries?.["6"]?.depth === 1 && wbStandalone.entries?.["6"]?.role === 0 &&
-  wbStandalone.entries?.["6"]?.order === 99997 && wbStandalone.entries?.["6"]?.ignoreBudget === true,
-  "独立联动世界书出厂完整内置 7 条（4 条中文可读可改明文规则/奖励/美化协议 + 3 条动态模板）");
+  wbStandalone.entries?.["1"]?.comment === "[虚海纪年仪][卷二·环境]六大国态对当前正文的强制传导硬规" &&
+  wbStandalone.entries?.["1"]?.selective === true && (wbStandalone.entries?.["1"]?.key || []).length >= 10 &&
+  wbStandalone.entries?.["2"]?.comment === "[虚海纪年仪][卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表" &&
+  wbStandalone.entries?.["2"]?.selective === true && (wbStandalone.entries?.["2"]?.key || []).length >= 10 &&
+  wbStandalone.entries?.["3"]?.comment === "[虚海纪年仪][卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规" &&
+  wbStandalone.entries?.["3"]?.selective === true && (wbStandalone.entries?.["3"]?.key || []).length >= 10 &&
+  wbStandalone.entries?.["4"]?.comment === "[虚海纪年仪][卷五·时空]时空来客四态、历史偏离度四档与裂隙硬规" &&
+  wbStandalone.entries?.["4"]?.selective === true && (wbStandalone.entries?.["4"]?.key || []).length >= 10 &&
+  wbStandalone.entries?.["5"]?.comment === "[虚海纪年仪][卷六·美化]六大专属标签硬触发矩阵" &&
+  wbStandalone.entries?.["5"]?.position === 4 && wbStandalone.entries?.["5"]?.depth === 1 && wbStandalone.entries?.["5"]?.order === 1165 &&
+  wbStandalone.entries?.["6"]?.comment === "[虚海纪年仪]现世概况与法则" &&
+  wbStandalone.entries?.["6"]?.position === 1 && wbStandalone.entries?.["6"]?.order === 99700 && wbStandalone.entries?.["6"]?.ignoreBudget === true &&
+  wbStandalone.entries?.["7"]?.comment === "[mvu_plot][虚海纪年仪]剧情与正文表现协议" &&
+  wbStandalone.entries?.["7"]?.position === 4 && wbStandalone.entries?.["7"]?.depth === 1 && wbStandalone.entries?.["7"]?.role === 0 &&
+  wbStandalone.entries?.["7"]?.order === 1170 && wbStandalone.entries?.["7"]?.ignoreBudget === true &&
+  wbStandalone.entries?.["8"]?.comment === "[mvu_plot][虚海纪年仪]变量更新协议" &&
+  wbStandalone.entries?.["8"]?.position === 4 && wbStandalone.entries?.["8"]?.depth === 1 && wbStandalone.entries?.["8"]?.role === 0 &&
+  wbStandalone.entries?.["8"]?.order === 99997 && wbStandalone.entries?.["8"]?.ignoreBudget === true,
+  "独立联动世界书出厂完整内置 9 条（6 卷中文可读可改明文硬规则典籍 + 3 条自动数据槽模板）");
 // 双源读取：1) 刷新首帧未就绪时回退 getvar；2) 脚本已就绪但返回 null 时严禁误读过期 getvar；3) 脚本已就绪返回数据时优先 window
 const evalTemplateDual = (content, ctxObj) => vm.runInNewContext(content.slice(3, -2), ctxObj);
 let getvarCalls = 0;
 const fakeGetvar = k => { getvarCalls++; return k === "aether_chronicle.prompt.mvuPlot" ? "首帧直读内容" : ""; };
-assert(evalTemplateDual(wbStandalone.entries["5"].content, { window: {}, getvar: fakeGetvar }) === "首帧直读内容" && getvarCalls === 1,
+assert(evalTemplateDual(wbStandalone.entries["7"].content, { window: {}, getvar: fakeGetvar }) === "首帧直读内容" && getvarCalls === 1,
   "刷新首帧脚本未挂载前，动态模板安全回退 getvar 直读楼层镜像");
 getvarCalls = 0;
-assert(evalTemplateDual(wbStandalone.entries["5"].content, { window: { __aetherChronicleArchive: () => null }, getvar: fakeGetvar }) === "" && getvarCalls === 0,
+assert(evalTemplateDual(wbStandalone.entries["7"].content, { window: { __aetherChronicleArchive: () => null }, getvar: fakeGetvar }) === "" && getvarCalls === 0,
   "脚本已就绪且因切卡/纯内存显式返回 null 时，绝不误回退读取过期 getvar");
-assert(evalTemplateDual(wbStandalone.entries["5"].content, { window: { __aetherChronicleArchive: () => ({ prompt: { mvuPlot: "窗口实时值" } }) }, getvar: fakeGetvar }) === "窗口实时值" && getvarCalls === 0,
+assert(evalTemplateDual(wbStandalone.entries["7"].content, { window: { __aetherChronicleArchive: () => ({ prompt: { mvuPlot: "窗口实时值" } }) }, getvar: fakeGetvar }) === "窗口实时值" && getvarCalls === 0,
   "脚本已就绪且有实时数据时优先读取 window 镜像");
-// 验证静态明文规则条目绝不被脚本的动态同步/清理覆盖或误删
+// 验证静态明文规则条目（全部 6 卷 + 旧版规则）绝不被脚本的动态同步/清理覆盖或误删
 const ruleProtectHost = host5({
   extra: ({ state }) => {
+    for (let idx = 0; idx <= 5; idx++) {
+      state.book.push({ uid: 9000 + idx, name: wbStandalone.entries[String(idx)].comment, content: `用户魔改第${idx + 1}卷规则文案`, enabled: true });
+    }
     state.book.push(
-      { uid: 9001, name: "[虚海纪年仪][总则]玩法设定指导与防全知铁律", content: "用户自定义修改后的规则文案", enabled: true },
-      { uid: 9002, name: "[虚海纪年仪][美化]六大玩法专属标签触发协议", content: "用户自定义美化标签规则", enabled: true }
+      { uid: 9101, name: "[虚海纪年仪][总则]玩法设定指导与防全知铁律", content: "用户旧版自定义规则文案", enabled: true }
     );
   }
 });
 await ruleProtectHost.flush();
-assert(ruleProtectHost.state.book.some(e => e.name === "[虚海纪年仪][总则]玩法设定指导与防全知铁律" && e.content === "用户自定义修改后的规则文案") &&
-  ruleProtectHost.state.book.some(e => e.name === "[虚海纪年仪][美化]六大玩法专属标签触发协议" && e.content === "用户自定义美化标签规则"),
-  "脚本同步世界书时绝对保护用户的明文规则条目，0 覆盖、0 误删");
+for (let idx = 0; idx <= 5; idx++) {
+  const cmt = wbStandalone.entries[String(idx)].comment;
+  assert(ruleProtectHost.state.book.some(e => e.name === cmt && e.content === `用户魔改第${idx + 1}卷规则文案`),
+    `脚本同步世界书时绝对保护第 ${idx + 1} 卷明文规则条目（${cmt}），0 覆盖、0 误删`);
+}
+assert(ruleProtectHost.state.book.some(e => e.name === "[虚海纪年仪][总则]玩法设定指导与防全知铁律" && e.content === "用户旧版自定义规则文案"),
+  "兼容保护旧版明文规则条目，0 覆盖、0 误删");
 ruleProtectHost.win.__aetherChronicleDispose();
 
 // 宿主挂载位验证：两条 [mvu_plot] 严格落在 at_depth depth:1 order 1170/99997，且空态为 0 条
@@ -2191,12 +2210,12 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v6.2.0") && trayEl.innerHTML.includes("MVU 历法智能"),
-  "21F：设置抽屉真实渲染成功并包含 v6.2.0 与 MVU 历法智能步频配置（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.0.0") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
+  "21F：设置抽屉真实渲染成功并包含 v7.0.0、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
 uiSmoke.click("rules");
 await uiSmoke.tick();
-assert(trayEl.innerHTML.includes("全部规则已明文化写入独立世界书") && trayEl.innerHTML.includes("ac_award") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的动态文本全文预览"),
-  "21F：顶栏 [规则] 抽屉真实渲染成功（展示 4 条明文世界书规则、6 个专属标签、实时运转透视与发信预览）");
+assert(trayEl.innerHTML.includes("全部 6 卷核心硬规则已明文化写入独立世界书") && trayEl.innerHTML.includes("当前所在国六大国态环境传导实时状态") && trayEl.innerHTML.includes("主 MVU 统一账本") && trayEl.innerHTML.includes("卷一·总则") && trayEl.innerHTML.includes("卷六·美化") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的 3 条动态数据槽全文预览"),
+  "21F：顶栏 [规则] 抽屉真实渲染成功（展示 6 卷明文硬规则目录、六大国态传导实时状态、主 MVU 账本预览、实时运转透视与发信预览）");
 uiSmoke.click("polity", "augustum");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("主角在本国声望与涉外行动") && trayEl.innerHTML.includes("本国视角下的对外关系"),
@@ -2345,5 +2364,432 @@ const gReturn = E.evaluatePolityTimeGate(wCal, tBackReturn, "calendar_smart");
 assert(gReturn.due && gReturn.resumedEra && gReturn.elapsedDays === 1.5,
   "21I：穿越返回原时代后自动从时代桶无缝续接原计时（距上次 1.5 天）并正常触发演化");
 
-console.log("[PASS] 21. v6.2.0 MVU 历法半天/每天军事演化 + 战时提速 + 时空穿越防炸重锚 + 全项红队验收全通关");
-console.log("\nALL 21 v6.2.0 VERIFICATION SUITES PASSED!");
+// 21J. v6.3.0 专项验证：严防 TT 10MB localStorage 爆满（热更新代码与楼层快照环 0 写入 localStorage + compactWorldForStorage 剥离冗余 + 旧聊自动淘汰）+ 硬严谨核心规则验证
+const bigWorld = world41();
+bigWorld.polities[0].worldbookLore = "超长静态世界书原典".repeat(3000);
+bigWorld.characters.player = { id: "player", name: "主角", worldbookProfile: "超长静态人物档案".repeat(2500) };
+bigWorld.lastReceipt = { packet: "超大预览".repeat(2000) };
+const compactW = E.compactWorldForStorage(bigWorld, { forFloor: true });
+assert(compactW.polities[0].worldbookLore === "" && compactW.characters.player.worldbookProfile === "" && compactW.lastReceipt === null &&
+  JSON.stringify(compactW).length < JSON.stringify(bigWorld).length * 0.6,
+  "21J：compactWorldForStorage 精准剥离静态可重算大字段，存档体积骤减");
+assert(loaderPkg.content.includes("aether_chronicle_idb_v1") && !loaderPkg.content.includes('localStorage.setItem(CACHE_KEY'),
+  "21J：热更新外壳 1MB+ 代码缓存完全迁移至 IndexedDB，严禁写入 localStorage 挤占 TT 10MB 配额");
+assert(wbStandalone.entries["0"].content.includes("三级优先级仲裁法则") && wbStandalone.entries["0"].content.includes("四条绝对禁止红线") &&
+  wbStandalone.entries["1"].content.includes("六大国态强制传导硬表") && wbStandalone.entries["1"].content.includes("战区戒严") &&
+  wbStandalone.entries["2"].content.includes("声望单楼变动硬上限") && wbStandalone.entries["2"].content.includes("生命层级 1~7 × 奖励品质硬映射表") &&
+  wbStandalone.entries["3"].content.includes("先祖因果篡改危机三阶段硬规") && wbStandalone.entries["3"].content.includes("四重因果连锁") &&
+  wbStandalone.entries["4"].content.includes("2 席并发上限") && wbStandalone.entries["4"].content.includes("历史偏离度四档现世梯度差异硬表") &&
+  wbStandalone.entries["5"].content.includes("何时必出") && wbStandalone.entries["5"].content.includes("<ac_ripple>"),
+  "21J：独立世界书 6 卷明文规则完整覆盖 P0/P1/P2 红线、六大国态传导、声望与层级品质硬表、先祖因果博弈、偏离度四档与六大标签矩阵");
+// 模拟旧版 2.2MB 热更新缓存 + 楼层环滞留在 localStorage 时，purgeLegacyCache 自动识别并清空
+const memLs = new Map([
+  ["aether_chronicle_loader_cache", "x".repeat(500000)],
+  ["aether_chronicle_v3_floors_v1_chat1", "y".repeat(200000)],
+  ["aether_chronicle_v3_chat1", "{\"ok\":1}"],
+  ["aether_chronicle_settings_v3", "{\"apiKey\":\"keep\"}"]
+]);
+const fakeLs = {
+  get length() { return memLs.size; },
+  key: i => Array.from(memLs.keys())[i] ?? null,
+  getItem: k => memLs.has(k) ? memLs.get(k) : null,
+  setItem: (k, v) => memLs.set(k, String(v)),
+  removeItem: k => memLs.delete(k)
+};
+const poll21j = E.inspectCachePollution(fakeLs);
+assert(poll21j.heavyKeys.length === 2 && poll21j.heavyBytes > 1000000, "21J：inspectCachePollution 精准核算 UTF-16 字节并识别大体积冗余键");
+const purged21j = E.purgeLegacyCache(fakeLs, { keepApi: true });
+assert(purged21j.removedCount === 2 && !memLs.has("aether_chronicle_loader_cache") && !memLs.has("aether_chronicle_v3_floors_v1_chat1") &&
+  memLs.has("aether_chronicle_settings_v3") && memLs.has("aether_chronicle_v3_chat1"),
+  "21J：purgeLegacyCache 瞬间释放旧版热更新缓存与楼层快照环，同时完整保留设置与当前存档");
+
+console.log("[PASS] 21. v6.3.0 防 TT 10MB localStorage 瘦身（IndexedDB 分流）+ 顶级核心级硬严谨规则 + MVU 历法演化全通关");
+
+// ===== 22. v7.0.0 全面红队总验收（9条目6卷典籍 + 绝对0古风/0Emoji + TT 10MB 瘦身闭环 + 先祖因果博弈与四重连锁 + 主 MVU 统一账本 + 六大国态强传导 + UI 端到端） =====
+
+// 22A. 独立世界书 3 条自动数据槽中文注释 + 全量双源回退（uid 6/7/8）
+for (const [uid, field] of [["6", "overview"], ["7", "mvuPlot"], ["8", "mvuUpdate"]]) {
+  const ent = wbStandalone.entries[uid];
+  assert(ent && ent.content.includes("【自动数据槽·无需修改】") && ent.content.includes("window.__aetherChronicleArchive") && ent.content.includes("getvar"),
+    `22A：独立世界书数据槽 uid=${uid} 包含中文注释与双源读取模板`);
+  let gvHits = 0;
+  const gvFn = k => { gvHits++; return k === `aether_chronicle.prompt.${field}` ? `fallback_${field}` : ""; };
+  assert(evalTemplateDual(ent.content, { window: {}, getvar: gvFn }) === `fallback_${field}` && gvHits === 1,
+    `22A：uid=${uid} 首帧安全回退 getvar`);
+  gvHits = 0;
+  assert(evalTemplateDual(ent.content, { window: { __aetherChronicleArchive: () => null }, getvar: gvFn }) === "" && gvHits === 0,
+    `22A：uid=${uid} 脚本返回 null 时严禁误读过期 getvar`);
+  assert(evalTemplateDual(ent.content, { window: { __aetherChronicleArchive: () => ({ prompt: { [field]: `live_${field}` } }) }, getvar: gvFn }) === `live_${field}`,
+    `22A：uid=${uid} 优先读取 window 实时镜像`);
+}
+
+// 22B. 绝对 0 古风词（36 词严苛全库扫描）+ 0 系统 Emoji 全量扫描
+const strictAncientRe22 = /朝局|朝野|官差|商帮|驿报|襄助|枢密重客|受缉忌惮|合纵连横|图穷匕见|通商互市|旧朝遗老|朝廷|衙门|客栈|宗族|谱牒|勋贵|世交|世仇|护谱|溯源修谱|太史官|官吏|官库|皇朝|旧朝|家法|族长|宗祠|钦差|圣旨|公堂|江湖|武林|镖局/g;
+const strictEmojiRe22 = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu;
+const scanTargets22 = [
+  ...fs.readdirSync(path.join(dir, "src")).filter(f => f.endsWith(".js")).map(f => path.join("src", f)),
+  "build.mjs",
+  `aether-chronicle-${curTag}.js`,
+  `世界书-虚海纪年仪-动态联动书-${curTag}.json`,
+  `酒馆助手脚本-虚海纪年仪-云端热更新外壳-${curTag}.json`,
+  ...regexFiles.map(f => path.join("dist", "regex", f)),
+  "README.md",
+  "CHANGELOG.md"
+];
+for (const relPath of scanTargets22) {
+  const txt = fs.readFileSync(path.join(dir, relPath), "utf8");
+  const badAncient = [...new Set(txt.match(strictAncientRe22) || [])];
+  const badEmoji = [...new Set(txt.match(strictEmojiRe22) || [])];
+  assert(badAncient.length === 0, `22B：${relPath} 严禁残留任何古风词，实测命中=${badAncient.join(",")}`);
+  assert(badEmoji.length === 0, `22B：${relPath} 严禁残留任何系统 Emoji，实测命中=${badEmoji.join(",")}`);
+}
+
+// 22C. TT 10MB 内存根治强化验证（commitFloorArchive 楼层瘦身落盘 + purge-all 清空 IndexedDB & 主 MVU）
+let idbDeleted22 = false;
+const slimHost22 = host5({
+  seed: ({ start, store, win }) => {
+    start.polities[0].worldbookLore = "冗余大块世界书文本".repeat(600);
+    start.characters.player = { id: "player", name: "主角", worldbookProfile: "冗余人物设定文本".repeat(400) };
+    start.lastReceipt = { packet: "超大收据预览".repeat(400) };
+    store.set(E.STORAGE_PREFIX + "red41", JSON.stringify(start));
+    win.indexedDB = {
+      deleteDatabase: name => {
+        if (name === "aether_chronicle_idb_v1") idbDeleted22 = true;
+        const req = {};
+        setTimeout(() => req.onsuccess?.(), 0);
+        return req;
+      }
+    };
+  }
+});
+await slimHost22.flush();
+const floorArch22 = slimHost22.state.floors.get(1)?.aether_chronicle;
+assert(floorArch22 && floorArch22.world &&
+  floorArch22.world.polities[0].worldbookLore === "" &&
+  !floorArch22.world.characters?.player?.worldbookProfile &&
+  floorArch22.world.lastReceipt === null &&
+  !Object.hasOwn(floorArch22.prompt || {}, "flatFallback"),
+  "22C：commitFloorArchive 落盘楼层镜像自动剥离 worldbookLore / worldbookProfile / lastReceipt / flatFallback，彻底防止楼层变量膨胀");
+slimHost22.click("purge-all");
+slimHost22.click("accept");
+await slimHost22.flush();
+assert(idbDeleted22, "22C：purge-all 同步彻底清空 IndexedDB (aether_chronicle_idb_v1)");
+
+// 22D. 六大国态（derivePolityMacroState）全覆盖测试
+const wState22 = world41();
+const expectedStates22 = [];
+// 1) 和平稳态
+for (const d of (wState22.diplomacy || [])) { d.status = "truce"; d.tension = 0; }
+wState22.currentLocation = "珍珠湾";
+const msPeace = E.derivePolityMacroState(wState22, "solentis");
+assert(msPeace.stateKey === "peaceful" && msPeace.priceMod && msPeace.patrolLevel && msPeace.guildShift && msPeace.sceneBrief,
+  `22D：和平稳态判定准确，实测=${msPeace.stateKey}`);
+expectedStates22.push(msPeace.stateKey);
+// 2) 改制新生
+const solPol22 = wState22.polities.find(p => p.id === "solentis");
+solPol22.status = "改制新生·议会过渡期";
+const msReform = E.derivePolityMacroState(wState22, "solentis");
+assert(msReform.stateKey === "reformed_dawn" && msReform.priceMod.includes("15%") && msReform.sceneBrief.length > 10, `22D：改制新生判定准确，实测=${msReform.stateKey}`);
+expectedStates22.push(msReform.stateKey);
+solPol22.status = "商贸繁荣";
+// 3) 边境摩擦（双边张力 <= -30 或存在活跃跨国阴谋）
+const solAugDip = wState22.diplomacy.find(d => (d.fromId === "solentis" && d.toId === "augustum") || (d.fromId === "augustum" && d.toId === "solentis"));
+if (solAugDip) { solAugDip.tension = -40; solAugDip.status = "neutral"; }
+else wState22.diplomacy.push({ id: "dip_border_22", fromId: "solentis", toId: "augustum", status: "neutral", tension: -40, label: "边境摩擦" });
+const msBorder = E.derivePolityMacroState(wState22, "solentis");
+assert(msBorder.stateKey === "border_friction" && msBorder.priceMod.includes("15%") && msBorder.patrolLevel.length > 4, `22D：边境摩擦判定准确，实测=${msBorder.stateKey}`);
+expectedStates22.push(msBorder.stateKey);
+// 4) 贸易禁运
+E.applyDiplomacyAction(wState22, "solentis", "augustum", "embargo", "魔导晶石关税禁运");
+const msEmbargo = E.derivePolityMacroState(wState22, "solentis");
+assert(msEmbargo.stateKey === "trade_embargo" && msEmbargo.priceMod.includes("25%"), `22D：贸易禁运判定准确并输出物价浮动，实测=${msEmbargo.stateKey}/${msEmbargo.priceMod}`);
+expectedStates22.push(msEmbargo.stateKey);
+// 5) 全面交战
+E.applyDiplomacyAction(wState22, "solentis", "augustum", "war", "海湾正式宣战");
+const msWar = E.derivePolityMacroState(wState22, "solentis");
+assert(msWar.stateKey === "total_war" && msWar.priceMod.includes("40%"), `22D：全面交战判定准确并输出战时物价与军管，实测=${msWar.stateKey}/${msWar.priceMod}`);
+expectedStates22.push(msWar.stateKey);
+// 6) 战区戒严（当前城邦或本国爆发活跃次元战线）
+E.startDimensionalWar(wState22, "parallel", { settlementId: pearl });
+const msMartial = E.derivePolityMacroState(wState22, "solentis");
+assert(msMartial.stateKey === "war_martial" && msMartial.priceMod.includes("60%"), `22D：战区戒严判定最高优先并输出军管传导，实测=${msMartial.stateKey}/${msMartial.priceMod}`);
+expectedStates22.push(msMartial.stateKey);
+assert(new Set(expectedStates22).size === 6, "22D：六大西幻国态全部精准区分且各具物价/盘查/公会/街景传导");
+
+// 22E. 先祖因果博弈 & 改写祖先四重因果连锁全链路测试
+const wAnc22 = D.createDemoSandboxState();
+wAnc22.currentLocation = "银帆城";
+const advAnc = E.spawnTemporalAdversary(wAnc22, "future", { stance: "hostile", presenceMode: "echo", futureYear: 525, polityId: "lusentia", name: "蚀史篡改者·莫雷" });
+advAnc.quest.enemyBase = 70;
+const sylEdgeBefore = wAnc22.lineageEdges.find(e => (e.fromId === "player" && e.toId === "npc_sylva") || (e.fromId === "npc_sylva" && e.toId === "player"));
+const tensionBefore22 = Number(sylEdgeBefore?.tension ?? 15);
+// 1) 启动阶段 1 细微失真（不失忆、不抹杀现世情谊、先祖异象段不剧透幕后强敌）
+const tamp1 = E.triggerAncestorTamper(wAnc22, { targetCharId: "npc_sylva", tamperType: "rivalry", linkedAdversaryId: advAnc.id, force: true });
+assert(tamp1 && tamp1.status === "active" && tamp1.stage === 1 && tamp1.erosion >= 1 && tamp1.erosion <= 33 &&
+  tamp1.targetCharId === "npc_sylva" && tamp1.inWorldOmen.length >= 10,
+  "22E：triggerAncestorTamper 准确启动阶段 1 细微失真");
+// 并发上限 1 起校验
+assert(E.triggerAncestorTamper(wAnc22, { targetCharId: "npc_morvath" }) === null,
+  "22E：存在活跃先祖危机时严格执行全大陆上限 1 起防叠加");
+// 阶段 1 先祖异象段：含现世异象、明确要求严禁让伙伴失忆、且绝不点破幕后强敌名
+const bTamp1 = E.compileWorldbookPromptBundle(wAnc22);
+const ancSection1 = bTamp1.mvuPlot.split("- 《时空危局")[0];
+assert(ancSection1.includes(tamp1.inWorldOmen.slice(0, 12)) && ancSection1.includes("严禁让伙伴失忆") && !ancSection1.includes("蚀史篡改者·莫雷"),
+  "22E：阶段 1 现世传导包含细微异象、强调不失忆不抹杀情谊，且先祖异象段 0 剧透幕后时空强敌");
+// 2) 推进至阶段 2 立场撕扯（tension 上浮、保留本心）
+const advRes22 = E.resolveAncestorCausality(wAnc22, "advance", { delta: 25 });
+const advRes22b = E.resolveAncestorCausality(wAnc22, "advance", { delta: 20 });
+assert(advRes22.ok && advRes22b.ok && wAnc22.ancestorTamper.stage === 2 && wAnc22.ancestorTamper.erosion >= 34 &&
+  Number(sylEdgeBefore.tension) > tensionBefore22,
+  `22E：advance 推入阶段 2「立场撕扯」并抬升关系张力，实测 stage=${wAnc22.ancestorTamper.stage}, erosion=${wAnc22.ancestorTamper.erosion}`);
+const bTamp2 = E.compileWorldbookPromptBundle(wAnc22);
+assert(bTamp2.mvuPlot.includes("立场撕扯") || bTamp2.mvuPlot.includes("本心"),
+  "22E：阶段 2 传导强调世家压力与现世本心拉扯");
+// 3) 护守反噬（trust+15、tension-20、削减关联敌对强敌 enemyBase -35、入编年正史）
+const tensionPreDefend = Number(sylEdgeBefore.tension);
+const trustPreDefend = Number(sylEdgeBefore.trust);
+const defRes22 = E.resolveAncestorCausality(wAnc22, "defend");
+assert(defRes22.ok && defRes22.action === "defend" && wAnc22.ancestorTamper.status === "repelled" &&
+  Number(sylEdgeBefore.trust) >= Math.min(100, trustPreDefend + 15) &&
+  Number(sylEdgeBefore.tension) <= Math.max(0, tensionPreDefend - 20) &&
+  advAnc.quest.enemyBase === 35 && defRes22.adversaryBacklash?.afterBase === 35 &&
+  wAnc22.chronicle.some(e => e.id === defRes22.event?.id),
+  `22E：defend 护守反噬准确生效（trust+15, tension-20, enemyBase 70->35, 入编年正史），实测 enemyBase=${advAnc.quest.enemyBase}`);
+// 冷却期校验：非 force 模式下 14 游戏日内不重复触发
+assert(E.triggerAncestorTamper(wAnc22, { targetCharId: "npc_sylva" }) === null, "22E：先祖危机结束后严格遵守 14 游戏日冷却");
+// 再次强制触发并护守反噬使 enemyBase 35 -> 0 自动隔空瓦解
+E.triggerAncestorTamper(wAnc22, { targetCharId: "npc_sylva", tamperType: "oath_break", linkedAdversaryId: advAnc.id, force: true });
+const defResKill = E.resolveAncestorCausality(wAnc22, "defend");
+assert(defResKill.ok && defResKill.adversaryDissolved === true && advAnc.quest.enemyBase === 0 && advAnc.status !== "active",
+  "22E：护守反噬将关联敌对时空强敌 enemyBase 削减至 0 时自动触发「隔空瓦解」结案");
+
+// 4) 改写某代先祖（rewrite，1-based generationIndex=2 精准命中 generations[1]）触发四重因果连锁
+const wRew22 = D.createDemoSandboxState();
+wRew22.currentLocation = "银帆城";
+const divBeforeRew = Number(wRew22.divergencePct || 0);
+const chronBeforeRew = wRew22.chronicle.length;
+const origGen0Deed = wRew22.houseGenealogies.npc_sylva.generations[0].deed;
+const rewRes22 = E.resolveAncestorCausality(wRew22, "rewrite", {
+  charId: "npc_sylva",
+  generationIndex: 2,
+  newChoice: "于星潮商路险境中与星陨先祖缔结百年互助盟约并共享星港秘钥",
+  newSpouse: "星陨氏族长女·艾莉诺",
+  newTitle: "星海盟约见证者",
+  allyPolityId: "lusentia",
+  targetHouseCharId: "player",
+  relationType: "oath",
+  repDelta: 15,
+  divergenceDelta: 12
+});
+assert(rewRes22.ok && rewRes22.action === "rewrite" &&
+  rewRes22.house?.generations?.[1]?.deed?.includes("百年互助盟约") &&
+  rewRes22.house?.generations?.[0]?.deed === origGen0Deed &&
+  wRew22.chronicle.length === chronBeforeRew + 1 &&
+  wRew22.chronicle.some(e => e.id === rewRes22.event?.id && e.crossing === "ancestor_shift") &&
+  Number(wRew22.divergencePct) >= divBeforeRew + 8 &&
+  E.getHouseTreeLinks(wRew22, "npc_sylva").some(l => l.targetCharId === "player" && (l.relationType === "oath" || l.detail?.includes("百年互助盟约"))) &&
+  rewRes22.edge && (rewRes22.edge.aToB || rewRes22.edge.bToA) &&
+  rewRes22.rippleTag && rewRes22.rippleTag.includes("<ac_ripple>") &&
+  wRew22.lastAncestorRipple,
+  "22E：改写第 2 代先祖精准命中 generations[1]（不误伤第 1 代）并完整触发四重因果连锁（百年血谱、ancestor_shift、偏离度、跨族联结与双向态度、下幕 <ac_ripple>）");
+const bRew22 = E.compileWorldbookPromptBundle(wRew22);
+assert(bRew22.mvuPlot.includes("<ac_ripple>") || bRew22.overview.includes("先祖") || bRew22.characters.npc_sylva?.text.includes("百年互助盟约"),
+  "22E：改写祖先后的新血谱与 <ac_ripple> 真实编译进世界书与 mvuPlot");
+
+// 5) 侵蚀满 100% 定格（solidify）：固化新史 + 声望 -25 + 保留现世余温
+const wSol22 = D.createDemoSandboxState();
+const lusRepBeforeSol = Number(wSol22.polities.find(p => p.id === "lusentia").playerRep || 0);
+E.triggerAncestorTamper(wSol22, { targetCharId: "npc_sylva", tamperType: "exile", force: true });
+const solRes22 = E.resolveAncestorCausality(wSol22, "solidify");
+assert(solRes22.ok && wSol22.ancestorTamper.status === "solidified" &&
+  Number(wSol22.polities.find(p => p.id === "lusentia").playerRep) === lusRepBeforeSol - 25 &&
+  wSol22.chronicle.some(e => e.id === solRes22.event?.id),
+  "22E：侵蚀定格（solidify）固化新史入编年、降声望 1 阶(-25)并结束活跃态");
+
+// 6) 正文同步 ancestorTamperUpdates 证据校验（无证据拒绝推进，对象与数组两种形态均可命中推进）
+const wEv22 = D.createDemoSandboxState();
+const tEv22 = E.triggerAncestorTamper(wEv22, { targetCharId: "npc_sylva", tamperType: "rivalry", force: true });
+const eroBefore22 = tEv22.erosion;
+const archAnc22 = E.buildArchivePrompts(wEv22, E.archiveSources({}, "我们在酒馆看到她指尖的银戒纹章微微错位。"), { autoPolityDrama: 1 });
+assert(archAnc22.systemPrompt.includes("ancestorTamperUpdates"), "22E：活跃先祖危机时同步提示词自动携带 ancestorTamperUpdates 协议");
+E.applyMidgameRebuild(wEv22, {
+  hasMajorChange: true,
+  ancestorTamperUpdates: { action: "advance", erosionDelta: 15, evidence: "正文根本没有的假证据" }
+}, "自动同步", false, { recent: "我们在酒馆平静喝茶。", ai: true });
+assert(tEv22.erosion === eroBefore22, "22E：无正文实证时严格拒绝推进先祖侵蚀度");
+E.applyMidgameRebuild(wEv22, {
+  hasMajorChange: true,
+  ancestorTamperUpdates: [{ action: "advance", delta: 20, evidence: "她指尖的银戒纹章微微错位" }]
+}, "自动同步", false, { recent: "我们在酒馆看到她指尖的银戒纹章微微错位。", ai: true });
+assert(tEv22.erosion === eroBefore22 + 20, "22E：命中正文实证后准确推进先祖侵蚀度（同时兼容数组与 delta 别名）");
+
+// 22F. 主 MVU 统一账本（事件.虚海纪年）& 六大国态/双向潜台词/血谱正文强传导全链路测试
+const wMvuEmpty22 = world41();
+assert(E.buildMvuChroniclePayload(wMvuEmpty22) === null, "22F：空世界/无活跃态势时 buildMvuChroniclePayload 严格返回 null（0 写入）");
+const bEmpty22 = E.compileWorldbookPromptBundle(wMvuEmpty22);
+assert(bEmpty22.mvuPlot === "" && bEmpty22.mvuUpdate === "", "22F：空世界时 mvuPlot 与 mvuUpdate 严格 0 Token");
+
+const wMvuAct22 = D.createDemoSandboxState();
+E.sanitizeWorldData(wMvuAct22);
+wMvuAct22.currentLocation = "珍珠湾";
+E.applyDiplomacyAction(wMvuAct22, "solentis", "augustum", "embargo", "晶石禁运僵局");
+const solMvu22 = wMvuAct22.polities.find(p => p.id === "solentis");
+solMvu22.playerRep = 32;
+solMvu22.playerStanding = "荣誉贵宾";
+const secretPlot22 = "绝密黑幕_私运古代魔导炮核心_9911";
+const secretAg22 = "绝密议程_蓄意抬高航运保险吞并商会_8822";
+wMvuAct22.diplomacy.find(d => (d.fromId === "solentis" && d.toId === "augustum") || (d.fromId === "augustum" && d.toId === "solentis")).secretAgenda = secretAg22;
+// 故意省略 fromName/toName/stageLabel 验证兜底绝不出现 undefined！
+wMvuAct22.polityConspiracies.push({
+  id: "consp_red22", fromId: "augustum", toId: "solentis", kind: "conspiracy",
+  headline: "深水港验货官失踪风波", publicRumor: "码头连日盛传验货官携账册神秘离港。",
+  hiddenPlot: secretPlot22, spilloverToPlayer: "商会暂停散客晶石赊账。",
+  stage: 2, status: "active", discoveredFacts: ["港口仓库发现无标晶石箱"]
+});
+wMvuAct22.characters.npc_sylva.present = true;
+E.triggerAncestorTamper(wMvuAct22, { targetCharId: "npc_sylva", tamperType: "rivalry", force: true });
+
+const mvuPayload22 = E.buildMvuChroniclePayload(wMvuAct22, { currentLocation: "珍珠湾" });
+const mvuPayloadJson22 = JSON.stringify(mvuPayload22);
+assert(mvuPayload22 && mvuPayload22.版本 === "7.0.0" &&
+  mvuPayload22.所在国态势?.国家?.includes("索伦蒂斯") &&
+  mvuPayload22.所在国态势?.国态?.includes("禁运") &&
+  mvuPayload22.诸国声望 && Array.isArray(mvuPayload22.发酵暗战) && mvuPayload22.发酵暗战.length === 1 &&
+  !mvuPayloadJson22.includes("undefined") && mvuPayload22.先祖因果,
+  "22F：buildMvuChroniclePayload 生成规范的 事件.虚海纪年 主 MVU 统一账本且绝无 undefined 污染");
+assert(!mvuPayloadJson22.includes(secretPlot22) && !mvuPayloadJson22.includes(secretAg22),
+  "22F：主 MVU 统一账本严格 0 泄露 hiddenPlot 与 secretAgenda");
+
+// 验证 compileWorldbookPromptBundle 强传导：六大国态 + 声望礼遇 + 同场双向潜台词 + 血谱联结 + 国家 fromView/toView，且 0 泄露机密！
+const bAct22 = E.compileWorldbookPromptBundle(wMvuAct22, { currentLocation: "珍珠湾" });
+const allOut22 = [bAct22.overview, bAct22.temporal, bAct22.mvuPlot, bAct22.mvuUpdate, bAct22.flatFallback,
+  ...Object.values(bAct22.polities).map(x => x.text), ...Object.values(bAct22.characters).map(x => x.text)].join("\n");
+assert(bAct22.mvuPlot.includes("贸易禁运") && bAct22.mvuPlot.includes("荣誉贵宾") &&
+  (bAct22.mvuPlot.includes("同场") || bAct22.mvuPlot.includes("潜台词") || bAct22.mvuPlot.includes("希尔薇娅")) &&
+  bAct22.mvuUpdate.includes("/事件/虚海纪年") &&
+  bAct22.characters.npc_sylva.text.includes("月枝") &&
+  bAct22.polities.lusentia.text.includes("头号军政威胁"),
+  "22F：compileWorldbookPromptBundle 将六大国态传导、声望礼遇、同场双向潜台词、血谱联结与国家双向视角真实编入世界书与 mvuPlot");
+assert(!allOut22.includes(secretPlot22) && !allOut22.includes(secretAg22),
+  "22F：全量世界书与 mvuPlot 输出严格 0 泄露未曝光 hiddenPlot 与 secretAgenda");
+
+// 反向吸收 stat_data.事件.虚海纪年（带单楼钳位，且兼容 国家/国名 与 声望值/声望 键名）
+const repBeforeMvu22 = solMvu22.playerRep;
+E.syncFromMvuStatData(wMvuAct22, {
+  世界: { 当前地点: "珍珠湾" },
+  事件: {
+    虚海纪年: {
+      所在国态势: { 国家: "索伦蒂斯王国", 声望值: repBeforeMvu22 + 99 },
+      先祖因果: { 侵蚀度: wMvuAct22.ancestorTamper.erosion + 12 }
+    }
+  }
+}, 12, "fp_mvu22");
+assert(solMvu22.playerRep === repBeforeMvu22 + 25, `22F：反向吸收主 MVU 声望变动自动钳位在 +25 上限，实测=${solMvu22.playerRep}`);
+assert(wMvuAct22.ancestorTamper.erosion >= 12, "22F：反向吸收主 MVU 先祖因果侵蚀度生效");
+
+// 宿主桥接写入 stat_data.事件.虚海纪年 隔离测试（原卡 世界/主角/事件.任务情报板 引用级 0 改动！）
+const mvuChronHost22 = host5({
+  seed: ({ start, store }) => {
+    start.archiveInitialized = true;
+    start.currentLocation = "珍珠湾";
+    E.applyDiplomacyAction(start, "solentis", "augustum", "embargo", "晶石禁运");
+    start.polities.find(p => p.id === "solentis").playerRep = 28;
+    store.set(E.STORAGE_PREFIX + "red41", JSON.stringify(start));
+  },
+  extra: ({ state, helper }) => {
+    const worldFreeze = Object.freeze({ 当前地点: "珍珠湾" });
+    const heroFreeze = Object.freeze({ 姓名: "晏澄" });
+    const questBoardFreeze = Object.freeze({ 进行中: { 常规委托: "保留" } });
+    const data22 = i => state.floors.get(i) || { stat_data: { 世界: worldFreeze, 主角: heroFreeze, 事件: { 任务情报板: questBoardFreeze } }, neighbor: { keep: "ok" } };
+    const stat22 = opts => opts.type === "message" ? data22(opts.message_id) : {};
+    helper.getVariables = stat22;
+    helper.Mvu.getMvuData = stat22;
+    helper.updateVariablesWith = (fn, opt) => {
+      const prev = stat22(opt), next = fn(prev);
+      assert(opt.type === "message" && prev.stat_data.世界 === next.stat_data.世界 &&
+        prev.stat_data.主角 === next.stat_data.主角 &&
+        prev.stat_data.事件.任务情报板 === next.stat_data.事件.任务情报板 &&
+        prev.neighbor === next.neighbor,
+        "22F：宿主写入 stat_data.事件.虚海纪年 严格隔离，原卡 世界/主角/任务情报板 引用级 0 改动");
+      state.floors.set(opt.message_id, next);
+      return next;
+    };
+  }
+});
+await mvuChronHost22.flush();
+const f1Chron22 = mvuChronHost22.state.floors.get(1)?.stat_data?.事件?.虚海纪年;
+assert(f1Chron22 && f1Chron22.版本 === "7.0.0" && f1Chron22.所在国态势?.国态?.includes("禁运"),
+  "22F：宿主 refreshPrompt 自动同频写入隔离键 stat_data.事件.虚海纪年");
+mvuChronHost22.win.__aetherChronicleDispose();
+
+// 22G. UI 真实渲染端到端验证（settings / rules / people(bloodline) 血谱、先祖因果干涉警报卡、改写祖先抽屉 1-based 对齐、护守按钮零 ReferenceError）
+let tray22 = { innerHTML: "", focus() {} };
+const ui22 = host5({
+  prefs: { autoCheckUpdate: false },
+  seed: ({ win, start, store }) => {
+    Object.assign(start, D.createDemoSandboxState());
+    start.chatId = "red41";
+    start.currentLocation = "珍珠湾";
+    E.applyDiplomacyAction(start, "solentis", "augustum", "embargo", "禁运测试");
+    store.set(E.STORAGE_PREFIX + "red41", JSON.stringify(start));
+    const origCreate = win.document.createElement;
+    win.document.createElement = tag => {
+      const el = origCreate(tag);
+      const origQ = el.querySelector;
+      el.querySelector = sel => sel === ".tray" ? tray22 : (origQ ? origQ(sel) : null);
+      return el;
+    };
+  }
+});
+await ui22.flush();
+ui22.click("open");
+ui22.click("settings");
+await ui22.tick();
+assert(tray22.innerHTML.includes("v7.0.0") && tray22.innerHTML.includes("stat_data.事件.虚海纪年"),
+  "22G：settings 抽屉真实渲染 0 报错且包含 v7.0.0 与主 MVU 统一账本说明");
+ui22.click("rules");
+await ui22.tick();
+assert(tray22.innerHTML.includes("当前所在国六大国态环境传导实时状态") &&
+  tray22.innerHTML.includes("贸易禁运") &&
+  tray22.innerHTML.includes("主 MVU 统一账本") &&
+  tray22.innerHTML.includes("6 卷明文硬规则典籍速查目录") &&
+  tray22.innerHTML.includes("卷四·血脉"),
+  "22G：rules 抽屉真实渲染六大国态传导实时状态、主 MVU 账本预览与 6 卷规则目录");
+ui22.click("close-sheet");
+ui22.click("tab", "people");
+ui22.click("people-sub", "bloodline");
+ui22.click("select-gen-char", "npc_sylva");
+await ui22.tick();
+assert(ui22.html().includes("改写此代先祖") && ui22.html().includes("模拟先祖篡改危机"),
+  "22G：people(bloodline) 血谱页真实渲染「改写此代先祖」与「模拟先祖篡改危机」按钮");
+// 触发先祖篡改危机 → 展示先祖因果干涉警报卡 → 打开第 2 代「改写此代先祖」抽屉并提交 → 红队校验 1-based 精准改写 generations[1] 而非 generations[0]！
+ui22.click("ancestor-trigger", "npc_sylva");
+await ui22.flush();
+assert(ui22.saved().ancestorTamper?.status === "active" &&
+  ui22.html().includes("先祖因果干涉警报") &&
+  ui22.html().includes("护守纹章·稳住羁绊") &&
+  ui22.html().includes("追溯先祖·重塑旧约"),
+  "22G：触发先祖危机后血谱页顶部醒目展示「先祖因果干涉警报卡」与西幻互动按钮");
+const uiOrigGen0 = ui22.saved().houseGenealogies.npc_sylva.generations[0].deed;
+ui22.click("ancestor-open-rewrite", "npc_sylva|2");
+await ui22.tick();
+assert(tray22.innerHTML.includes("改写此代先祖") && tray22.innerHTML.includes("ancestor_shift") && tray22.innerHTML.includes("西尔瓦努斯"),
+  "22G：点击第 2 代「改写此代先祖」精准展示第 2 代先祖（西尔瓦努斯）而非错位 1 代");
+ui22.submit("rewrite-ancestor", {
+  charId: "npc_sylva", genIndex: "2", newChoice: "第2代先祖改写星港秘约红队实测",
+  newSpouse: "", newTitle: "", targetHouseCharId: "player", relationType: "oath", allyPolityId: "lusentia"
+});
+await ui22.flush();
+assert(ui22.saved().houseGenealogies.npc_sylva.generations[1].deed.includes("第2代先祖改写星港秘约红队实测") &&
+  ui22.saved().houseGenealogies.npc_sylva.generations[0].deed === uiOrigGen0,
+  "22G：表单提交 1-based 世代改写精准命中 generations[1]，绝不错改 generations[0]");
+// 再触发一次并用按钮点击「护守纹章·稳住羁绊」
+ui22.click("ancestor-trigger", "npc_sylva");
+await ui22.flush();
+ui22.click("ancestor-defend", ui22.saved().ancestorTamper.id);
+await ui22.flush();
+assert(ui22.saved().ancestorTamper?.status === "repelled", "22G：点击「护守纹章·稳住羁绊」成功击退先祖篡改危机");
+ui22.win.__aetherChronicleDispose();
+
+console.log("[PASS] 22. v7.0.0 全量红队总验收（9条目6卷典籍 + 0古风/0Emoji + 10MB瘦身 + 先祖博弈四重连锁 + 主MVU统一账本 + 六大国态强传导 + UI端到端）全通关");
+console.log("\nALL 22 v7.0.0 VERIFICATION SUITES PASSED!");

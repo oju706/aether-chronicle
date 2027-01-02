@@ -615,7 +615,7 @@ const AETHER_DATA_MODULE = (() => {
       summary: "占据大陆中西部风痕草原与天镜湖的兽族超级霸权联盟，平时自治、战时集权。",
       leaders: [
         { name: "兽族联盟霸主", title: "诸族推举最高领袖", faction: "巡天王庭", note: "由各氏族推举最强者担任，任期至战死或罢免" },
-        { name: "联盟议会（各大族长与萨满）", title: "最高决策机构", faction: "狼/熊/半人马/狐等诸族", note: "决策战争、资源分配与巡天巨兽移动首都事务" }
+        { name: "联盟议会（各大氏族酋长与萨满）", title: "最高决策机构", faction: "狼/熊/半人马/狐等诸族", note: "决策战争、资源分配与巡天巨兽移动首都事务" }
       ],
       powerDistribution: [
         { faction: "巡天王庭与狼/熊主力战族", share: 38, color: "#eda096", stance: "尚武重诺、硬抗帝国边境压力" },
@@ -896,7 +896,7 @@ const AETHER_DATA_MODULE = (() => {
       ],
       summary: "统辖全世界血族十三氏族的隐世政体，以永恒黑夜之都诺克瓦罗斯为中枢暗中操纵诸国。",
       leaders: [
-        { name: "永夜元老院", title: "十三氏族最高立法与裁决机构", faction: "梵卓/托瑞朵/睿魔尔/布鲁赫等十三氏族", note: "由十三氏族族长、太古者及现任亲王代表组成" },
+        { name: "永夜元老院", title: "十三氏族最高立法与裁决机构", faction: "梵卓/托瑞朵/睿魔尔/布鲁赫等十三氏族", note: "由十三氏族领袖、太古者及现任亲王代表组成" },
         { name: "各区域血族亲王与苍棘之塔", title: "现世代理统治者与直属武力", faction: "内环亲王 / 苍棘之塔", note: "负责在各人类城市维持绯红帷幕并迎战教会审判庭" }
       ],
       powerDistribution: [
@@ -1716,14 +1716,14 @@ const AETHER_DATA_MODULE = (() => {
     ],
     karash: [
       { id: "set_kar_court", name: "巡天王庭", kind: "移动首都", lord: "兽族联盟霸主", lordTitle: "诸族推举最高领袖", house: "巡天巨兽背负王庭", prosperity: 82, garrison: 96, order: 80, specialty: "巡天巨兽移动首都 · 联盟议会 · 战时最高号令", status: "巡游草原", rumor: "巡天巨兽本季向风痕草原东缘缓行，令帝国铁炉堡神经紧绷。" },
-      { id: "set_kar_hyacinth", name: "风信子城", kind: "商贸加盟城", lord: "狐族大族长", lordTitle: "货币发行与风语商盟主事", house: "狐族 / 礼狐商盟", prosperity: 88, garrison: 68, order: 82, specialty: "联盟官方货币铸行 · 风语商队总站 · 跨国银行", status: "商贾云集", rumor: "狐族商队正悄悄收购帝国与精灵两边的魔晶原矿。" },
+      { id: "set_kar_hyacinth", name: "风信子城", kind: "商贸加盟城", lord: "狐族大酋长", lordTitle: "货币发行与风语商盟主事", house: "狐族 / 礼狐商盟", prosperity: 88, garrison: 68, order: 82, specialty: "联盟官方货币铸行 · 风语商队总站 · 跨国银行", status: "商贾云集", rumor: "狐族商队正悄悄收购帝国与精灵两边的魔晶原矿。" },
       { id: "set_kar_longyuan", name: "龙渊京", kind: "水域重镇", lord: "蝾螈族水灵大萨满", lordTitle: "天镜湖水域城主", house: "蝾螈族 / 鼠族工匠盟", prosperity: 76, garrison: 78, order: 78, specialty: "天镜湖水师 · 灵气术法 · 魔物育种与移动平台工坊", status: "水泽灵秀", rumor: "天镜湖深处近日偶现异样元素波动，萨满们正在占卜。" },
-      { id: "set_kar_windscar", name: "风痕草原诸部牧野", kind: "核心战族领", lord: "狼族、熊族与半人马大族长", lordTitle: "三大战族共主", house: "狼族 / 熊族 / 半人马 / 猫族", prosperity: 70, garrison: 92, order: 74, specialty: "半人马铁骑 · 熊族破阵重兵 · 优育战兽牧群", status: "枕戈待旦", rumor: "边境奴隶贩子再度出没，猫族斥候已展开暗中猎杀。" }
+      { id: "set_kar_windscar", name: "风痕草原诸部牧野", kind: "核心战族领", lord: "狼族、熊族与半人马大酋长", lordTitle: "三大战族共主", house: "狼族 / 熊族 / 半人马 / 猫族", prosperity: 70, garrison: 92, order: 74, specialty: "半人马铁骑 · 熊族破阵重兵 · 优育战兽牧群", status: "枕戈待旦", rumor: "边境奴隶贩子再度出没，猫族斥候已展开暗中猎杀。" }
     ],
     vannia: [
       { id: "set_van_capital", name: "梵蒂亚圣都", kind: "神权首都", lord: "梵尼亚教皇与侍神圣女", lordTitle: "最高神权执政", house: "圣座会议 / 辉煌教会", prosperity: 90, garrison: 94, order: 96, specialty: "辉煌女神圣殿 · 圣仪院 · 白羽裁庭 · 圣学院", status: "圣光肃穆", rumor: "白羽裁庭近日收紧了外来魔导器的强制登记审查。" },
       { id: "set_van_skydom", name: "神迹浮岛空域", kind: "空中要塞群", lord: "圣翼骑士团团长", lordTitle: "全大陆最强空军统帅", house: "圣翼骑士团", prosperity: 76, garrison: 98, order: 92, specialty: "立体云海交通 · 圣翼骑士团驻地 · 高空巡防", status: "云端严备", rumor: "圣翼巡逻队在东海云层边际曾与伯伦斯浮空探针短暂对峙。" },
-      { id: "set_van_houses", name: "光尘高地（十二圣羽采邑）", kind: "圣羽贵族领", lord: "圣羽十二大家族族长会", lordTitle: "世袭荣誉家族（隶属教廷）", house: "圣羽十二大家族", prosperity: 80, garrison: 80, order: 88, specialty: "圣纹工坊 · 圣礼器锻造 · 比翼斗竞技场", status: "荣耀森严", rumor: "两家百年宿怨的圣羽贵族近日再度约定了比翼斗。" }
+      { id: "set_van_houses", name: "光尘高地（十二圣羽采邑）", kind: "圣羽贵族领", lord: "圣羽十二世家家主议会", lordTitle: "世袭荣誉家族（隶属教廷）", house: "圣羽十二大家族", prosperity: 80, garrison: 80, order: 88, specialty: "圣纹工坊 · 圣礼器锻造 · 比翼斗竞技场", status: "荣耀森严", rumor: "两家百年宿怨的圣羽贵族近日再度约定了比翼斗。" }
     ],
     lusentia: [
       { id: "set_lus_capital", name: "卢泰西亚", kind: "王庭首都", lord: "凤凰王艾尔瑞安 & 永恒女王塞蕾诺亚", lordTitle: "二元宫廷共主", house: "高精灵双宫与五院", prosperity: 86, garrison: 82, order: 78, specialty: "凤羽政务院 · 恒星仪典院 · 星辉学塔 · 弦星区", status: "华美迟暮", rumor: "弦星区年轻精灵私下传阅的「复兴之问」已令凤羽政务院倍感棘手。" },
