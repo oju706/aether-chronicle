@@ -1,8 +1,8 @@
 {
-  "version": "7.0.2",
-  "tag": "v7.0.2",
+  "version": "7.1.0",
+  "tag": "v7.1.0",
   "releasedAt": "2027-01-02",
-  "notes": "v7.0.2 · 默认仅识别到原卡 MVU 完成更新后才触发副 API，叠加 503/429/空楼/系统报错废楼硬拦截与楼层无变化校验，彻底根治主模型 503 报错时的副 API 虚空调用，完整保留 6 卷纯西幻硬规则典籍与 IndexedDB 零占 10MB 架构。",
-  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v7.0.2/dist/aether-chronicle.js",
-  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v7.0.2.json"
+  "notes": "v7.1.0 · 新增「主动世界线特异点（星界分岔录）」三源六母题反同质化与四轨保底触发（7日/10轮双轨冷却 + 首次破冰 + 4日递增保底 + 三阶段四结局）；独立联动世界书 uid 6/7/8 全面升级为「高贵双模纯 EJS 核心」（脱离脚本亦可直读 stat_data 独立自驱全功能）；新增第 7 套暖羊皮纸星蓝正则（<ac_singularity>）与特异点观测台面板。",
+  "scriptUrl": "https://gcore.jsdelivr.net/gh/oju706/aether-chronicle@v7.1.0/dist/aether-chronicle.js",
+  "downloadUrl": "https://raw.githubusercontent.com/oju706/aether-chronicle/main/%E9%85%92%E9%A6%86%E5%8A%A9%E6%89%8B%E8%84%9A%E6%9C%AC-%E8%99%9A%E6%B5%B7%E7%BA%AA%E5%B9%B4%E4%BB%AA-%E7%A6%BB%E7%BA%BF%E5%AE%8C%E6%95%B4%E5%8C%85-v7.1.0.json"
 }

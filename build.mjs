@@ -1,11 +1,11 @@
 // build.mjs
-// 将 v7.0 源码打包成角色脚本、可读 JS、9 条目独立联动世界书与独立离线预览。
+// 将 v7.1 源码打包成角色脚本、可读 JS、9 条目高贵双模纯 EJS 独立联动世界书、7 套暖羊皮纸正则与独立离线预览。
 
 import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "7.0.2";
+const VERSION = "7.1.0";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 默认仅识别到原卡 MVU 完成更新后才触发副 API，叠加 503/429/空楼/系统报错废楼硬拦截与楼层无变化校验，彻底根治主模型 503 报错时的副 API 虚空调用，完整保留 6 卷纯西幻硬规则典籍与 IndexedDB 零占 10MB 架构。`,
+  notes: `${TAG} · 新增「主动世界线特异点（星界分岔录）」三源六母题反同质化与四轨保底触发（7日/10轮双轨冷却 + 首次破冰 + 4日递增保底 + 三阶段四结局）；独立联动世界书 uid 6/7/8 全面升级为「高贵双模纯 EJS 核心」（脱离脚本亦可直读 stat_data 独立自驱全功能）；新增第 7 套暖羊皮纸星蓝正则（<ac_singularity>）与特异点观测台面板。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");
@@ -329,7 +329,7 @@ const loaderJson = {
 fs.writeFileSync(path.join(dir, loaderFileName), JSON.stringify(loaderJson, null, 2), "utf8");
 
 // 独立联动世界书（标准 SillyTavern World Info JSON）：
-// 6 卷核心级硬严谨中文明文规则典籍（脚本永不覆盖）+ 3 条带中文说明注释的双源自动取数数据槽（无活跃态 0 Token）！
+// 6 卷核心级硬严谨中文明文规则典籍（脚本永不覆盖）+ 3 条高贵双模纯 EJS 自动数据槽（脚本态读 window / 首帧回退 getvar / 脱脚本纯 EJS 直读 stat_data 独立自驱；空态或战斗态严格 0 Token）！
 const worldbookFileName = `世界书-虚海纪年仪-动态联动书-${TAG}.json`;
 const makeWorldbookEntry = (uid, comment, content, { constant = true, keys = [], order, position, depth = 4, role = 0, ignoreBudget = true }) => ({
   uid,
@@ -366,10 +366,280 @@ const makeWorldbookEntry = (uid, comment, content, { constant = true, keys = [],
   cooldown: 0,
   delay: 0
 });
+function pureEjsStandaloneCore(KIND) {
+  try {
+    if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") {
+      const fromWin = window.__aetherChronicleArchive()?.prompt?.[KIND];
+      return typeof fromWin === "string" ? fromWin : "";
+    }
+    if (typeof getvar !== "function") return "";
+    const fromVar = getvar("aether_chronicle.prompt." + KIND, { defaults: "" });
+    if (typeof fromVar === "string" && fromVar.trim()) return fromVar;
+
+    // ===== 纯 EJS 独立自驱模式（脚本未挂载且楼层镜像为空时，直读 stat_data 独立运行） =====
+    const sd = getvar("stat_data", { defaults: {} });
+    if (!sd || typeof sd !== "object" || Array.isArray(sd)) return "";
+    const wObj = sd["世界"] && typeof sd["世界"] === "object" ? sd["世界"] : {};
+    const hero = sd["主角"] && typeof sd["主角"] === "object" ? sd["主角"] : {};
+    const rels = sd["关系列表"] && typeof sd["关系列表"] === "object" ? sd["关系列表"] : {};
+    const evObj = sd["事件"] && typeof sd["事件"] === "object" ? sd["事件"] : {};
+    const ledger = evObj["虚海纪年"] && typeof evObj["虚海纪年"] === "object" ? evObj["虚海纪年"] : {};
+    const legacyTasks = evObj["虚海纪年任务"] && typeof evObj["虚海纪年任务"] === "object" ? evObj["虚海纪年任务"] : {};
+
+    const timeStr = String(wObj["时间"] || sd["当前时间"] || "").trim();
+    const locStr = String(wObj["当前地点"] || wObj["地点"] || sd["当前地点"] || "").trim();
+    const hasLedger = Object.keys(ledger).length > 0 || (legacyTasks["进行中"] && Object.keys(legacyTasks["进行中"]).length > 0);
+    const hasTimeLoc = Boolean(timeStr && locStr);
+    if (!hasLedger && !hasTimeLoc) return "";
+
+    // 1) 战斗态 / 原卡主线大事件 / 任务助手终局礼让检测（高潮期严格静默返回 ""）
+    const combatRe = /直至战斗结束|战斗中|交战中|未结算战斗|激战中/;
+    const endgameRe = /100档|终章|剧情终局|最终章/;
+    const flatText = v => {
+      if (!v) return "";
+      if (typeof v === "string") return v;
+      try { return JSON.stringify(v); } catch { return ""; }
+    };
+    const isCombat = Boolean(
+      sd["战斗中"] === true || wObj["战斗中"] === true || evObj["战斗中"] === true ||
+      (sd["战斗"] && typeof sd["战斗"] === "object" && (sd["战斗"]["进行中"] || sd["战斗"]["开启"] || sd["战斗"]["回合"])) ||
+      (sd["战斗状态"] && sd["战斗状态"] !== "无" && sd["战斗状态"] !== "非战斗" && sd["战斗状态"] !== "结束") ||
+      combatRe.test(flatText(hero["状态"] || hero["战斗状态"] || "")) ||
+      Object.values(rels).some(r => combatRe.test(flatText(r)))
+    );
+    const isMainClimax = Boolean(evObj["开启"] === true || evObj["主线高潮"] === true || (evObj["主线"] && evObj["主线"]["高潮"] === true));
+    const isTaskEndgame = endgameRe.test(flatText(evObj["任务情报板"] || sd["任务情报板"] || ""));
+    if (isCombat || isMainClimax || isTaskEndgame) return "";
+
+    // 2) 日历解析与所在国/声望推导
+    const parseDay = (ts, rawDay) => {
+      const nDay = Number(rawDay);
+      if (Number.isFinite(nDay) && nDay > 0) return Math.floor(nDay);
+      const m = /(-?\d+)\s*年\s*(\d+)\s*月\s*(\d+)\s*日/.exec(ts);
+      if (m) return Math.max(1, (parseInt(m[1], 10) || 0) * 365 + (parseInt(m[2], 10) || 1) * 30 + (parseInt(m[3], 10) || 1));
+      const m2 = /第\s*(\d+)\s*[天日]/.exec(ts);
+      if (m2) return Math.max(1, parseInt(m2[1], 10) || 1);
+      return 0;
+    };
+    const dayNum = parseDay(timeStr, wObj["天数"] ?? sd["天数"]);
+    const tierStr = String(hero["生命层级"] || hero["层级"] || hero["阶位"] || "").trim();
+
+    const POLITY_HINTS = [
+      ["阿斯塔利亚自由联邦", ["阿斯塔利亚", "白焰港", "星辉", "自由联邦", "翡翠湾"]],
+      ["奥古斯提姆帝国", ["奥古斯提姆", "铁棘", "帝都", "皇都", "赤钢"]],
+      ["索伦蒂斯联合王国", ["索伦蒂斯", "三塔", "银冠", "联合王国"]],
+      ["翡翠银月议会", ["翡翠林", "银月", "世界树", "古森"]],
+      ["卡斯特尔商业同盟", ["卡斯特尔", "黄金港", "自由港", "商盟"]],
+      ["北境霜原诸部", ["北境", "寒霜", "冻原", "冰峡"]],
+      ["灼沙圣域", ["灼沙", "烈日", "赤漠", "圣域"]],
+      ["群岛海盟", ["群岛", "潮汐港", "外海"]],
+      ["深渊边疆防线", ["深渊", "焦土", "裂隙边疆"]],
+      ["星环中立领", ["星环", "公理", "法环高塔", "观测站"]]
+    ];
+    const pStateRaw = ledger["所在国态势"] || ledger["国态"] || null;
+    const inferPolity = () => {
+      if (pStateRaw && typeof pStateRaw === "object" && pStateRaw["国家"]) return String(pStateRaw["国家"]);
+      for (const [name, kws] of POLITY_HINTS) {
+        if (kws.some(k => locStr.includes(k))) return name;
+      }
+      return "";
+    };
+    const residentPolity = inferPolity();
+    const macroLabel = (pStateRaw && typeof pStateRaw === "object"
+      ? String(pStateRaw["国态"] || pStateRaw["态势"] || "")
+      : (typeof pStateRaw === "string" ? pStateRaw : "")) || "和平稳态";
+    const MACRO_GUIDE = {
+      "和平稳态": "物价基准100%，城门例检、传送阵常规开放，街巷商队与旅人往来如常。",
+      "改制新生": "物价+10%~15%，新旧徽章并检、跨国文书须加盖新政厅印鉴，街头可见新政宣讲与旧纪元流亡者（公共空间至少落地2项细节）。",
+      "贸易禁运": "晶石/药剂物价+20%~30%，港口与货运阵严查货单产地，码头滞留商船且灰市掮客活跃（公共空间至少落地2项细节）。",
+      "边境摩擦": "战备铁料与疗伤药+15%~20%，城门盘问外籍旅人、争议传送须实名，街头可见使节、巡逻卫队与小股难民（至少落地2项细节）。",
+      "全面交战": "军需口粮+30%~45%，战时严检铭牌与宵禁、民用跨国传送受限，神殿与城门聚集难民、伤兵与征召车队（至少落地2项细节）。",
+      "战区戒严": "常规商铺大半歇业、物价+40%~60%，最高军管宵禁且民用传送封锁，随处可见负伤守军、法环结界师与战地传令骑手（至少落地2项细节）。"
+    };
+    const repMap = ledger["诸国声望"] && typeof ledger["诸国声望"] === "object" ? ledger["诸国声望"] : {};
+    const repValueOf = v => {
+      if (v && typeof v === "object") return Number(v["声望值"] ?? v["声望"] ?? v["值"] ?? 0) || 0;
+      return Number(v) || 0;
+    };
+    const repTierInfo = v => {
+      const n = repValueOf(v);
+      if (n <= -60) return [n, "通缉敌视", "城防追捕、官方服务关闭、灰市+30%"];
+      if (n <= -20) return [n, "警戒盘查", "入城严检、商会+15%、暂停高酬委托"];
+      if (n < 20) return [n, "中立旅人", "常规通行与平价交易"];
+      if (n < 50) return [n, "荣誉贵宾", "入城免盘查、商会9折、每幕免费打听1条政局实情"];
+      if (n < 80) return [n, "特许盟友", "城际传送半价、每7日可调动卫队协防1次"];
+      return [n, "执政顾问", "列席议院建言、每14日可推动1项法案或停战斡旋"];
+    };
+
+    const conspiracies = Array.isArray(ledger["发酵暗战"]) ? ledger["发酵暗战"] : [];
+    const ancestor = ledger["先祖因果"] && typeof ledger["先祖因果"] === "object" ? ledger["先祖因果"] : null;
+    const warFront = ledger["活跃战线"] && typeof ledger["活跃战线"] === "object" ? ledger["活跃战线"] : null;
+    const rawTasks = ledger["时空任务"] || legacyTasks["进行中"] || [];
+    const tList = Array.isArray(rawTasks) ? rawTasks : (rawTasks && typeof rawTasks === "object" ? Object.values(rawTasks) : []);
+    const singRaw = ledger["世界线特异点"];
+    const activeSing = singRaw && typeof singRaw === "object" &&
+      singRaw["状态"] !== "已结案" && (singRaw["标题"] || singRaw["母题"]) ? singRaw : null;
+
+    // 3) 主动世界线特异点（7日/10轮双轨冷却 + 首次破冰 + 4日递增保底 + 三源×六母题反同质化）
+    const singRec = ledger["特异点记录"] && typeof ledger["特异点记录"] === "object" ? ledger["特异点记录"] : {};
+    const histCount = Number(singRec["累计次数"] ?? singRec["已触发数"] ?? 0) || 0;
+    const lastDay = Number(singRec["上次结案日"] ?? -999);
+    const curSync = Number(ledger["累计轮次"] ?? singRec["当前轮次"] ?? 0) || 0;
+    const lastSync = Number(singRec["上次结案轮次"] ?? 0) || 0;
+    const lastSource = String(singRec["上次锚点源"] || "");
+    const recentMotifs = Array.isArray(singRec["近期母题"]) ? singRec["近期母题"].map(String) : [];
+    const relNames = Object.keys(rels).filter(k => k && !/^主角|玩家|player$/i.test(k));
+    const CANON_NODES = [
+      "第二次位面交汇（复兴前230年）",
+      "公理圣球降世与奥术法环立约",
+      "白焰港自由联邦立宪纪元",
+      "奥古斯提姆北境铸铁盟约",
+      "翡翠林银月议会封林旧誓",
+      "索伦蒂斯三塔星轨观测站落成"
+    ];
+    const MOTIFS = [
+      { id: "lost_pact", name: "失落旧约", desc: "被典籍抹去的古老条约或尘封密档浮出水面，撼动现世正当性" },
+      { id: "mirror_fate", name: "宿命镜像", desc: "核心人物当年走向截然相反抉择的异质投影正悄然渗入现世" },
+      { id: "landmark_wake", name: "地标异变", desc: "城邦地下古阵、尖塔或古海遗迹响应异常源能共鸣，显露尘封机关" },
+      { id: "future_omen", name: "未来灾厄", desc: "占星台与边境法阵映出尚未降临的焦土征兆，暗藏提前破局契机" },
+      { id: "arcane_windfall", name: "异界机缘", desc: "失落多年的古奥术手稿、秘宝坐标或奇遇残卷随星象微光现世" },
+      { id: "paradox_swap", name: "悖论置换", desc: "城门通牒、纹章名录或民间传闻出现令人哭笑不得的身份错位悬案" }
+    ];
+    const seedStr = timeStr + "|" + locStr + "|" + histCount;
+    let hash = 2166136261;
+    for (let i = 0; i < seedStr.length; i++) { hash ^= seedStr.charCodeAt(i); hash = Math.imul(hash, 16777619); }
+    const roll = (hash >>> 0) % 100;
+    let shouldSeedSing = false;
+    let seedReason = "";
+    if (!activeSing) {
+      if (histCount === 0) {
+        if (dayNum >= 2 || curSync >= 4 || hasLedger || hasTimeLoc) {
+          shouldSeedSing = true;
+          seedReason = "首次破冰保底触发";
+        }
+      } else {
+        const dGap = dayNum - lastDay;
+        const tGap = curSync - lastSync;
+        if (dGap >= 7 || tGap >= 10) {
+          const step = Math.max(Math.max(0, dGap - 7), Math.floor(Math.max(0, tGap - 10) / 2));
+          const thresh = step >= 3 ? 100 : [35, 55, 75, 100][step];
+          if (roll < thresh) {
+            shouldSeedSing = true;
+            seedReason = thresh >= 100 ? "四日递增保底必出" : ("日历奇点命中(" + roll + "<" + thresh + ")");
+          }
+        }
+      }
+    }
+    const pickSingSeed = () => {
+      const pool = [];
+      if (relNames.length) pool.push("character");
+      if (locStr) pool.push("location");
+      pool.push("event");
+      const filteredSrc = pool.filter(s => s !== lastSource);
+      const srcPool = filteredSrc.length ? filteredSrc : pool;
+      const srcType = srcPool[(hash >>> 3) % srcPool.length];
+      const anchor = srcType === "character"
+        ? relNames[(hash >>> 6) % relNames.length]
+        : srcType === "location"
+          ? locStr
+          : CANON_NODES[(hash >>> 6) % CANON_NODES.length];
+      const srcLabel = srcType === "character" ? "原典人物" : srcType === "location" ? "城邦地标" : "历史事件";
+      const availMotifs = MOTIFS.filter(m => !recentMotifs.slice(-2).includes(m.id) && !recentMotifs.slice(-2).includes(m.name));
+      const mList = availMotifs.length ? availMotifs : MOTIFS;
+      const motif = mList[(hash >>> 9) % mList.length];
+      return { srcType, srcLabel, anchor, motif };
+    };
+
+    if (KIND === "overview") {
+      const lines = ["【虚海纪年仪 · 现世概况（纯 EJS 独立模式）】"];
+      if (timeStr || locStr) {
+        lines.push("- 现世刻度：" + (timeStr || "未录日期") + " ｜ 所在地点：" + (locStr || "未录地点") + (tierStr ? " ｜ 主角层级：" + tierStr : ""));
+      }
+      if (residentPolity || pStateRaw) {
+        lines.push("- 所在国态势：" + (residentPolity || "当地政权") + " · " + macroLabel);
+      }
+      const repEntries = Object.entries(repMap).slice(0, 6);
+      if (repEntries.length) {
+        lines.push("- 诸国声望：" + repEntries.map(([k, v]) => {
+          const [nv, tName] = repTierInfo(v);
+          return k + " " + (nv > 0 ? "+" + nv : nv) + "（" + tName + "）";
+        }).join("；"));
+      }
+      if (relNames.length) {
+        lines.push("- 已知关联人物：" + relNames.slice(0, 8).join("、") + (relNames.length > 8 ? " 等共 " + relNames.length + " 人" : ""));
+      }
+      const activeSummary = [];
+      if (conspiracies.length) activeSummary.push("发酵暗战 " + conspiracies.length + " 起");
+      if (ancestor) activeSummary.push("先祖因果波动（侵蚀 " + (ancestor["侵蚀度"] ?? 0) + "%）");
+      if (warFront) activeSummary.push("活跃战线：" + (warFront["战役"] || warFront["战役名"] || "前线交锋"));
+      if (tList.length) activeSummary.push("时空任务 " + tList.length + " 席");
+      if (activeSing) activeSummary.push("世界线特异点【" + (activeSing["标题"] || activeSing["母题"]) + "】（阶段" + (activeSing["阶段"] || 1) + "/3 · 渗漏" + (activeSing["渗漏度"] ?? 0) + "%）");
+      if (activeSummary.length) lines.push("- 活跃事件摘要：" + activeSummary.join("；"));
+      return lines.join("\n");
+    }
+
+    if (KIND === "mvuPlot") {
+      const lines = ["【虚海纪年仪 · 本幕强传导与特异点指引（纯 EJS 独立模式）】"];
+      lines.push("1. 【六大国态传导｜" + (residentPolity || "当前政权") + " · " + macroLabel + "】：" + (MACRO_GUIDE[macroLabel] || MACRO_GUIDE["和平稳态"]));
+      const repEntries = Object.entries(repMap).slice(0, 5);
+      if (repEntries.length) {
+        lines.push("2. 【声望机械礼遇】：" + repEntries.map(([k, v]) => {
+          const [nv, tName, perk] = repTierInfo(v);
+          return k + "(" + (nv > 0 ? "+" + nv : nv) + "/" + tName + "：" + perk + ")";
+        }).join("；"));
+      }
+      if (conspiracies.length) {
+        lines.push("3. 【发酵暗战边界】：仅可呈现街巷风声、货单异常与可查证物证，严禁未查证提前点破幕后黑手。");
+      }
+      if (ancestor) {
+        lines.push("4. 【先祖因果推进】：当前涉事家族「" + (ancestor["涉事氏族"] || ancestor["家族"] || "涉事氏族") + "」（阶段" + (ancestor["阶段"] || 1) + "/3，侵蚀" + (ancestor["侵蚀度"] ?? 0) + "%），严禁让伙伴失忆，须区分现世本心与氏族压力。");
+      }
+      if (tList.length) {
+        lines.push("5. 【时空任务】：当前活跃 " + tList.length + " 席，严格按回响/代理/降临递进，严禁提前剧透来历与弱点。");
+      }
+      if (activeSing) {
+        const stg = Number(activeSing["阶段"] || 1);
+        const seep = Number(activeSing["渗漏度"] ?? 20);
+        const mName = String(activeSing["母题"] || "星界奇遇");
+        const sTitle = String(activeSing["标题"] || "未命名异象");
+        const sAnchor = String(activeSing["锚点"] || locStr || "当地");
+        const sOmen = String(activeSing["现世异象"] || "局部出现难以按常理解释的旧物、碑文或星光重影");
+        lines.push("6. 【活跃世界线特异点 · 推进与四结局】：当前「" + sTitle + "」（母题：" + mName + "｜锚点：" + sAnchor + "｜阶段" + stg + "/3｜渗漏" + seep + "%）。现世可见异象：" + sOmen + "。严禁直接剧透平行因果全貌；玩家可在正文中实地查证、击碎破命、截胡吸纳或收编观测（渗漏满100%按母题自然收束）。若本楼推进阶段或结案，须在对应段落末另起一行附带标签：");
+        lines.push("<ac_singularity>" + mName + "｜阶段" + stg + "｜" + sTitle + "｜" + sAnchor + "｜" + sOmen.slice(0, 58) + "｜查证异象根源或择机干预</ac_singularity>");
+      } else if (shouldSeedSing) {
+        const seed = pickSingSeed();
+        lines.push("6. 【世界线特异点初现结晶指令（" + seedReason + "）】：当前非高潮礼让期，请在本幕自然结晶 1 条阶段 1（微光初现）的世界线特异点！锚定来源：【" + seed.srcLabel + " · " + seed.anchor + "】，指定母题：【" + seed.motif.name + "（" + seed.motif.desc + "）】。严禁一口气剧透平行因果全貌，仅呈现 1 处清晰可观测、可交互的现世异象，并在该段末尾另起一行严格输出以下标签（禁放代码块或折叠块）：");
+        lines.push("<ac_singularity>" + seed.motif.name + "｜阶段1·初现｜请拟定西幻标题｜" + seed.anchor + "｜请写≤60字现世可见异象｜请写1条可循方向</ac_singularity>");
+      }
+      return lines.join("\n");
+    }
+
+    if (KIND === "mvuUpdate") {
+      return [
+        "OTHER SPECIFIC REQUIREMENTS:",
+        "【虚海纪年仪 · 纯 EJS 独立变量更新协议（隔离路径授权）】",
+        "- 仅授权在隔离路径 `/事件/虚海纪年`（及兼容路径 `/事件/虚海纪年任务`）执行标准 JSON Patch 增量更新，严禁修改原卡 `世界`、`主角`、`关系列表`、`任务情报板` 或 `群像助手` 节点。",
+        "- 单楼数值硬上限（严禁越界）：",
+        "  1) `/事件/虚海纪年/诸国声望/<国名>`：常规协助 ±8，重大功绩/背叛 ±25（总区间 -100 ~ +100，无实绩则 0 变动）；",
+        "  2) `/事件/虚海纪年/先祖因果/侵蚀度`：单楼至多 +25（总区间 0 ~ 100）；",
+        "  3) `/事件/虚海纪年/世界线特异点/渗漏度`：单楼至多 +25（总区间 0 ~ 100；1~33阶段1 / 34~79阶段2 / 80~99阶段3 / 100自然收束）；结案后将 `状态` 置为 `已结案` 并递增 `/事件/虚海纪年/特异点记录/累计次数`、记录 `上次结案日` 与 `上次锚点源`；",
+        "  4) `/事件/虚海纪年/活跃战线`（城防/裂隙/和谈三轨）：单楼每轨至多 ±20。",
+        "- 若本楼初现或推进世界线特异点，请同步写入 `/事件/虚海纪年/世界线特异点`（含 `母题`、`锚点`、`标题`、`阶段`、`渗漏度`、`现世异象`、`状态`）。"
+      ].join("\n");
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+const buildPureEjsStandaloneBody = (kind, noteDesc) => {
+  const safeKind = JSON.stringify(kind);
+  return `<%- (() => { /* 【自动数据槽·无需修改】${noteDesc}（高贵双模纯 EJS 核心：脚本已挂载优先读 window 实时态且返回 null 时绝不调用 getvar；未挂载先回退楼层镜像 getvar("aether_chronicle.prompt.${kind}")；脱脚本且镜像为空时直读 stat_data 独立自驱全功能；空态或战斗高潮期 0 Token） */ return (${pureEjsStandaloneCore.toString()})(${safeKind}); })() %>`;
+};
 const makeStandaloneEntry = (uid, comment, kind, noteDesc, posOpts) => makeWorldbookEntry(
   uid,
   comment,
-  `<%- (() => { /* 【自动数据槽·无需修改】${noteDesc}（双源优先读 window 实时态，首帧安全回退楼层 getvar；可在插件顶栏点「规则」展开查看本轮实际发给 AI 的纯中文原文） */ try { if (typeof window !== "undefined" && typeof window.__aetherChronicleArchive === "function") { const fromWin = window.__aetherChronicleArchive()?.prompt?.${kind}; return typeof fromWin === "string" ? fromWin : ""; } const fromVar = typeof getvar === "function" ? getvar("aether_chronicle.prompt.${kind}", { defaults: "" }) : ""; return typeof fromVar === "string" ? fromVar : ""; } catch { return ""; } })() %>`,
+  buildPureEjsStandaloneBody(kind, noteDesc),
   { constant: true, keys: [], ignoreBudget: true, ...posOpts }
 );
 
@@ -380,7 +650,7 @@ const RULE_VOL1_GENERAL = `【虚海纪年仪 · 卷一·总则：优先级、�
   1. 当正文处于战斗结算期、原卡主线高潮或同伴个人终章时，本扩展一切非紧急远方公报、跨国风声与自发演化强制退居静默背景，绝不抢戏。
   2. 当《群像助手》并存时，微观角色日常交由群像负责，本扩展专注宏观诸国局势、六大国态环境传导、世家血脉与跨时代格局。
   3. 当《任务助手》并存时，常规个人悬赏互不越界，本扩展仅主责宏观政局、先祖因果、位面裂隙与跨时代主线。
-- P2【宏观传导与玩法结算】：六大国态正文强制传导、声望六阶机械特权、跨国暗战三阶段四路线、先祖因果博弈、时空来客四态、位面裂隙与六大专属羊皮纸标签。
+- P2【宏观传导与玩法结算】：六大国态正文强制传导、声望六阶机械特权、跨国暗战三阶段四路线、先祖因果博弈、时空来客四态、位面裂隙、主动世界线特异点与七大专属羊皮纸标签。
 
 二、四条绝对禁止红线（触犯即判定违规，必须立即拦截）：
 1. 【严禁全知剧透与凭空读心】：现世一切角色（含主角与同行伙伴）仅能获知正文亲眼目睹、亲耳听闻或实地查证的线索；严禁提前点破未曝光的暗战黑手、外交 \`secretAgenda\`、时空来客的真实时代来源与后台弱点，严禁跳过言行细节直接读心。
@@ -492,15 +762,42 @@ const RULE_VOL5_TEMPORAL = `【虚海纪年仪 · 卷五·时空：时空来客�
 - **封印结界结算**：协助奥术法环或城防卫队构筑封印结界后，获法环/驻留国声望 \`+15\` + 同层级研究酬金 + 高阶观测区通行凭证。
 
 四、次元战线三轨制硬规（城防 / 裂隙 / 和谈）：
-- **单回合每轨变动硬上限 \`±20\`**，仅在正文确有对应战术行动落定时推进；达成「封隙凯旋」或「双界共存和约」后铭刻大陆编年节点，参战国声望提升 1 阶（最高至执政顾问），并限授 1 件同层级战功授勋遗物。`;
+- **单回合每轨变动硬上限 \`±20\`**，仅在正文确有对应战术行动落定时推进；达成「封隙凯旋」或「双界共存和约」后铭刻大陆编年节点，参战国声望提升 1 阶（最高至执政顾问），并限授 1 件同层级战功授勋遗物。
 
-const RULE_VOL6_TAGS = `【虚海纪年仪 · 卷六·美化：六大专属标签硬触发矩阵（配合暖羊皮纸原生正则渲染）】
+五、主动世界线特异点（星界分岔录）完整硬规：
+- **并发与双轨解禁冷却**：全大陆同一时刻并发上限 **1 条**；结案后冷却 **7 游戏日**（若原地闲聊历法未推进，自上次结案后累计同步满 **10 轮** 亦自动解禁冷却，彻底杜绝历法静止锁死）。
+- **生态礼让与四轨保底触发**：
+  1. 战斗结算期、原卡主线大事件与任务助手终局高潮期严格静默礼让，绝不抢戏；
+  2. \`轨 0 · 首次破冰保底\`：当前聊天从未触发过特异点时，只要已初始化并满 **2 游戏日** 或累计 **4 轮** 同步即 **100% 必出** 第 1 条（即便走纯正史、历史偏离度 \`0%\` 亦从原典人物/地点/事件自然结晶）；
+  3. \`轨 1 · 大事即时触发\`：冷却解禁后，政权改制/覆灭/建国、城邦易主、改写先祖或重大编年里程碑即时触发；
+  4. \`轨 2 · 奇点/战火触发\`：冷却解禁后，历史偏离度跨过 \`25% / 50% / 75%\` 或处于战时/高阶裂隙满 3 日即时触发；
+  5. \`轨 3 · 四日递增保底\`：冷却解禁后每多等 1 游戏日（或每多 2 轮），确定性日历奇点阈值由 \`35% → 55% → 75% → 100%\` 递增，**至多 4 日（或 8 轮）100% 保底必出**（同日重摇保持确定性一致）。
+- **三源轮转 × 六大西幻母题反同质化硬表**：
+  * **三源严禁相邻重复**：\`character\`（原典人物锚点） / \`location\`（城邦地标锚点） / \`event\`（历史事件锚点），近期已用锚点自动回避；
+  * **六大西幻母题严禁任意连续 3 次重复**（6 次内轮遍全 6 母题，覆盖正面奇遇、悬疑错位、旧约翻案、遗迹苏醒、未来预警与宿命镜像）：
+    1. \`lost_pact\`【失落旧约 · 过去翻案】：被典籍抹去的古老条约或尘封密档浮出水面，撼动现世正当性；
+    2. \`mirror_fate\`【宿命镜像 · 人物逆路】：某位核心人物当年走向截然相反抉择的异质投影悄然渗入现世；
+    3. \`landmark_wake\`【地标异变 · 遗迹苏醒】：城邦地下古阵、尖塔或古海遗迹响应异常源能共鸣，显露尘封机关；
+    4. \`future_omen\`【未来灾厄 · 战火预警】：占星台与边境法阵同时映出尚未降临的焦土征兆，暗藏提前破局契机；
+    5. \`arcane_windfall\`【异界机缘 · 失传秘典】：失落多年的古奥术手稿、秘宝坐标或奇遇残卷随星象微光现世，先到先得；
+    6. \`paradox_swap\`【悖论置换 · 身份错位】：城门通牒、纹章名录或民间传闻出现令人哭笑不得的身份错位与角色互换悬案。
+- **三阶段防全知渗漏边界**（单楼渗漏推进硬上限 \`+25\`）：
+  1. \`阶段 1 · 残影微澜（渗漏 1% ~ 33%）\`：仅呈现局部可观测异象（异常旧物、碑文微移、偶遇怪谈、星光重影），**严禁**点破平行因果全貌或提前剧透幕后缘由；
+  2. \`阶段 2 · 重影蔓延（渗漏 34% ~ 79%）\`：异象波及现世人际、商路或法环观测，自动在平行未来星图挂接一条闪烁分岔供观测，玩家可实地查证并筹划处置；
+  3. \`阶段 3 · 收束临界（渗漏 80% ~ 99%）\`：重影与现世强烈叠合，须由玩家做出决断，否则满 \`100%\` 触发自然收束。
+- **四结局结算硬规**（奖励严守卷三生命层级品质上限，每条特异点仅结算 1 次）：
+  1. **击碎破命（\`shatter\`）**：以现世实证或奥术手段击碎异常渗漏、稳固正史锚点 → 正史编年 + 关联国声望 \`+15\` + \`<ac_award>\` 授勋封缄；
+  2. **截胡吸纳（\`absorb\`）**：顺势截取分岔馈赠、密藏情报或失落技艺纳为己用 → 正史编年 + 偏离度 \`+10%\` + \`<ac_award>\` + \`<ac_ripple>\`；
+  3. **收编星图（\`extend\`）**：将本次分岔完整收编为常驻平行世界线（永久载入世界线分裂树供后续深度推演与跨界互动），并铭刻编年节点；
+  4. **满 100% 自然收束（\`converge\`）**：渗漏满 100% 未提前处置时按母题引爆真实后果（\`future_omen\`/\`landmark_wake\` 裂隙升阶；\`mirror_fate\`/\`lost_pact\`/\`paradox_swap\` 稳定下降与政局暗流；\`arcane_windfall\` 机缘错失流散）。`;
+
+const RULE_VOL6_TAGS = `【虚海纪年仪 · 卷六·美化：七大专属标签硬触发矩阵（配合暖羊皮纸原生正则渲染）】
 一、触发、禁出与排版硬规（必须严格执行）：
-1. 【何时必出】：只要本楼正文真实演绎了下方 6 类核心时刻之一，**必须**在对应段落末尾单独另起一行输出 1 条对应专属标签。
-2. 【何时禁出】：纯日常聊天、赶路、用餐、感情互动且未触发以下 6 类实质事件时，**严禁输出任何标签（0 标签）**。
+1. 【何时必出】：只要本楼正文真实演绎了下方 7 类核心时刻之一，**必须**在对应段落末尾单独另起一行输出 1 条对应专属标签。
+2. 【何时禁出】：纯日常聊天、赶路、用餐、感情互动且未触发以下 7 类实质事件时，**严禁输出任何标签（0 标签）**。
 3. 【数量与格式红线】：每楼严格 **≤ 2 条**；单行书写、以中文全角 \`｜\` 分隔字段；**严禁**放进 Markdown 代码块、引用块或 \`<details>\` 折叠块内（否则正则无法渲染为暖羊皮纸文书）；严禁夹带系统黑话、变量键名或未查证剧透。
 
-二、六大暖羊皮纸专属标签精确格式与范例表：
+二、七大暖羊皮纸专属标签精确格式与范例表：
 1. \`<ac_echo>\`【时空回响 · 星砂残笺】— 必出条件：跨时代信物、残图或异象现世，或时空来客现身交锋：
    格式：\`<ac_echo>形态｜阵营｜名号｜地点｜现世可见异象（≤60字）｜可循方向</ac_echo>\`
    范例：\`<ac_echo>隔空回响｜友军｜星环密使｜白焰港｜潮汐钟声里银片浮现微光星砂纹路｜向老船长打听银片来历</ac_echo>\`
@@ -518,7 +815,10 @@ const RULE_VOL6_TAGS = `【虚海纪年仪 · 卷六·美化：六大专属标�
    范例：\`<ac_ripple>先祖旧约重塑｜月枝与星陨氏族于百年前缔结商道互助誓约｜家族银戒内圈浮现原本不存在的双叶刻痕</ac_ripple>\`
 6. \`<ac_award>\`【纪年封缄 · 授勋结算】— 必出条件：主角正式达成声望晋阶、实证揭破暗战、护守纹章反击成功、任务结案或封堵裂隙领取官方特权与赏赐：
    格式：\`<ac_award>来源类型｜成就或声望阶位名｜具体获得的特权、遗物、素材或赏金明细（≤80字）</ac_award>\`
-   范例：\`<ac_award>索伦蒂斯声望晋阶｜荣誉贵宾徽记｜入城免盘查，当地跨国商会常规物资享九折优待，每幕可免费打听一条政局实情</ac_award>\``;
+   范例：\`<ac_award>索伦蒂斯声望晋阶｜荣誉贵宾徽记｜入城免盘查，当地跨国商会常规物资享九折优待，每幕可免费打听一条政局实情</ac_award>\`
+7. \`<ac_singularity>\`【世界线特异点 · 星界分岔录】— 必出条件：主动世界线特异点初现结晶、渗漏阶段跃升，或完成击碎破命/截胡吸纳/收编星图/满100%自然收束四结局：
+   格式：\`<ac_singularity>母题｜阶段｜特异点标题｜锚点｜现世可见异象（≤60字）｜可循方向</ac_singularity>\`
+   范例：\`<ac_singularity>星界奇遇｜阶段1·初现｜白焰潮汐下的沉没星匣｜白焰港｜退潮石阶间浮出一只镌刻陌生星历的银铜秘匣，潮声里隐约回荡古法环钟鸣｜查验秘匣封印或送往法环星象塔</ac_singularity>\``;
 
 const standaloneWorldbook = {
   name: "【虚海纪年仪】动态现世书",
@@ -527,16 +827,16 @@ const standaloneWorldbook = {
     "1": makeWorldbookEntry(1, "[虚海纪年仪][卷二·环境]六大国态对当前正文的强制传导硬规", RULE_VOL2_ENVIRONMENT, { constant: false, keys: ["城门","集市","酒馆","旅社","商会","公会","传送阵","码头","港口","边境","城防","卫队","物价","税官","难民","流亡","使节","伤兵","戒严","禁运","改制","悬赏","补给","行军"], order: 99990, position: 1, depth: 4, role: 0, ignoreBudget: false }),
     "2": makeWorldbookEntry(2, "[虚海纪年仪][卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表", RULE_VOL3_POLITICS, { constant: false, keys: ["声望","特权","公会","议院","执政厅","政厅","商会","法案","悬赏","外交","禁运","暗战","阴谋","暗桩","城防","领主","政权","公报","贵族","特使","军需库","游说","协防","授勋"], order: 99985, position: 1, depth: 4, role: 0, ignoreBudget: false }),
     "3": makeWorldbookEntry(3, "[虚海纪年仪][卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规", RULE_VOL4_BLOODLINE, { constant: false, keys: ["先祖","血脉","血谱","纹章","氏族","世家","家族","继承","信物","石碑","碑文","旧约","宿怨","联姻","护守","追溯","侵蚀","本心","立场","隔阂","态度","潜台词","台面","同伴","伙伴"], order: 99980, position: 1, depth: 4, role: 0, ignoreBudget: false }),
-    "4": makeWorldbookEntry(4, "[虚海纪年仪][卷五·时空]时空来客四态、历史偏离度四档与裂隙硬规", RULE_VOL5_TEMPORAL, { constant: false, keys: ["异象","裂隙","回响","时空","信物","残图","星轨","封印","位面","异界","战线","锚点","防线","偏离度","历史","遗物","法环","排异","来客","时间线","旧史"], order: 99975, position: 1, depth: 4, role: 0, ignoreBudget: false }),
-    "5": makeWorldbookEntry(5, "[虚海纪年仪][卷六·美化]六大专属标签硬触发矩阵", RULE_VOL6_TAGS, { constant: true, order: 1165, position: 4, depth: 1, role: 0, ignoreBudget: true }),
-    "6": makeStandaloneEntry(6, "[虚海纪年仪]现世概况与法则", "overview", "自动读取当前聊天的现世日期、十国实况、血脉谱系与近期亲历编年", { order: 99700, position: 1, depth: 4, role: 0 }),
-    "7": makeStandaloneEntry(7, "[mvu_plot][虚海纪年仪]剧情与正文表现协议", "mvuPlot", "仅在存在活跃六大国态传导、先祖因果危机、时空任务、战线、裂隙或未播报公报时自动注入本幕强传导单；空世界平时 0 Token", { order: 1170, position: 4, depth: 1, role: 0 }),
-    "8": makeStandaloneEntry(8, "[mvu_plot][虚海纪年仪]变量更新协议", "mvuUpdate", "仅在存在活跃主 MVU 账本（事件.虚海纪年）或时空变量任务时自动注入 MVU 增量更新规则；平时 0 Token", { order: 99997, position: 4, depth: 1, role: 0 })
+    "4": makeWorldbookEntry(4, "[虚海纪年仪][卷五·时空]时空来客四态、历史偏离度四档、裂隙与世界线特异点硬规", RULE_VOL5_TEMPORAL, { constant: false, keys: ["异象","裂隙","回响","时空","信物","残图","星轨","封印","位面","异界","战线","锚点","防线","偏离度","历史","遗物","法环","排异","来客","时间线","旧史","特异点","分岔","星界","渗漏","收束"], order: 99975, position: 1, depth: 4, role: 0, ignoreBudget: false }),
+    "5": makeWorldbookEntry(5, "[虚海纪年仪][卷六·美化]七大专属标签硬触发矩阵", RULE_VOL6_TAGS, { constant: true, order: 1165, position: 4, depth: 1, role: 0, ignoreBudget: true }),
+    "6": makeStandaloneEntry(6, "[虚海纪年仪]现世概况与法则", "overview", "自动读取当前聊天的现世日期、十国实况、血脉谱系与近期亲历编年；脱脚本时直读 stat_data 独立输出概况", { order: 99700, position: 1, depth: 4, role: 0 }),
+    "7": makeStandaloneEntry(7, "[mvu_plot][虚海纪年仪]剧情与正文表现协议", "mvuPlot", "仅在存在活跃六大国态传导、先祖因果危机、时空任务、世界线特异点、战线、裂隙或未播报公报时自动注入本幕强传导单；脱脚本时直读 stat_data 自驱传导与特异点结晶；空态或战斗高潮期 0 Token", { order: 1170, position: 4, depth: 1, role: 0 }),
+    "8": makeStandaloneEntry(8, "[mvu_plot][虚海纪年仪]变量更新协议", "mvuUpdate", "仅在存在活跃主 MVU 账本（事件.虚海纪年）或时空变量任务时自动注入 MVU 增量更新规则；脱脚本时直读 stat_data 输出授权 JSON Patch 协议；空态或战斗期 0 Token", { order: 99997, position: 4, depth: 1, role: 0 })
   }
 };
 fs.writeFileSync(path.join(dir, worldbookFileName), JSON.stringify(standaloneWorldbook, null, 2), "utf8");
 
-// 生成 6 套标准 SillyTavern 正文美化正则（对齐《命定之诗》暖米白羊皮纸美学，0 外挂按钮、0 改原文、仅展示层 markdownOnly:true）
+// 生成 7 套标准 SillyTavern 正文美化正则（对齐《命定之诗》暖米白羊皮纸美学，0 外挂按钮、0 改原文、仅展示层 markdownOnly:true）
 const regexDir = path.join(dir, "dist", "regex");
 fs.mkdirSync(regexDir, { recursive: true });
 const makeRegexCard = ({ id, file, scriptName, findRegex, replaceString }) => {
@@ -601,6 +901,13 @@ const regexPack = [
     scriptName: "[虚海纪年仪] 纪年授勋 · 奖赏封缄美化",
     findRegex: "/<(?:ac|aether)_award>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_award>/gi",
     replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_award" style="margin:14px 0;padding:14px 16px;border-radius:8px;border:1px solid #e2cf9e;border-left:3px solid #b88628;background:linear-gradient(180deg,#fcf8eb,#f6edd4);color:#3d2f18;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 12px rgba(128,92,26,.1)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(184,134,40,.25)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#996c1a">◈ 纪年封缄 · $1</span><span style="font-size:11.5px;color:#8a6b30">既定回报</span></div><div style="font-size:16px;font-weight:600;color:#2b200e;margin-bottom:4px">$2</div><div style="color:#4a3a1e">$3</div></div>`
+  }),
+  makeRegexCard({
+    id: "ac-regex-singularity-v710",
+    file: "正则7-世界线特异点-ac_singularity.json",
+    scriptName: "[虚海纪年仪] 世界线特异点 · 星界分岔录美化",
+    findRegex: "/<(?:ac|aether)_singularity>\\s*([^｜|<]+?)\\s*[｜|]\\s*([^｜|<]+?)(?:\\s*[｜|]\\s*([^｜|<]+?))?(?:\\s*[｜|]\\s*([^｜|<]+?))?(?:\\s*[｜|]\\s*([^｜|<]+?))?(?:\\s*[｜|]\\s*([^<]+?))?\\s*<\\/(?:ac|aether)_singularity>/gi",
+    replaceString: `<div data-ac-rendered="1" data-ac-regex="1" data-ac-tag="ac_singularity" style="margin:14px 0;padding:13px 16px;border-radius:8px;border:1px solid #cdd9ea;border-left:3px solid #4a6fa5;background:linear-gradient(180deg,#f4f7fb,#ebf1f8);color:#263447;font:13.5px/1.75 'Noto Serif SC','Songti SC',Georgia,serif;box-shadow:0 2px 10px rgba(42,68,108,.09)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;padding-bottom:5px;border-bottom:1px solid rgba(74,111,165,.22)"><span style="font-size:11.5px;font-weight:600;letter-spacing:.12em;color:#38598a">◈ 星界分岔录 · $1 · $2</span><span style="font-size:11.5px;color:#546c8c">$4</span></div><div style="font-size:15.5px;font-weight:600;color:#1b2838;margin-bottom:4px">$3</div><div style="color:#263447;font-style:italic">$5</div><div style="margin-top:7px;padding-top:5px;border-top:1px dashed rgba(74,111,165,.25);font-size:12px;color:#4a6382">$6</div></div>`
   })
 ];
 fs.writeFileSync(path.join(regexDir, "regex-pack-index.json"), JSON.stringify(regexPack, null, 2), "utf8");

@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v7.0.2 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v7.1.0 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "7.0.2" && verJson.tag === "v7.0.2" && E.compareSemver("7.0.3", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "7.1.0" && verJson.tag === "v7.1.0" && E.compareSemver("7.1.1", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v7.0.2" && bundled.includes('CURRENT_VERSION = "7.0.2"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v7.1.0" && bundled.includes('CURRENT_VERSION = "7.1.0"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -1747,9 +1747,9 @@ assert(Object.keys(wbStandalone.entries || {}).length === 9 &&
   wbStandalone.entries?.["2"]?.selective === true && (wbStandalone.entries?.["2"]?.key || []).length >= 10 &&
   wbStandalone.entries?.["3"]?.comment === "[虚海纪年仪][卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规" &&
   wbStandalone.entries?.["3"]?.selective === true && (wbStandalone.entries?.["3"]?.key || []).length >= 10 &&
-  wbStandalone.entries?.["4"]?.comment === "[虚海纪年仪][卷五·时空]时空来客四态、历史偏离度四档与裂隙硬规" &&
+  wbStandalone.entries?.["4"]?.comment === "[虚海纪年仪][卷五·时空]时空来客四态、历史偏离度四档、裂隙与世界线特异点硬规" &&
   wbStandalone.entries?.["4"]?.selective === true && (wbStandalone.entries?.["4"]?.key || []).length >= 10 &&
-  wbStandalone.entries?.["5"]?.comment === "[虚海纪年仪][卷六·美化]六大专属标签硬触发矩阵" &&
+  wbStandalone.entries?.["5"]?.comment === "[虚海纪年仪][卷六·美化]七大专属标签硬触发矩阵" &&
   wbStandalone.entries?.["5"]?.position === 4 && wbStandalone.entries?.["5"]?.depth === 1 && wbStandalone.entries?.["5"]?.order === 1165 &&
   wbStandalone.entries?.["6"]?.comment === "[虚海纪年仪]现世概况与法则" &&
   wbStandalone.entries?.["6"]?.position === 1 && wbStandalone.entries?.["6"]?.order === 99700 && wbStandalone.entries?.["6"]?.ignoreBudget === true &&
@@ -2047,7 +2047,8 @@ const sixBlocks = [
   ["ac_front", "星海裂隙保卫战｜82-38-25｜守军击退首波蚀潮魔导舰队｜固守防线 / 突袭裂隙锚点 / 战前交涉"],
   ["ac_rift", "永冬裂隙｜三阶交汇｜港口外海魔导指针剧烈偏转｜测试法则 / 深入探索 / 构筑封印"],
   ["ac_ripple", "白焰港立约｜议会提前引入法环监理｜旧港碑文多出一行银叶署名的附注｜查阅港务旧档"],
-  ["ac_award", "索伦蒂斯声望升阶｜深水港荣誉贵宾徽记｜获准免关税通行自由港并调用执政厅公共藏书室｜查看徽记印纹"]
+  ["ac_award", "索伦蒂斯声望升阶｜深水港荣誉贵宾徽记｜获准免关税通行自由港并调用执政厅公共藏书室｜查看徽记印纹"],
+  ["ac_singularity", "异界机缘｜阶段1·初现｜白焰潮汐下的沉没星匣｜白焰港｜退潮石阶间浮出一只镌刻陌生星历的银铜秘匣｜查验秘匣封印"]
 ];
 const rawFolioMsgs = sixBlocks.map(([t, body]) => `正文叙述……\n<${t}>${body}</${t}>`);
 rawFolioMsgs.push("这一楼没有任何协议标签，但后台刚产生了大陆新公报。");
@@ -2103,10 +2104,10 @@ await folioHost.flush();
 assert(!folioSubmitted, "默认关闭 showStoryBar 后不再向聊天输入框外插入悬浮微卡");
 assert(folioHead.children.some(c => c.id === "aether-chronicle-folio-style"), "成功注入正文铭牌轻量化 Scoped CSS #aether-chronicle-folio-style");
 const renderedCards = folioChatRoot.querySelectorAll(".ac-folio-card");
-assert(renderedCards.length === 6 &&
-  ["echo", "envoy", "front", "rift", "ripple", "award"].every(k => renderedCards.some(c => c.classList.contains("ac-folio-" + k))) &&
+assert(renderedCards.length === 7 &&
+  ["echo", "envoy", "front", "rift", "ripple", "award", "singularity"].every(k => renderedCards.some(c => c.classList.contains("ac-folio-" + k))) &&
   renderedCards.every(c => !c.innerHTML.includes("打开纪年仪") && !c.innerHTML.includes("星轨图 ›")),
-  "六大玩法专属标签全部无损原地渲染为静谧自然文书卡片（echo/envoy/front/rift/ripple/award），零外挂式跳转按钮");
+  "七大玩法专属标签全部无损原地渲染为静谧自然文书卡片（echo/envoy/front/rift/ripple/award/singularity），零外挂式跳转按钮");
 // 点击第一张铭牌的草稿按钮：填入输入框但不自动发送
 renderedCards[0].listeners.click({
   stopPropagation() {},
@@ -2210,12 +2211,12 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.0.2") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
-  "21F：设置抽屉真实渲染成功并包含 v7.0.2、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.1.0") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
+  "21F：设置抽屉真实渲染成功并包含 v7.1.0、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
 uiSmoke.click("rules");
 await uiSmoke.tick();
-assert(trayEl.innerHTML.includes("全部 6 卷核心硬规则已明文化写入独立世界书") && trayEl.innerHTML.includes("当前所在国六大国态环境传导实时状态") && trayEl.innerHTML.includes("主 MVU 统一账本") && trayEl.innerHTML.includes("卷一·总则") && trayEl.innerHTML.includes("卷六·美化") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的 3 条动态数据槽全文预览"),
-  "21F：顶栏 [规则] 抽屉真实渲染成功（展示 6 卷明文硬规则目录、六大国态传导实时状态、主 MVU 账本预览、实时运转透视与发信预览）");
+assert(trayEl.innerHTML.includes("全部 6 卷核心硬规则 + 高贵双模纯 EJS 核心已写入独立世界书") && trayEl.innerHTML.includes("当前所在国六大国态环境传导实时状态") && trayEl.innerHTML.includes("主 MVU 统一账本") && trayEl.innerHTML.includes("卷一·总则") && trayEl.innerHTML.includes("卷六·美化") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的 3 条动态数据槽全文预览"),
+  "21F：顶栏 [规则] 抽屉真实渲染成功（展示 6 卷明文硬规则目录、高贵双模纯 EJS 说明、六大国态传导实时状态、主 MVU 账本预览、实时运转透视与发信预览）");
 uiSmoke.click("polity", "augustum");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("主角在本国声望与涉外行动") && trayEl.innerHTML.includes("本国视角下的对外关系"),
@@ -2239,11 +2240,11 @@ for (const k of ["conspiracy", "spy", "proxy"]) {
 }
 assert(w21f.polityConspiracies.length >= 1 && Boolean(w21f.polityConspiracies[0].hiddenPlot), "21F：缺省黑幕自动安全补全至后台账本");
 
-// 21G. 6 套原生酒馆正文美化正则（dist/regex/*.json）+ 世界书明文规则卫生验证
+// 21G. 7 套原生酒馆正文美化正则（dist/regex/*.json）+ 世界书明文规则卫生验证
 const regexDir = path.join(dir, "dist", "regex");
 const regexIndex = JSON.parse(fs.readFileSync(path.join(regexDir, "regex-pack-index.json"), "utf8"));
 const regexFiles = fs.readdirSync(regexDir).filter(f => f.startsWith("正则") && f.endsWith(".json")).sort();
-assert(Array.isArray(regexIndex) && regexIndex.length === 6 && regexFiles.length === 6, "dist/regex 完整产出 6 套独立酒馆正则 JSON 与合集索引");
+assert(Array.isArray(regexIndex) && regexIndex.length === 7 && regexFiles.length === 7, "dist/regex 完整产出 7 套独立酒馆正则 JSON 与合集索引");
 const forbiddenAncient21 = /朝局|朝野|官差|商帮|驿报|襄助|枢密重客|受缉忌惮|合纵连横|图穷匕见|通商互市|旧朝遗老|朝廷|衙门|客栈/;
 const emojiRe21 = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
 for (const e of Object.values(wbStandalone.entries)) {
@@ -2255,7 +2256,8 @@ const regexSamples = [
   ["ac_front", "<ac_front>星海裂隙保卫战｜82-38-25｜守军稳住港外灯塔防线｜固守防线 / 突袭锚点</ac_front>"],
   ["ac_rift", "<ac_rift>永冬裂隙｜三阶交汇｜海面凝霜且罗盘偏转｜测定坐标 / 构筑封印</ac_rift>"],
   ["ac_ripple", "<ac_ripple>白焰港立约｜议会提前设立法环监理｜碑文尾部多出一行银叶附注｜查阅旧档</ac_ripple>"],
-  ["ac_award", "<ac_award>索伦蒂斯声望升阶｜荣誉贵宾徽记｜免除自由港入港税并开放执政厅藏书室｜检视徽记</ac_award>"]
+  ["ac_award", "<ac_award>索伦蒂斯声望升阶｜荣誉贵宾徽记｜免除自由港入港税并开放执政厅藏书室｜检视徽记</ac_award>"],
+  ["ac_singularity", "<ac_singularity>异界机缘｜阶段1·初现｜白焰潮汐下的沉没星匣｜白焰港｜退潮石阶间浮出一只镌刻陌生星历的银铜秘匣｜查验秘匣封印</ac_singularity>"]
 ];
 for (let i = 0; i < regexFiles.length; i++) {
   const rf = JSON.parse(fs.readFileSync(path.join(regexDir, regexFiles[i]), "utf8"));
@@ -2762,8 +2764,8 @@ await ui22.flush();
 ui22.click("open");
 ui22.click("settings");
 await ui22.tick();
-assert(tray22.innerHTML.includes("v7.0.2") && tray22.innerHTML.includes("stat_data.事件.虚海纪年") && tray22.innerHTML.includes("sync-on-mvu-only"),
-  "22G：settings 抽屉真实渲染 0 报错且包含 v7.0.2、主 MVU 统一账本说明与 syncOnMvuOnly 开关");
+assert(tray22.innerHTML.includes("v7.1.0") && tray22.innerHTML.includes("stat_data.事件.虚海纪年") && tray22.innerHTML.includes("sync-on-mvu-only"),
+  "22G：settings 抽屉真实渲染 0 报错且包含 v7.1.0、主 MVU 统一账本说明与 syncOnMvuOnly 开关");
 assert(bundled.includes("MAX_LS_CHATS = 1") && bundled.includes("MAX_LS_CHAT_CHARS = 75000") && bundled.includes(".gen-extras"),
   "22G(v7.0.1)：单聊 localStorage 150KB 硬封顶与 390×844 窄屏排版修复已打入生产产物");
 ui22.click("rules");
@@ -2771,9 +2773,9 @@ await ui22.tick();
 assert(tray22.innerHTML.includes("当前所在国六大国态环境传导实时状态") &&
   tray22.innerHTML.includes("贸易禁运") &&
   tray22.innerHTML.includes("主 MVU 统一账本") &&
-  tray22.innerHTML.includes("6 卷明文硬规则典籍速查目录") &&
+  tray22.innerHTML.includes("6 卷明文硬规则典籍与 7 大专属标签速查目录") &&
   tray22.innerHTML.includes("卷四·血脉"),
-  "22G：rules 抽屉真实渲染六大国态传导实时状态、主 MVU 账本预览与 6 卷规则目录");
+  "22G：rules 抽屉真实渲染六大国态传导实时状态、主 MVU 账本预览与 6 卷规则 / 7 标签目录");
 ui22.click("close-sheet");
 ui22.click("tab", "people");
 ui22.click("people-sub", "bloodline");
@@ -2899,5 +2901,362 @@ await g503Host.flush();
 assert(g503Host.calls.length === 2, `22H：纯翻看旧 Swipe 严格 0 额外调用，实测 calls=${g503Host.calls.length}`);
 g503Host.win.__aetherChronicleDispose();
 
-console.log("[PASS] 22. v7.0.2 全量红队总验收（9条目6卷典籍 + 0古风/0Emoji + 10MB瘦身 + 先祖博弈四重连锁 + 主MVU统一账本 + 六大国态强传导 + 防503/截断/MVU门控与去重）全通关");
-console.log("\nALL 22 v7.0.2 VERIFICATION SUITES PASSED!");
+// 22I. v7.1.0 专项红队总验收：主动世界线特异点（三源×六母题反同质化 + 7日/10轮冷却 + 首次破冰/4日递增保底 + 三阶段四结局）+ 主 MVU 账本与强传导 + 高贵双模纯 EJS 核心 + 第 7 套暖羊皮纸正则 + UI 冒烟
+// 22I-1. 第 7 套原生暖羊皮纸星蓝正则专项测试（单行 + 别名 + 多行换行 + 精简 2 字段全命中）
+const singRegexPath = path.join(regexDir, "正则7-世界线特异点-ac_singularity.json");
+assert(fs.existsSync(singRegexPath), "22I-1：dist/regex/正则7-世界线特异点-ac_singularity.json 存在");
+const singRf = JSON.parse(fs.readFileSync(singRegexPath, "utf8"));
+assert(singRf.id === "ac-regex-singularity-v710" && singRf.markdownOnly === true && singRf.promptOnly === false &&
+  Array.isArray(singRf.placement) && singRf.placement.length === 1 && singRf.placement[0] === 2 &&
+  singRf.replaceString.includes('data-ac-regex="1"') && singRf.replaceString.includes("#4a6fa5") && singRf.replaceString.includes("#f4f7fb") &&
+  !singRf.replaceString.includes("打开纪年仪") && !singRf.replaceString.includes("星轨图"),
+  "22I-1：第 7 套暖羊皮纸星蓝正则契约与样式完整，0 外挂按钮");
+const singRxMatch = /^\/([\s\S]+)\/([gimsuy]*)$/.exec(singRf.findRegex);
+assert(singRxMatch, "22I-1：第 7 套正则 findRegex 有效");
+const singRx = new RegExp(singRxMatch[1], singRxMatch[2]);
+for (const [label, sample] of [
+  ["标准6段单行", "<ac_singularity>异界机缘｜阶段1·初现｜白焰潮汐下的沉没星匣｜白焰港｜退潮石阶间浮出一只镌刻陌生星历的银铜秘匣｜查验秘匣封印</ac_singularity>"],
+  ["别名标签", "<aether_singularity>悖论置换｜阶段2·重影蔓延｜双生城门通牒｜珍珠湾｜城门告示牌将你的头衔写成了索伦蒂斯港务官｜查核名录</aether_singularity>"],
+  ["多行换行", "<ac_singularity>\n失落旧约｜阶段1·初现\n｜古约残碑\n｜银帆城｜碑文尾行出现银叶附注\n</ac_singularity>"],
+  ["精简2字段", "<ac_singularity>未来灾厄｜阶段3·收束临界</ac_singularity>"]
+]) {
+  const out = sample.replace(singRx, singRf.replaceString);
+  assert(out !== sample && out.includes('data-ac-regex="1"') && !/<\/?(?:ac|aether)_singularity>/i.test(out),
+    `22I-1：第 7 套正则精准渲染【${label}】为 data-ac-regex="1" 卡片且无标签残留`);
+}
+
+// 22I-2. 反同质化铁证测试（连续 6 次触发并结案：相邻 sourceType 不重、连续 3 次 motif 不重且覆盖 arcane_windfall/paradox_swap、6 次 anchorName 无重复）
+assert(E.SINGULARITY_COOLDOWN_DAYS === 7 && E.SINGULARITY_COOLDOWN_SYNCS === 10,
+  "22I-2：特异点冷却双轨常量对齐 7 游戏日 / 10 轮同步");
+assert(Object.keys(E.SINGULARITY_SOURCES || {}).length === 3 && Object.keys(E.SINGULARITY_MOTIFS || {}).length === 6,
+  "22I-2：三源锚点与六大差异化西幻母题完整导出");
+const wAnti22 = D.createDemoSandboxState();
+E.sanitizeWorldData(wAnti22);
+wAnti22.currentLocation = "银帆城";
+const singRun6 = [];
+for (let i = 0; i < 6; i++) {
+  wAnti22.currentDayTotal = (wAnti22.currentDayTotal || 488 * 365 + 100) + 12;
+  const s = E.triggerWorldlineSingularity(wAnti22, { force: true });
+  assert(s && s.status === "active" && s.sourceType && s.motif && s.anchorName && s.title && s.omen,
+    `22I-2：第 ${i + 1} 次连续结晶特异点成功`);
+  singRun6.push({ sourceType: s.sourceType, motif: s.motif, anchorName: s.anchorName, title: s.title });
+  const r = E.resolveWorldlineSingularity(wAnti22, i % 2 === 0 ? "shatter" : "absorb");
+  assert(r && r.ok && !wAnti22.activeSingularity, `22I-2：第 ${i + 1} 次结案清理活跃态成功`);
+}
+for (let i = 1; i < singRun6.length; i++) {
+  assert(singRun6[i].sourceType !== singRun6[i - 1].sourceType,
+    `22I-2：相邻两次 sourceType 绝不相同（第 ${i} 次=${singRun6[i - 1].sourceType}, 第 ${i + 1} 次=${singRun6[i].sourceType}）`);
+}
+for (let i = 0; i <= singRun6.length - 3; i++) {
+  const win3 = new Set([singRun6[i].motif, singRun6[i + 1].motif, singRun6[i + 2].motif]);
+  assert(win3.size === 3, `22I-2：任意连续 3 次 motif 绝不重复（索引 ${i}..${i + 2}: ${[...win3].join(",")}）`);
+}
+const motifSet6 = new Set(singRun6.map(x => x.motif));
+const anchorSet6 = new Set(singRun6.map(x => x.anchorName));
+const sourceSet6 = new Set(singRun6.map(x => x.sourceType));
+assert(motifSet6.has("arcane_windfall") && motifSet6.has("paradox_swap") && motifSet6.size >= 5,
+  `22I-2：6 次结晶覆盖正面奇遇 arcane_windfall 与悬疑 paradox_swap 等多样母题，实测=${[...motifSet6].join(",")}`);
+assert(sourceSet6.size === 3, `22I-2：6 次结晶覆盖全部三源（character/location/event），实测=${[...sourceSet6].join(",")}`);
+assert(anchorSet6.size === 6, `22I-2：6 次结晶内 anchorName 0 重复，实测=${[...anchorSet6].join(",")}`);
+
+// 22I-3. 四轨必达自动触发门控与递增保底（纯正史 0% 首次破冰 + 战斗态礼让 + 7 日冷却 + 10 轮原地防锁死 + 同日确定性 + 超 4 日 100% 保底 + 大事即时触发）
+// ① 纯正史 divergencePct=0 新存档：满 4 轮同步（日期未动）→ 100% 首次破冰必出！
+const wIceTurn = world41();
+E.sanitizeWorldData(wIceTurn);
+wIceTurn.archiveInitialized = true;
+wIceTurn.divergencePct = 0;
+wIceTurn.singularityHistory = [];
+wIceTurn.singularityBaselineDay = wIceTurn.currentDayTotal;
+wIceTurn.politySyncCount = 0;
+const ice0 = E.evaluateSingularityAutoTrigger(wIceTurn, { initialized: true });
+assert(!ice0.triggered, "22I-3：纯正史新存档第 0 天第 0 轮不盲目抢跑");
+wIceTurn.politySyncCount = 4;
+const ice4 = E.evaluateSingularityAutoTrigger(wIceTurn, { initialized: true });
+assert(ice4.triggered && ice4.suggestedAnchor, `22I-3：纯正史 divergencePct=0 新存档满 4 轮同步 100% 首次破冰触发，实测=${ice4.reason}`);
+// ② 纯正史新存档：推进 ≥ 2 游戏日（0 轮同步）→ 同样 100% 首次破冰必出！
+const wIceDay = world41();
+E.sanitizeWorldData(wIceDay);
+wIceDay.archiveInitialized = true;
+wIceDay.divergencePct = 0;
+wIceDay.singularityBaselineDay = wIceDay.currentDayTotal;
+wIceDay.currentDayTotal += 2;
+const ice2d = E.evaluateSingularityAutoTrigger(wIceDay, { initialized: true });
+assert(ice2d.triggered && ice2d.suggestedAnchor, `22I-3：纯正史新存档满 2 游戏日 100% 首次破冰触发，实测=${ice2d.reason}`);
+// ③ 战斗态 / 主线高潮礼让硬拦截
+const iceCombat = E.evaluateSingularityAutoTrigger(wIceTurn, { initialized: true, yieldState: { shouldQuietRumor: true } });
+assert(!iceCombat.triggered, "22I-3：战斗态或主线高潮期（shouldQuietRumor=true）严格礼让不触发特异点");
+// ④ 7 日冷却拦截 + 原地 10 轮解禁 + 冷却解禁后同日确定性一致 + 超 4 日 100% 递增保底必出 + 大事即时触发
+const wGate22 = world41();
+E.sanitizeWorldData(wGate22);
+wGate22.archiveInitialized = true;
+wGate22.currentDayTotal = 488 * 365 + 100;
+wGate22.politySyncCount = 5;
+const firstS = E.triggerWorldlineSingularity(wGate22, { force: true });
+assert(firstS && !E.triggerWorldlineSingularity(wGate22, { force: true }), "22I-3：全大陆活跃特异点严格上限 1 条");
+E.resolveWorldlineSingularity(wGate22, "shatter");
+assert(wGate22.singularityCooldownUntilDay === 488 * 365 + 107, "22I-3：结案后严格写入 7 游戏日冷却期限");
+// +3 天、仅过 2 轮 → 被 7 日冷却硬拦截
+wGate22.currentDayTotal = 488 * 365 + 103;
+wGate22.politySyncCount = 7;
+const cdBlocked = E.evaluateSingularityAutoTrigger(wGate22, { initialized: true, justShifted: true });
+assert(!cdBlocked.triggered && cdBlocked.cooldownRemainingDays === 4,
+  `22I-3：结案后 3 日且未满 10 轮时严格被 7 日冷却拦截，实测 rem=${cdBlocked.cooldownRemainingDays}`);
+// 同一天原地聊天累计满 10 轮（5 + 10 = 15）→ 自动解禁冷却！
+wGate22.politySyncCount = 15;
+const cdSyncUnlock = E.evaluateSingularityAutoTrigger(wGate22, { initialized: true, justShifted: true });
+assert(cdSyncUnlock.triggered && cdSyncUnlock.cooldownRemainingDays === 0,
+  "22I-3：原地聊天日期静止但累计同步满 10 轮自动解禁冷却并响应大事触发");
+// 重置 sync 为 6，推进至刚好冷却解禁当日（+7 天）验证同日两次确定性哈希完全一致
+wGate22.politySyncCount = 6;
+wGate22.currentDayTotal = 488 * 365 + 107;
+const detA = E.evaluateSingularityAutoTrigger(wGate22, { initialized: true });
+const detB = E.evaluateSingularityAutoTrigger(wGate22, { initialized: true });
+assert(detA.triggered === detB.triggered && detA.roll === detB.roll && detA.thresholdPct === detB.thresholdPct,
+  "22I-3：平静期确定性日历哈希同一天两次调用结果 100% 一致（Swipe 稳定）");
+// 冷却解禁后大事即时触发
+const majorHit = E.evaluateSingularityAutoTrigger(wGate22, { initialized: true, justShifted: true });
+assert(majorHit.triggered && majorHit.suggestedAnchor, "22I-3：冷却解禁后历史大事即时触发特异点");
+// 冷却解禁后再等 4 游戏日（+11 天）→ 100% 递增保底必出！
+wGate22.currentDayTotal = 488 * 365 + 111;
+const pity4d = E.evaluateSingularityAutoTrigger(wGate22, { initialized: true });
+assert(pity4d.triggered && pity4d.thresholdPct === 100,
+  `22I-3：冷却解禁后超 4 日（+11 天）100% 递增保底必出，实测 threshold=${pity4d.thresholdPct}, triggered=${pity4d.triggered}`);
+
+// 22I-4. 三阶段与四结局全链路测试（advance 钳位+25 & 阶段2自动挂分支 + shatter/absorb/extend + 满100%按母题 converge）
+const wStg22 = D.createDemoSandboxState();
+E.sanitizeWorldData(wStg22);
+wStg22.currentLocation = "珍珠湾";
+const brCount0 = wStg22.branches.length;
+const stgSing = E.triggerWorldlineSingularity(wStg22, { motif: "future_omen", sourceType: "location", force: true });
+assert(stgSing && stgSing.stage === 1 && stgSing.seepage === 18, "22I-4：结晶初始落入阶段 1（seepage=18）");
+// advance 传入过大 delta=45 → 硬钳位 +25（18+25=43），跃入阶段 2 并自动挂接闪烁分叉到 world.branches
+const adv1 = E.resolveWorldlineSingularity(wStg22, "advance", { delta: 45 });
+assert(adv1.ok && wStg22.activeSingularity.seepage === 43 && wStg22.activeSingularity.stage === 2 &&
+  wStg22.activeSingularity.linkedBranchId && wStg22.branches.length === brCount0 + 1,
+  `22I-4：advance 单楼增幅钳位 +25（18->43），跃升阶段 2 并自动挂接闪烁分叉，实测 seep=${wStg22.activeSingularity?.seepage}`);
+const linkedBr22 = wStg22.branches.find(b => b.id === wStg22.activeSingularity.linkedBranchId);
+assert(linkedBr22 && linkedBr22.seepageLevel === "whisper", "22I-4：阶段 2 关联分叉正确设置 seepageLevel=whisper");
+// 再推进两次进入阶段 3（43 -> 68 -> 93）
+E.resolveWorldlineSingularity(wStg22, "advance", { delta: 25 });
+E.resolveWorldlineSingularity(wStg22, "advance", { delta: 25 });
+assert(wStg22.activeSingularity.stage === 3 && wStg22.activeSingularity.seepage === 93, "22I-4：跃升阶段 3（seepage=93）");
+// 再推进满 100% 自动转 converge，future_omen 母题引爆裂隙 +1 阶！
+const riftStageBefore = Number(wStg22.rift?.stage || 0);
+const convRes22i = E.resolveWorldlineSingularity(wStg22, "advance", { delta: 25 });
+assert(convRes22i.ok && convRes22i.outcome === "converged" && !wStg22.activeSingularity &&
+  Number(wStg22.rift?.stage || 0) >= riftStageBefore + 1 &&
+  wStg22.singularityHistory.at(-1)?.outcome === "converged",
+  "22I-4：满 100% 自动触发 converge，future_omen 母题真实抬升裂隙阶数并写入历史");
+// 验证其他母题 converge（mirror_fate 稳定下降/暗流，arcane_windfall 机缘错失消散）
+const wConvMirror = D.createDemoSandboxState();
+E.sanitizeWorldData(wConvMirror);
+const sMirror = E.triggerWorldlineSingularity(wConvMirror, { motif: "mirror_fate", sourceType: "character", force: true });
+const polMirBefore = Number(wConvMirror.polities.find(p => p.id === sMirror.polityId)?.stability ?? 70);
+const resMirConv = E.resolveWorldlineSingularity(wConvMirror, "converge");
+assert(resMirConv.ok && resMirConv.outcome === "converged" && !wConvMirror.activeSingularity &&
+  Number(wConvMirror.polities.find(p => p.id === sMirror.polityId)?.stability ?? 70) < polMirBefore,
+  "22I-4：mirror_fate 满 100% 收束真实引发涉事政权稳定度下滑与暗流");
+const wConvWind = D.createDemoSandboxState();
+E.sanitizeWorldData(wConvWind);
+E.triggerWorldlineSingularity(wConvWind, { motif: "arcane_windfall", sourceType: "event", force: true });
+const resWindConv = E.resolveWorldlineSingularity(wConvWind, "converge");
+assert(resWindConv.ok && resWindConv.outcome === "converged" && !wConvWind.activeSingularity,
+  "22I-4：arcane_windfall 满 100% 收束按机缘错失消散妥善结案");
+// 独立验证 shatter（声望 +15 + <ac_award>）、absorb（偏离度 +10% + <ac_award> + <ac_ripple>）、extend（常驻平行分支）
+const wEnd3 = D.createDemoSandboxState();
+E.sanitizeWorldData(wEnd3);
+const sShat = E.triggerWorldlineSingularity(wEnd3, { force: true });
+const repPreShat = Number(wEnd3.polities.find(p => p.id === sShat.polityId)?.playerRep || 0);
+const rShat = E.resolveWorldlineSingularity(wEnd3, "shatter");
+assert(rShat.ok && rShat.outcome === "shattered" && !wEnd3.activeSingularity &&
+  Number(wEnd3.polities.find(p => p.id === sShat.polityId)?.playerRep || 0) === Math.min(100, repPreShat + 15) &&
+  rShat.awardTag?.includes("<ac_award>"),
+  "22I-4：shatter 结局正史入编、所在国声望 +15 并产出 <ac_award>");
+const sAbs = E.triggerWorldlineSingularity(wEnd3, { force: true });
+const divPreAbs = Number(wEnd3.divergencePct || 0);
+const rAbs = E.resolveWorldlineSingularity(wEnd3, "absorb");
+assert(rAbs.ok && rAbs.outcome === "absorbed" && !wEnd3.activeSingularity &&
+  Number(wEnd3.divergencePct) === Math.min(100, divPreAbs + 10) &&
+  rAbs.awardTag?.includes("<ac_award>") && rAbs.rippleTag?.includes("<ac_ripple>"),
+  "22I-4：absorb 结局偏离度 +10% 并产出 <ac_award> 与 <ac_ripple>");
+const sExt = E.triggerWorldlineSingularity(wEnd3, { force: true });
+const rExt = E.resolveWorldlineSingularity(wEnd3, "extend");
+assert(rExt.ok && rExt.outcome === "extended" && !wEnd3.activeSingularity &&
+  rExt.branch && rExt.branch.isPermanentSingularityBranch === true &&
+  wEnd3.branches.some(b => b.id === rExt.branch.id),
+  "22I-4：extend 结局将特异点收编为常驻平行星图分支并保留在 world.branches");
+
+// 22I-5. 主 MVU 统一账本、强传导、反向吸收钳位 +25 与 0 额外请求副 API 同步
+const wSingMvu = world41();
+E.sanitizeWorldData(wSingMvu);
+assert(E.buildMvuChroniclePayload(wSingMvu) === null, "22I-5：空世界 buildMvuChroniclePayload 仍严格 null");
+assert(E.compileWorldbookPromptBundle(wSingMvu).mvuPlot === "" && E.compileWorldbookPromptBundle(wSingMvu).mvuUpdate === "",
+  "22I-5：空世界 compileWorldbookPromptBundle 仍严格 0 Token");
+const mSing = E.triggerWorldlineSingularity(wSingMvu, { motif: "arcane_windfall", sourceType: "location", force: true });
+const singMvuPayload = E.buildMvuChroniclePayload(wSingMvu);
+assert(singMvuPayload && singMvuPayload.世界线特异点 && singMvuPayload.世界线特异点.标题 === mSing.title &&
+  singMvuPayload.世界线特异点.状态 === "进行中" && singMvuPayload.世界线特异点.渗漏度 === 18,
+  "22I-5：有活跃特异点时 buildMvuChroniclePayload 完整输出 世界线特异点 账本节点");
+const singBundle = E.compileWorldbookPromptBundle(wSingMvu);
+assert(singBundle.mvuPlot.includes("<ac_singularity>") && singBundle.mvuPlot.includes(mSing.title) &&
+  singBundle.mvuUpdate.includes("/事件/虚海纪年/世界线特异点"),
+  "22I-5：compileWorldbookPromptBundle 在 mvuPlot 输出 <ac_singularity> 协议骨架并在 mvuUpdate 输出更新指引");
+// 反向吸收渗漏单楼钳位 +25（18 + 90 -> 钳位为 43）
+E.syncTemporalQuestsFromMvu(wSingMvu, { 事件: { 虚海纪年: { 世界线特异点: { 渗漏度: 99 } } } });
+assert(wSingMvu.activeSingularity.seepage === 43,
+  `22I-5：syncTemporalQuestsFromMvu 反向吸收特异点渗漏单楼硬钳位 +25（18->43），实测=${wSingMvu.activeSingularity?.seepage}`);
+// 副 API 0 额外请求同步：singularityUpdates 严格正文原句 evidence 校验
+const seepPreEv = wSingMvu.activeSingularity.seepage;
+const archSingPrompt = E.buildArchivePrompts(wSingMvu, E.archiveSources({}, "石阶旁泛起异常星光倒影。"), { autoPolityDrama: 1 });
+assert(archSingPrompt.systemPrompt.includes("singularityUpdates"), "22I-5：活跃特异点时 buildArchivePrompts 开放 singularityUpdates 槽");
+E.applyMidgameRebuild(wSingMvu, {
+  hasMajorChange: true,
+  singularityUpdates: { action: "advance", delta: 20, evidence: "正文里根本不存在的伪造证据" }
+}, "自动同步", false, { recent: "我们在港务厅平静核对货单。", ai: true });
+assert(wSingMvu.activeSingularity.seepage === seepPreEv, "22I-5：无正文实证时 singularityUpdates 严格拒绝推进渗漏");
+E.applyMidgameRebuild(wSingMvu, {
+  hasMajorChange: true,
+  singularityUpdates: { action: "advance", delta: 20, evidence: "石阶旁泛起异常星光倒影" }
+}, "自动同步", false, { recent: "傍晚潮退时，石阶旁泛起异常星光倒影，引得旅人驻足。", ai: true });
+assert(wSingMvu.activeSingularity.seepage === seepPreEv + 20, "22I-5：命中正文实证后 singularityUpdates 精准推进渗漏");
+
+// 22I-6. 高贵双模纯 EJS 核心实测（脱脚本独立模式：空态 0 Token / 战斗态 0 Token / 真实《命定之诗》stat_data 独立输出六大国态+声望+特异点+<ac_singularity>+JSON Patch）
+const runStandaloneEjs = (uid, statData) => evalTemplateDual(wbStandalone.entries[String(uid)].content, {
+  window: {},
+  getvar: (k, opts) => {
+    if (String(k).startsWith("aether_chronicle.prompt.")) return "";
+    if (k === "stat_data") return statData;
+    return opts?.defaults ?? "";
+  }
+});
+// ① stat_data 为空 → uid 6 / 7 / 8 全部严格返回 ""（0 Token）
+for (const uid of [6, 7, 8]) {
+  assert(runStandaloneEjs(uid, {}) === "", `22I-6：脱脚本纯 EJS 模式下 stat_data 为空时 uid=${uid} 严格 0 Token`);
+}
+// ② 战斗态 / 主线高潮 / 终局礼让 → uid 6 / 7 / 8 全部严格返回 ""（0 Token）
+const combatStat22 = {
+  世界: { 时间: "复兴纪元488年8月12日 上午", 地点: "白焰港" },
+  主角: { 生命层级: "第四层级", 状态: "激战中" },
+  战斗中: true,
+  事件: { 虚海纪年: { 所在国态势: { 国家: "索伦蒂斯联合王国", 国态: "贸易禁运" } } }
+};
+for (const uid of [6, 7, 8]) {
+  assert(runStandaloneEjs(uid, combatStat22) === "", `22I-6：脱脚本纯 EJS 模式处于战斗态时 uid=${uid} 严格静默 0 Token`);
+}
+const climaxStat22 = {
+  世界: { 时间: "复兴纪元488年8月12日 上午", 地点: "白焰港" },
+  事件: { 开启: true, 虚海纪年: { 所在国态势: { 国家: "索伦蒂斯联合王国", 国态: "贸易禁运" } } }
+};
+assert(runStandaloneEjs(7, climaxStat22) === "", "22I-6：脱脚本纯 EJS 模式处于原卡主线高潮时严格静默 0 Token");
+// ③ 真实《命定之诗》非战斗 stat_data → uid 6 / 7 / 8 独立输出完整传导、声望特权、特异点结晶、<ac_singularity> 与 JSON Patch 协议
+const realDestinyStat22 = {
+  世界: { 时间: "复兴纪元488年8月12日 上午", 地点: "白焰港" },
+  主角: { 姓名: "旅者", 生命层级: "第四层级" },
+  关系列表: {
+    "希尔薇娅·月枝": { 好感度: 55, 身份: "月枝精灵执政官" },
+    "塞蕾娜·韦尔": { 好感度: 28, 身份: "珍珠湾商会长" }
+  },
+  事件: {
+    虚海纪年: {
+      所在国态势: { 国家: "索伦蒂斯联合王国", 国态: "贸易禁运" },
+      诸国声望: { "索伦蒂斯联合王国": 35, "奥古斯提姆帝国": -25 }
+    }
+  }
+};
+const ejsOv22 = runStandaloneEjs(6, realDestinyStat22);
+const ejsPlot22 = runStandaloneEjs(7, realDestinyStat22);
+const ejsUpd22 = runStandaloneEjs(8, realDestinyStat22);
+assert(ejsOv22.includes("纯 EJS 独立模式") && ejsOv22.includes("白焰港") && ejsOv22.includes("第四层级") &&
+  ejsOv22.includes("贸易禁运") && ejsOv22.includes("荣誉贵宾") && ejsOv22.includes("希尔薇娅·月枝"),
+  "22I-6：脱脚本纯 EJS uid 6 独立输出日期、地点、层级、国态、声望与关联人物");
+assert(ejsPlot22.includes("六大国态传导") && ejsPlot22.includes("贸易禁运") && ejsPlot22.includes("20%~30%") &&
+  ejsPlot22.includes("声望机械礼遇") && ejsPlot22.includes("荣誉贵宾") && ejsPlot22.includes("9折") &&
+  ejsPlot22.includes("世界线特异点初现结晶指令") && ejsPlot22.includes("<ac_singularity>") && ejsPlot22.includes("</ac_singularity>"),
+  "22I-6：脱脚本纯 EJS uid 7 独立输出六大国态传导、声望特权、首次破冰特异点指令与 <ac_singularity> 骨架");
+assert(ejsUpd22.includes("OTHER SPECIFIC REQUIREMENTS") && ejsUpd22.includes("/事件/虚海纪年") &&
+  ejsUpd22.includes("JSON Patch") && ejsUpd22.includes("/事件/虚海纪年/世界线特异点/渗漏度") && ejsUpd22.includes("+25"),
+  "22I-6：脱脚本纯 EJS uid 8 独立输出 OTHER SPECIFIC REQUIREMENTS 与 /事件/虚海纪年 JSON Patch 协议");
+// ④ 纯 EJS 冷却门控与 4 日递增保底校验
+const dayNum488 = 488 * 365 + 8 * 30 + 12;
+const ejsCdStat = {
+  ...realDestinyStat22,
+  事件: {
+    虚海纪年: {
+      ...realDestinyStat22.事件.虚海纪年,
+      累计轮次: 5,
+      特异点记录: { 累计次数: 1, 上次结案日: dayNum488 - 2, 上次结案轮次: 3, 上次锚点源: "character", 近期母题: ["lost_pact"] }
+    }
+  }
+};
+assert(!runStandaloneEjs(7, ejsCdStat).includes("世界线特异点初现结晶指令"),
+  "22I-6：脱脚本纯 EJS 在 7 日冷却内（且未满 10 轮）严格不触发新特异点");
+const ejsPityStat = {
+  ...realDestinyStat22,
+  事件: {
+    虚海纪年: {
+      ...realDestinyStat22.事件.虚海纪年,
+      累计轮次: 6,
+      特异点记录: { 累计次数: 1, 上次结案日: dayNum488 - 11, 上次结案轮次: 3, 上次锚点源: "character", 近期母题: ["lost_pact"] }
+    }
+  }
+};
+assert(runStandaloneEjs(7, ejsPityStat).includes("四日递增保底必出") && runStandaloneEjs(7, ejsPityStat).includes("<ac_singularity>"),
+  "22I-6：脱脚本纯 EJS 冷却解禁超 4 日（-11 天）100% 触发四日递增保底特异点结晶指令");
+
+// 22I-7. UI 冒烟（rift(branches) 特异点观测台空闲态/活跃态/按钮交互 + rules 抽屉含特异点状态与 7 标签，0 ReferenceError）
+let tray22i = { innerHTML: "", focus() {} };
+let draft22i = "";
+const ui22i = host5({
+  prefs: { autoCheckUpdate: false },
+  seed: ({ win, start, store }) => {
+    Object.assign(start, D.createDemoSandboxState());
+    start.chatId = "red41";
+    start.currentLocation = "珍珠湾";
+    store.set(E.STORAGE_PREFIX + "red41", JSON.stringify(start));
+    const ta = { value: "", focus() {}, setSelectionRange() {}, dispatchEvent() { draft22i = ta.value; } };
+    const origGetById = win.document.getElementById;
+    win.document.getElementById = id => id === "send_textarea" ? ta : (origGetById ? origGetById(id) : null);
+    win.Event = class { constructor(t) { this.type = t; } };
+    const origCreate = win.document.createElement;
+    win.document.createElement = tag => {
+      const el = origCreate(tag);
+      const origQ = el.querySelector;
+      el.querySelector = sel => sel === ".tray" ? tray22i : (origQ ? origQ(sel) : null);
+      return el;
+    };
+  }
+});
+await ui22i.flush();
+ui22i.click("open");
+ui22i.click("tab", "rift");
+ui22i.click("rift-sub", "branches");
+await ui22i.tick();
+assert(ui22i.html().includes("主动世界线特异点观测台") && ui22i.html().includes("智能轮转结晶") &&
+  ui22i.html().includes("人物特异点") && ui22i.html().includes("地点特异点") && ui22i.html().includes("历史事件特异点"),
+  "22I-7：rift(branches) 空闲态真实渲染特异点观测台与 4 个一键体验按钮");
+ui22i.click("singularity-trigger", "auto");
+await ui22i.flush();
+assert(ui22i.saved().activeSingularity?.status === "active" &&
+  ui22i.html().includes("推进渗漏观测") && ui22i.html().includes("击碎破命") &&
+  ui22i.html().includes("截胡吸纳") && ui22i.html().includes("收编入常驻星图"),
+  "22I-7：点击智能轮转结晶后活跃态观测卡与 4 个交互按钮完整渲染");
+ui22i.click("singularity-advance", ui22i.saved().activeSingularity.id);
+await ui22i.flush();
+assert(ui22i.saved().activeSingularity?.seepage > 18 && draft22i.length > 8,
+  "22I-7：点击「推进渗漏观测」推进渗漏并将自然草稿填入输入框（不自动发送）");
+ui22i.click("rules");
+await ui22i.tick();
+assert(tray22i.innerHTML.includes("主动世界线特异点状态与反同质化记录") &&
+  tray22i.innerHTML.includes("ac_singularity") &&
+  tray22i.innerHTML.includes("高贵双模纯 EJS 核心") &&
+  tray22i.innerHTML.includes("7 大专属标签"),
+  "22I-7：rules 抽屉真实渲染特异点实时状态、双模纯 EJS 说明与 7 大专属标签目录，0 ReferenceError");
+ui22i.click("close-sheet");
+ui22i.click("singularity-shatter", ui22i.saved().activeSingularity.id);
+await ui22i.flush();
+assert(!ui22i.saved().activeSingularity && ui22i.saved().singularityHistory.length >= 1,
+  "22I-7：点击「击碎破命」结案并写入反同质化去重记录");
+ui22i.win.__aetherChronicleDispose();
+
+console.log("[PASS] 22. v7.1.0 全量红队总验收（主动世界线特异点三源六母题反同质化 + 7日/10轮双轨冷却与四轨保底 + 高贵双模纯EJS核心 + 7套暖羊皮纸正则 + 0古风/0Emoji + UI端到端）全通关");
+console.log("\nALL 22 v7.1.0 VERIFICATION SUITES PASSED!");

@@ -1,4 +1,4 @@
-// src/ui.js · 虚海纪年仪 v7.0.2
+// src/ui.js · 虚海纪年仪 v7.1.0
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -374,6 +374,17 @@ const AETHER_UI_MODULE = (() => {
     .tamper-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:8px }
     .tamper-box { padding:9px 11px; border:1px solid var(--line); background:var(--base); font-size:12.5px; line-height:1.6; color:var(--soft) }
     .tamper-box b { display:block; margin-bottom:2px; color:var(--gold); font-size:12px }
+    .sing-card { display:flex; flex-direction:column; gap:10px; padding:16px 18px; margin:0 0 18px; border:1px solid #4a6fa5; border-left:4px solid #4a6fa5; background:linear-gradient(112deg,rgba(74,111,165,.16),transparent 65%),var(--stage) }
+    .sing-card.idle { border-color:var(--line); border-left-color:#4a6fa5; background:linear-gradient(112deg,rgba(74,111,165,.09),transparent 65%),var(--stage) }
+    .parchment .sing-card { border-color:#4a6fa5; background:linear-gradient(112deg,rgba(74,111,165,.1),transparent 65%),var(--stage) }
+    .sing-card h3 { margin:0; font:600 18px/1.35 var(--serif); color:var(--ink) }
+    .sing-meter { display:flex; align-items:center; gap:10px; font-size:12.5px; color:var(--soft) }
+    .sing-meter .meter { height:6px; border-radius:2px }
+    .sing-meter .meter i { background:linear-gradient(90deg,#60a5fa,#4a6fa5) }
+    .sing-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; font:600 12px/1.35 var(--mono); border:1px solid rgba(96,165,250,.55); background:rgba(74,111,165,.22); color:#93c5fd; white-space:nowrap; flex-shrink:0 }
+    .parchment .sing-badge { color:#264673; border-color:rgba(74,111,165,.48); background:rgba(74,111,165,.12) }
+    .sing-history { display:flex; flex-wrap:wrap; gap:6px; font-size:12px }
+    .sing-hist-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border:1px solid var(--line); background:var(--base); color:var(--soft) }
     .gen-act-btn { padding:2px 8px; min-height:26px; font-size:11.5px; border:1px solid var(--line); background:var(--base); color:var(--gold); border-radius:3px; white-space:nowrap }
     .gen-act-btn:hover { border-color:var(--gold); background:var(--lift) }
     .wt-fork-banner { display:flex; align-items:center; gap:8px; margin:8px 0 8px 4px; font-size:12px; color:var(--violet); font-weight:600 }
@@ -615,12 +626,16 @@ const AETHER_UI_MODULE = (() => {
     .ac-folio-card.ac-folio-rift { border-left-color:#765b9e; border-color:#dad1e8; background:linear-gradient(180deg,#f8f5fb,#f0ebf7) }
     .ac-folio-card.ac-folio-ripple { border-left-color:#9a6d43; border-color:#e1d3c2; background:linear-gradient(180deg,#faf6f0,#f3eadf) }
     .ac-folio-card.ac-folio-award { border-left-color:#b88628; border-color:#e2cf9e; background:linear-gradient(180deg,#fcf8eb,#f6edd4) }
+    .ac-folio-card.ac-folio-singularity { border-left-color:#4a6fa5; border-color:#cdd9ea; background:linear-gradient(180deg,#f4f7fb,#ebf1f8); color:#263447 }
     .ac-folio-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid rgba(138,108,68,.2) }
     .ac-folio-badge { font:600 11.5px/1.3 "Noto Serif SC","Songti SC",Georgia,serif; letter-spacing:.12em; color:#8f6934 }
     .ac-folio-echo .ac-folio-badge { color:#347569 }
     .ac-folio-front .ac-folio-badge { color:#963d36 }
     .ac-folio-rift .ac-folio-badge { color:#644a8c }
     .ac-folio-award .ac-folio-badge { color:#996c1a }
+    .ac-folio-singularity .ac-folio-badge { color:#38598a }
+    .ac-folio-singularity .ac-folio-title { color:#1b2838 }
+    .ac-folio-singularity .ac-folio-body { color:#263447 }
     .ac-folio-sub { font-size:11.5px; color:#7c6954 }
     .ac-folio-title { font:600 15.5px/1.45 "Noto Serif SC","Songti SC",Georgia,serif; margin:0 0 4px; color:#2d2218 }
     .ac-folio-pills { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 6px }
@@ -1022,7 +1037,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "7.0.2";
+    const CURRENT_VERSION = "7.1.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -1460,8 +1475,8 @@ const AETHER_UI_MODULE = (() => {
       }
     });
 
-    // ===== 模块 D：正文内自然书信/简报/封缄无损美化引擎（与 6 套酒馆正则无缝互补，0 改原始消息） =====
-    const FOLIO_TAGS = ["ac_echo", "ac_envoy", "ac_front", "ac_rift", "ac_ripple", "ac_award", "aether_echo", "aether_envoy", "aether_front", "aether_rift", "aether_ripple", "aether_award"];
+    // ===== 模块 D：正文内自然书信/简报/封缄/分岔录无损美化引擎（与 7 套酒馆正则无缝互补，0 改原始消息） =====
+    const FOLIO_TAGS = ["ac_echo", "ac_envoy", "ac_front", "ac_rift", "ac_ripple", "ac_award", "ac_singularity", "aether_echo", "aether_envoy", "aether_front", "aether_rift", "aether_ripple", "aether_award", "aether_singularity"];
     const FOLIO_TAG_SELECTOR = FOLIO_TAGS.join(",");
     let chatObserver = null, observedChatEl = null, folioTimer = 0, decoratingFolios = false;
 
@@ -1572,6 +1587,14 @@ const AETHER_UI_MODULE = (() => {
         sub = sourceType || "既定回报";
         title = achievement || parts[0] || "纪年授勋";
         body = rewardDetail || parts.slice(1).join(" · ");
+      } else if (normTag === "ac_singularity") {
+        kind = "singularity"; badge = "◈ 星界分岔录";
+        const [motif, stage, sTitle, anchor, omen, acts] = parts;
+        title = sTitle || parts[0] || "世界线特异点";
+        sub = anchor || "";
+        pills = [motif, stage].filter(Boolean);
+        body = omen || parts.slice(1).join(" · ");
+        drafts = parseFolioDrafts(acts, []);
       }
 
       const card = doc.createElement("div");
@@ -1679,8 +1702,8 @@ const AETHER_UI_MODULE = (() => {
             if (maybeTextTag) {
               const html = String(mt.innerHTML || "");
               const re = rawNodes.length
-                ? /&lt;((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
-                : /(?:&lt;|<)((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
+                ? /&lt;((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award|singularity))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
+                : /(?:&lt;|<)((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award|singularity))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
               let m, matched = false;
               while ((m = re.exec(html)) !== null) {
                 matched = true;
@@ -3033,7 +3056,67 @@ const AETHER_UI_MODULE = (() => {
           ${differences(w, selectedBranch)}
         </article>` : "");
 
-      return nav + temporalStrip(w) + `<div class="toolbar">${act("future","推演未来","hour","","btn primary")}${act("if","自建 IF","fork")}</div>` +
+      const sing = w.activeSingularity && w.activeSingularity.status === "active" ? w.activeSingularity : null;
+      const singHist = Array.isArray(w.singularityHistory) ? w.singularityHistory.slice(-6).reverse() : [];
+      const singGate = typeof E.evaluateSingularityAutoTrigger === "function"
+        ? E.evaluateSingularityAutoTrigger(w, { yieldState: currentYield(w), initialized: w.archiveInitialized })
+        : null;
+      const srcNameOf = k => E.SINGULARITY_SOURCES?.[k]?.shortLabel || (k === "character" ? "人物" : k === "location" ? "地点" : "事件");
+      const motifNameOf = k => E.SINGULARITY_MOTIFS?.[k]?.shortLabel || k || "异象";
+      const outcomeNameOf = o => o === "shattered" ? "击碎破命" : o === "absorbed" ? "截胡吸纳" : o === "extended" ? "收编星图" : o === "converged" ? "满百收束" : (o || "已结案");
+      const singularityObservatoryHtml = sing ? (() => {
+        const seepPct = E.clamp(Number(sing.seepage ?? 18), 0, 100);
+        const stgNum = E.clamp(Number(sing.stage ?? 1), 1, 3);
+        const stgLbl = sing.stageLabel || (stgNum >= 3 ? "收束临界" : stgNum === 2 ? "重影蔓延" : "残影微澜");
+        const linkedBr = sing.linkedBranchId ? byId(branches, sing.linkedBranchId) : null;
+        const omenShown = (stgNum >= 2 && sing.omenStage2) ? sing.omenStage2 : (sing.omen || "局部浮现难以按常理解释的星界微澜与旧物错位。");
+        return `<section class="sing-card">
+          <div class="radar-head">
+            <div>
+              <span class="rubric" style="color:#60a5fa">主动世界线特异点观测台 · ${esc(sing.motifLabel || motifNameOf(sing.motif))} · 阶段 ${stgNum}/3（${esc(stgLbl)}）</span>
+              <h3>${esc(sing.title || "未命名世界线特异点")}</h3>
+              <small style="color:var(--soft)">锚点来源：<b>${esc(sing.sourceLabel || srcNameOf(sing.sourceType))}</b> · 锚点：<b>${esc(sing.anchorName || "当前城邦")}</b>${sing.polityName ? ` · 所属势力：${esc(sing.polityName)}` : ""}</small>
+            </div>
+            <span class="sing-badge">渗漏 ${seepPct}%</span>
+          </div>
+          <div class="sing-meter">
+            <span>因果渗漏进度</span>
+            <span class="meter"><i style="width:${seepPct}%"></i></span>
+            <span class="num">${seepPct}% / 100%</span>
+          </div>
+          <div class="tamper-meta">
+            <div class="tamper-box"><b>现世可观测异象（严守防全知边界）</b>${esc(omenShown)}</div>
+            <div class="tamper-box"><b>分岔推演线索${linkedBr ? " · 已挂接星图支线" : ""}</b>${esc(sing.escalationNote || sing.windfallHint || sing.hypothesis || "可在正文中实地查证，选择击碎破命、截胡吸纳或收编为常驻平行分支。")}${linkedBr ? `<div style="margin-top:6px"><button type="button" class="gen-act-btn" data-act="select-branch" data-id="${esc(linkedBr.id)}">查看关联星图分岔：${esc(linkedBr.name.slice(0, 18))}</button></div>` : ""}</div>
+          </div>
+          <div class="toolbar">
+            ${act("singularity-advance", "推进渗漏观测", "hour", sing.id || "", "btn")}
+            ${act("singularity-shatter", "击碎破命", "shield", sing.id || "", "btn primary")}
+            ${act("singularity-absorb", "截胡吸纳", "stars", sing.id || "", "btn")}
+            ${act("singularity-extend", "收编入常驻星图", "fork", sing.id || "", "btn")}
+          </div>
+        </section>`;
+      })() : `<section class="sing-card idle">
+        <div class="radar-head">
+          <div>
+            <span class="rubric" style="color:#60a5fa">主动世界线特异点观测台 · 自动触发雷达（全大陆并发上限 1 条）</span>
+            <h3>当前星海平稳 · 待命观测中</h3>
+            <small style="color:var(--soft)">${esc(singGate ? `${singGate.reason || "四轨保底待命"}${singGate.cooldownRemainingDays > 0 ? ` · 冷却剩余 ${singGate.cooldownRemainingDays} 游戏日（或累计同步 ${singGate.syncsSinceResolved || 0}/10 轮解禁）` : ` · 冷却已解禁（保底阈值 ${singGate.thresholdPct ?? 35}%）`}` : "新存档满 2 游戏日或 4 轮同步必出首次破冰特异点；结案后 7 游戏日（或 10 轮）解禁，至多 4 日递增保底必出。")}</small>
+          </div>
+          <span class="sing-badge">${singGate?.cooldownRemainingDays > 0 ? `冷却 ${singGate.cooldownRemainingDays}日` : "雷达就绪"}</span>
+        </div>
+        <div class="tamper-box">
+          <b>反同质化去重记录（最近 6 条锚点源 / 母题 · 三源严禁相邻重复，六母题连续 3 次不重）</b>
+          ${singHist.length ? `<div class="sing-history" style="margin-top:6px">${singHist.map(h => `<span class="sing-hist-chip">${esc(srcNameOf(h.sourceType))} · ${esc(motifNameOf(h.motif))} · ${esc(h.anchorName || "锚点")}（${esc(outcomeNameOf(h.outcome))}）</span>`).join("")}</div>` : `<small>暂无历史结晶记录 · 首次破冰保底已就绪（三源六母题将自动轮转防重复）。</small>`}
+        </div>
+        <div class="toolbar">
+          ${act("singularity-trigger", "智能轮转结晶", "stars", "auto", "btn primary")}
+          ${act("singularity-trigger", "人物特异点", "eye", "character", "btn")}
+          ${act("singularity-trigger", "地点特异点", "rift", "location", "btn")}
+          ${act("singularity-trigger", "历史事件特异点", "quill", "event", "btn")}
+        </div>
+      </section>`;
+
+      return nav + singularityObservatoryHtml + temporalStrip(w) + `<div class="toolbar">${act("future","推演未来","hour","","btn primary")}${act("if","自建 IF","fork")}</div>` +
         (branches.length ? `<details><summary>新建世界 · 角色脑洞、异界 AU 与自定义假设${icon("down")}</summary>${ideaStudio}</details>` : ideaStudio) + branchTreeHtml;
     }
 
@@ -3346,6 +3429,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v7.1.0</b> · 主动世界线特异点（星界分岔录）× 高贵双模纯 EJS 核心 × 第 7 套暖羊皮纸正则：① 全新「主动世界线特异点」引擎，人物/地点/历史事件三源轮转 × 六大西幻母题严格反同质化，采用 7 游戏日（或 10 轮同步）双轨冷却 + 首次破冰保底 + 4 日递增保底必出 + 三阶段渗漏防全知与击碎破命/截胡吸纳/收编星图/满100%收束四结局，并在「时空 → 平行未来」顶部新增特异点观测台；② 独立联动世界书 <code>uid 6 / 7 / 8</code> 升级为「高贵双模纯 EJS 核心」，挂载脚本优先读 <code>window</code> 实时镜像，停用或未装脚本时直读原卡 <code>stat_data</code> 独立自驱六大国态、声望礼遇、特异点结晶与 <code>/事件/虚海纪年</code> JSON Patch 协议（空态与战斗期严格 0 Token）；③ 新增第 7 套暖羊皮纸星蓝酒馆正则（<code>&lt;ac_singularity&gt;</code>）与 7 大专属标签矩阵。</div>
             <div><b>v7.0.2</b> · 彻底根治 503 / 429 截断与重复处理虚空调用副 API：① 默认开启「仅识别到原卡 MVU 更新后才触发副 API」（<code>syncOnMvuOnly: true</code>），主模型报 503/429 未完成 MVU 更新时严格 0 副 API 调用；② 新增 503/429/空楼/未闭合 <code>&lt;think&gt;</code>/<code>&lt;UpdateVariable&gt;</code> 截断废楼硬过滤与楼层无变化拦截；③ 自动通道与 MVU「重新处理变量」新增楼层与正文指纹双重去重，内容未变严格 0 重复调用（面板手动点「立即同步」照常放行不受限）。</div>
             <div><b>v7.0.1</b> · 真机 390×844 试玩精修与防剧透收口：① 非降临态 <code>&lt;ac_echo&gt;</code> 骨架严格改用地方风声防阶段 1 泄密，<code>&lt;ac_ripple&gt;</code> 去除第 2/3 段文本重复；② 修复窄屏下「规则」抽屉 MVU 折叠条挤压折行与血谱页底部双栏过窄问题，点击「模拟先祖篡改危机」自动平滑回顶展示警报卡；③ 进一步收紧 <code>localStorage</code> 热副本至单聊 ≤150KB（其余全走 <code>IndexedDB</code>）；④ 清扫原典隐蔽微古风词，保持 100% 纯正西幻奥术文风。</div>
             <div><b>v7.0.0</b> · 6 卷核心级明文硬规则典籍 × 先祖因果博弈 × 主 MVU 统一账本 × 六大国态强传导 × TT 10MB 内存根治：① 独立世界书升级为 9 条目（6 卷超详尽中文明文硬规则典籍 + 3 条双源自动数据槽），全链路打通六大国态物价/盘查/公会悬赏传导、百年血谱联结与国家/人物双向潜台词入正文；② 新增「先祖因果博弈」玩法，血谱页支持先祖篡改警报卡（护守纹章·稳住羁绊 / 追溯先祖·重塑旧约 / 推进侵蚀观测 / 接受新史定格）、逐代「改写此代先祖」触发四重蝴蝶效应与导演演练开关；③ 打通主 MVU 统一隔离账本 <code>stat_data.事件.虚海纪年</code> 实时同频与「一键彻底清理」同步清空 <code>IndexedDB</code>（<code>aether_chronicle_idb_v1</code>）+ <code>localStorage</code> + 主 MVU 0 残留；④ 顶栏「规则」面板升级为六大国态实时传导 + 主 MVU 账本预览 + 6 卷硬规则速查 + 3 槽动态文本全文透视。</div>
@@ -3657,6 +3741,11 @@ const AETHER_UI_MODULE = (() => {
           const activeAdvs = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
           const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
           const tamperNow = w.ancestorTamper && w.ancestorTamper.status === "active" ? w.ancestorTamper : null;
+          const singNow = w.activeSingularity && w.activeSingularity.status === "active" ? w.activeSingularity : null;
+          const singHistRules = Array.isArray(w.singularityHistory) ? w.singularityHistory.slice(-6).reverse() : [];
+          const singGateRules = typeof E.evaluateSingularityAutoTrigger === "function"
+            ? E.evaluateSingularityAutoTrigger(w, { yieldState: yieldNow, initialized: w.archiveInitialized })
+            : null;
           const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
           const pairStr = (focusPreview.pairs || []).map(p => `${p.fromName} ↔ ${p.toName}`).join("；") || "待轮转";
           const liveBundle = E.compileWorldbookPromptBundle(w, { ecosystemYield: yieldNow, currentLocation: w.currentLocation });
@@ -3664,7 +3753,7 @@ const AETHER_UI_MODULE = (() => {
             ? E.buildMvuChroniclePayload(w, { currentLocation: w.currentLocation, ecosystemYield: yieldNow, recentStat: ui.recentStat })
             : null;
           return ["规则典籍与实时机制透视", `<div class="stack">
-            <div class="focus-bar"><b>全部 6 卷核心硬规则已明文化写入独立世界书（共 9 条目）！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，顶部直接就是 6 卷纯中文明文硬规则典籍（可读可改，脚本绝不覆盖）；底下 3 条为自动读档数据槽，可在下方实时核验国态传导、主 MVU 账本与发给 AI 的完整动态原文。</div>
+            <div class="focus-bar"><b>全部 6 卷核心硬规则 + 高贵双模纯 EJS 核心已写入独立世界书（共 9 条目）！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，顶部为 6 卷中文明文硬规则典籍（可读可改，脚本永不覆盖）；底下 3 条自动数据槽支持双模运行（挂脚本读实时态，脱脚本直读原卡 <code>stat_data</code> 独立自驱）。</div>
             ${heading("当前所在国六大国态环境传导实时状态","crown","","h3")}
             ${resPol && macroState ? `<div class="mvu-card" style="border-left-color:var(--jade)">
               <div class="mvu-grid">
@@ -3675,6 +3764,19 @@ const AETHER_UI_MODULE = (() => {
               </div>
               <small style="color:var(--ink)"><b>街景传导语：</b>${esc(macroState.sceneBrief || "市井秩序平稳，商队与旅人往来如常。")}</small>
             </div>` : `<div class="inset">当前尚未定位所在国家（随 MVU 地点同步后自动判定六大国态并实时传导物价、盘查与街景）。</div>`}
+            ${heading("主动世界线特异点状态与反同质化记录","stars","","h3")}
+            <div class="mvu-card" style="border-left-color:#4a6fa5">
+              ${singNow ? `<div class="mvu-grid">
+                <span>活跃特异点：<b>${esc(singNow.title || "未命名异象")}</b></span>
+                <span>母题与阶段：<b>${esc(singNow.motifLabel || singNow.motifShort || singNow.motif)} · 阶段 ${singNow.stage || 1}/3（渗漏 ${singNow.seepage ?? 0}%）</b></span>
+                <span>锚点来源：<b>${esc(singNow.sourceLabel || singNow.sourceType)} · ${esc(singNow.anchorName || "未知")}</b></span>
+                <span>关联星图分岔：<b>${singNow.linkedBranchId ? "已自动挂接闪烁分支" : "阶段 2 自动挂接"}</b></span>
+              </div>` : `<div class="mvu-grid">
+                <span>当前状态：<b>空闲待命（并发上限 1 条）</b></span>
+                <span>触发冷却与雷达：<b>${esc(singGateRules?.cooldownRemainingDays > 0 ? `冷却剩余 ${singGateRules.cooldownRemainingDays} 游戏日（或 ${singGateRules.syncsSinceResolved || 0}/10 轮解禁）` : (singGateRules?.reason || "冷却已解禁，四轨保底待命"))}</b></span>
+              </div>`}
+              <small style="color:var(--soft)"><b>最近反同质化去重记录（近 6 条）：</b>${singHistRules.length ? singHistRules.map(h => `${esc(E.SINGULARITY_SOURCES?.[h.sourceType]?.shortLabel || h.sourceType)}/${esc(E.SINGULARITY_MOTIFS?.[h.motif]?.shortLabel || h.motif)}(${esc(h.anchorName || "")})`).join(" ； ") : "暂无记录（首次破冰保底已就绪）"}</small>
+            </div>
             ${heading("实时运转透视（告别黑箱）","eye","","h3")}
             <div class="mvu-card" style="border-left-color:var(--gold)">
               <div class="mvu-grid">
@@ -3683,17 +3785,17 @@ const AETHER_UI_MODULE = (() => {
                 <span>下轮焦点势力：<b>${esc(pairStr)}</b></span>
                 <span>当前所在国声望：<b>${resPol ? `${esc(resPol.name)} · ${esc(resPol.playerStanding || "中立旅人")} (${rep > 0 ? "+" + rep : rep})` : "未定位"}</b></span>
                 <span>下一声望阶位：<b>${esc(nextTier)}</b></span>
-                <span>活跃负载总览：<b>时空 ${activeAdvs.length}/2 · 偏离 ${w.divergencePct || 0}% · 暗战 ${activeConsp.length} · 先祖危机 ${tamperNow ? `阶段${tamperNow.stage || 1}(${tamperNow.erosion || 0}%)` : "无"}</b></span>
+                <span>活跃负载总览：<b>时空 ${activeAdvs.length}/2 · 偏离 ${w.divergencePct || 0}% · 暗战 ${activeConsp.length} · 先祖危机 ${tamperNow ? `阶段${tamperNow.stage || 1}(${tamperNow.erosion || 0}%)` : "无"} · 特异点 ${singNow ? `阶段${singNow.stage || 1}(${singNow.seepage || 0}%)` : "空闲"}</b></span>
               </div>
             </div>
             ${heading("主 MVU 统一账本（事件.虚海纪年）实时预览","stars","","h3")}
-            <details class="advanced"><summary><span>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）</span>${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务，严格 0 写入 stat_data）")}</div></details>
+            <details class="advanced"><summary><span>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）</span>${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务/世界线特异点，严格 0 写入 stat_data）")}</div></details>
             ${heading("本轮实际发给 AI 的 3 条动态数据槽全文预览（0 黑箱）","scroll","","h3")}
             <details class="advanced"><summary><span>查看自动数据槽 1 · 现世概况与法则（${(liveBundle.overview || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.overview || "（当前为空，0 Token）")}</div></details>
             <details class="advanced"><summary><span>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃叙事负载，严格 0 Token 休眠）")}</div></details>
             <details class="advanced"><summary><span>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃变量写入负载，严格 0 Token 休眠）")}</div></details>
-            ${heading("6 卷明文硬规则典籍速查目录（独立世界书 uid 0–5）","book","","h3")}
-            <div class="inset">1. <b>[卷一·总则]优先级、生态礼让与四条绝对红线</b>（蓝灯常驻）：确立 P0 原卡法则与正文事实 &gt; P1 生态礼让与防全知 &gt; P2 宏观传导与结算的硬排序，以及防全知剧透、禁越阶空口发奖、禁越界改写原卡/群像/任务节点、纯正西幻文风 4 条绝对红线。\n2. <b>[卷二·环境]六大国态对当前正文的强制传导硬规</b>（绿灯按需）：和平稳态 / 改制新生 / 贸易禁运 / 边境摩擦 / 全面交战 / 战区戒严 6 态下，物价浮动、城防盘查、传送阵限制、公会悬赏与流亡者/难民/使节/伤兵的强制落地细则。\n3. <b>[卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表</b>（绿灯按需）：声望单楼硬上限（常规 ±3~8 / 重大 ±15~25）、6 阶机械特权与 7 日协防 / 14 日游说冷却、暗战 潜伏→发酵→引爆 四路线后果、生命层级 1~7 × 品质硬映射表。\n4. <b>[卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规</b>（绿灯按需）：先祖篡改 3 阶段（1 细微失真禁失忆 → 2 立场撕扯拆开现世本心与家族压力 → 3 护守反噬/逆改新史/侵蚀定格），主角改写先祖四重因果连锁，及同场人物/国家台面 vs 潜台词防读心演出规则。\n5. <b>[卷五·时空]时空来客四态、历史偏离度四档与裂隙硬规</b>（绿灯按需）：2 席并发上限、4 态递进与隔空瓦解、历史偏离度 0–20% / 20–50% / 50–80% / 80%+ 现世梯度差异、裂隙 1~4 阶魔导排异与 3 日采集冷却、次元战线单轨 ±20 上限。\n6. <b>[卷六·美化]六大专属标签硬触发矩阵</b>（<code>depth:1</code> 蓝灯常驻）：每楼 ≤2 条、禁放代码块与折叠块，配合 6 套暖羊皮纸酒馆原生正则渲染：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄</div>
+            ${heading("6 卷明文硬规则典籍与 7 大专属标签速查目录（独立世界书 uid 0–5）","book","","h3")}
+            <div class="inset">1. <b>[卷一·总则]优先级、生态礼让与四条绝对红线</b>（蓝灯常驻）：确立 P0 原卡法则与正文事实 &gt; P1 生态礼让与防全知 &gt; P2 宏观传导与结算的硬排序，以及防全知剧透、禁越阶空口发奖、禁越界改写原卡/群像/任务节点、纯正西幻文风 4 条绝对红线。\n2. <b>[卷二·环境]六大国态对当前正文的强制传导硬规</b>（绿灯按需）：和平稳态 / 改制新生 / 贸易禁运 / 边境摩擦 / 全面交战 / 战区戒严 6 态下，物价浮动、城防盘查、传送阵限制、公会悬赏与流亡者/难民/使节/伤兵的强制落地细则。\n3. <b>[卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表</b>（绿灯按需）：声望单楼硬上限（常规 ±3~8 / 重大 ±15~25）、6 阶机械特权与 7 日协防 / 14 日游说冷却、暗战 潜伏→发酵→引爆 四路线后果、生命层级 1~7 × 品质硬映射表。\n4. <b>[卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规</b>（绿灯按需）：先祖篡改 3 阶段（1 细微失真禁失忆 → 2 立场撕扯拆开现世本心与家族压力 → 3 护守反噬/逆改新史/侵蚀定格），主角改写先祖四重因果连锁，及同场人物/国家台面 vs 潜台词防读心演出规则。\n5. <b>[卷五·时空]时空来客四态、历史偏离度四档、裂隙与世界线特异点硬规</b>（绿灯按需）：时空 2 席并发与 4 态递进、偏离度 4 档梯度、裂隙 1~4 阶排异与 3 日采集冷却、战线 ±20 上限；并含主动世界线特异点（7 日/10 轮冷却 + 首次破冰与 4 日递增保底 + 三源六母题反同质化 + 三阶段四结局）。\n6. <b>[卷六·美化]七大专属标签硬触发矩阵</b>（<code>depth:1</code> 蓝灯常驻）：每楼 ≤2 条、禁放代码块与折叠块，配合 7 套暖羊皮纸酒馆原生正则渲染：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄\n   • <code>&lt;ac_singularity&gt;</code> 世界线特异点 · 星界分岔录</div>
           </div>`];
         }
         case "sync-logs": {
@@ -5476,6 +5578,42 @@ const AETHER_UI_MODULE = (() => {
           const res = E.resolveAncestorCausality(w, "solidify");
           if (!res || res.ok === false) return toast(res?.reason || "当前没有活跃的先祖因果危机。");
           return saveChange(res.summary || "新史已定格载入编年，现世亲历的羁绊本心仍获保留。");
+        }
+        case "singularity-trigger": {
+          if (typeof E.triggerWorldlineSingularity !== "function") return toast("世界线特异点引擎暂未就绪。");
+          const srcArg = id && id !== "auto" ? id : undefined;
+          const res = E.triggerWorldlineSingularity(w, { sourceType: srcArg, force: true });
+          if (!res) return toast("未能结晶世界线特异点（可能已有活跃特异点，请先处置）。");
+          ui.tab = "rift";
+          ui.riftSub = "branches";
+          saveChange(`世界线特异点已结晶：「${res.title || "星界分岔"}」（${res.motifLabel || res.motifShort || "异象"} · 锚点：${res.anchorName || "当前城邦"}）`);
+          const mainEl = q("main");
+          if (mainEl) {
+            if (typeof mainEl.scrollTo === "function") mainEl.scrollTo(0, 0);
+            else mainEl.scrollTop = 0;
+          }
+          return;
+        }
+        case "singularity-advance":
+        case "singularity-shatter":
+        case "singularity-absorb":
+        case "singularity-extend": {
+          if (typeof E.resolveWorldlineSingularity !== "function") return toast("世界线特异点引擎暂未就绪。");
+          const actKey = String(action || "").replace("singularity-", "");
+          const prevSing = w.activeSingularity ? { ...w.activeSingularity } : null;
+          const res = E.resolveWorldlineSingularity(w, actKey);
+          if (!res || res.ok === false) return toast(res?.reason || "当前没有活跃的世界线特异点。");
+          if (res.branch?.id) ui.branch = res.branch.id;
+          else if (res.linkedBranch?.id) ui.branch = res.linkedBranch.id;
+          const fallbackDrafts = {
+            advance: `我循着「${prevSing?.anchorName || "此地"}」周围残留的星界微澜展开实地查证，细心核对起「${prevSing?.title || "异常星象"}」在现世留下的蛛丝马迹。`,
+            shatter: `我以现世确凿实证与沉稳意志直面「${prevSing?.title || "星界重影"}」，当场击碎围绕「${prevSing?.anchorName || "此地"}」蔓延的异常渗漏，稳住正史秩序。`,
+            absorb: `我趁旁人尚未察觉「${prevSing?.title || "异界微光"}」的真正去向，顺势循着「${prevSing?.anchorName || "此地"}」的线索抢先截胡吸纳这份分岔遗泽。`,
+            extend: `我没有急于抹除围绕「${prevSing?.anchorName || "此地"}」浮现的「${prevSing?.title || "星界分岔"}」，而是以法环星盘将其轨迹完整记录下来，收编入常驻观测星图。`
+          };
+          const draft = res.draftText || fallbackDrafts[actKey] || "";
+          const filled = Boolean(draft && bridge.fillChatInput?.(draft));
+          return saveChange((res.summary || "已完成世界线特异点互动。") + (filled ? " · 自然正文草稿已填入输入框（可修改后发送）。" : ""));
         }
         case "jump-genealogy":
           ui.genCharId = id || "player";

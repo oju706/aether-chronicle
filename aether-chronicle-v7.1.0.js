@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v7.0.2
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v7.1.0
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -2178,6 +2178,32 @@ const AETHER_ENGINE_MODULE = (() => {
       world.ancestorTamper.generationIndex = Math.max(1, Math.trunc(Number(world.ancestorTamper.generationIndex) || 2));
     }
     world.lastAncestorRipple ??= null;
+    world.activeSingularity ??= null;
+    if (world.activeSingularity && typeof world.activeSingularity === "object") {
+      const s = world.activeSingularity;
+      s.seepage = clamp(Math.round(Number(s.seepage) || 18), 0, 100);
+      s.stage = clamp(Math.trunc(Number(s.stage) || (s.seepage >= 80 ? 3 : s.seepage >= 34 ? 2 : 1)), 1, 3);
+      s.stageLabel = String(s.stageLabel || (s.stage === 3 ? "交汇抉择" : s.stage === 2 ? "异史迫近" : "残影微澜"));
+      s.status = String(s.status || "active");
+      if (!Object.hasOwn(SINGULARITY_SOURCES, s.sourceType)) s.sourceType = "event";
+      if (!Object.hasOwn(SINGULARITY_MOTIFS, s.motif)) s.motif = "lost_pact";
+      s.linkedBranchId = String(s.linkedBranchId || "");
+    }
+    world.singularityHistory = Array.isArray(world.singularityHistory)
+      ? world.singularityHistory.filter(x => x && typeof x === "object").slice(-8)
+      : [];
+    world.singularityCooldownUntilDay = Number.isFinite(Number(world.singularityCooldownUntilDay))
+      ? Math.trunc(Number(world.singularityCooldownUntilDay))
+      : 0;
+    world.singularityLastResolvedSync = Number.isFinite(Number(world.singularityLastResolvedSync))
+      ? Math.max(0, Math.trunc(Number(world.singularityLastResolvedSync)))
+      : 0;
+    world.singularityLastTier = Number.isFinite(Number(world.singularityLastTier))
+      ? Math.max(0, Math.trunc(Number(world.singularityLastTier)))
+      : 0;
+    world.singularityBaselineDay = Number.isFinite(Number(world.singularityBaselineDay))
+      ? Math.trunc(Number(world.singularityBaselineDay))
+      : (Number.isFinite(Number(world.currentDayTotal)) ? Math.trunc(Number(world.currentDayTotal)) : 488 * 365);
     world.autoProgress ||= { turns: 0, lastReply: "" };
     world.dimensionalWar ??= null;
     world.temporalParadox ??= null;
@@ -2966,7 +2992,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const wrappers = ["data", "result", "archive", "output", "response", "payload", "world", "chronicleData"];
     for (let depth = 0; depth < 3; depth++) {
       const hasCore = obj.hasMajorChange === false || typeof obj.title === "string" ||
-        ["events", "polityChanges", "nationLogs", "characterUpdates", "relations", "nationStories", "undercurrent", "undercurrents", "settlementUpdates", "questProgress", "warProgress", "riftProgress", "temporalProgress", "planeTravel", "adversaryIntelUpdates", "autonomousGeopolitics", "geopolitics", "diplomacyUpdates", "polityStandingUpdates", "ancestorTamperUpdates", "ancestorTamperTrigger", "storyTemporalTask", "organicRumor", "chronicle", "history", "milestones", "characters", "polities"]
+        ["events", "polityChanges", "nationLogs", "characterUpdates", "relations", "nationStories", "undercurrent", "undercurrents", "settlementUpdates", "questProgress", "warProgress", "riftProgress", "temporalProgress", "planeTravel", "adversaryIntelUpdates", "autonomousGeopolitics", "geopolitics", "diplomacyUpdates", "polityStandingUpdates", "ancestorTamperUpdates", "ancestorTamperTrigger", "autoSingularity", "worldlineSingularity", "singularityUpdates", "singularityProgress", "storyTemporalTask", "organicRumor", "chronicle", "history", "milestones", "characters", "polities"]
           .some(k => obj[k] != null);
       if (hasCore) break;
       const nextKey = wrappers.find(k => obj[k] && typeof obj[k] === "object" && !Array.isArray(obj[k]));
@@ -2997,6 +3023,12 @@ const AETHER_ENGINE_MODULE = (() => {
     if (!Array.isArray(out.polityStandingUpdates)) {
       const altSt = out.standingUpdates || out.reputationUpdates;
       if (Array.isArray(altSt)) out.polityStandingUpdates = altSt;
+    }
+    if (!out.autoSingularity && out.worldlineSingularity && typeof out.worldlineSingularity === "object") {
+      out.autoSingularity = out.worldlineSingularity;
+    }
+    if (!out.singularityUpdates && out.singularityProgress && typeof out.singularityProgress === "object") {
+      out.singularityUpdates = out.singularityProgress;
     }
     return out;
   }
@@ -4968,6 +5000,11 @@ const AETHER_ENGINE_MODULE = (() => {
     const residentPol = detectResidentPolity(world);
     const residentMacro = residentPol?.polity ? derivePolityMacroState(world, residentPol.polity.id) : null;
     const activeTamper = world.ancestorTamper && world.ancestorTamper.status === "active" ? world.ancestorTamper : null;
+    const activeSing = world.activeSingularity && world.activeSingularity.status === "active" ? world.activeSingularity : null;
+    const singGate = (!initial && !activeSing && options.autoSingularity !== false)
+      ? (options.singularityGate || evaluateSingularityAutoTrigger(world, { yieldState, justShifted: Boolean(options.justShifted) }))
+      : { triggered: false, suggestedAnchor: null };
+    const canBrewSingularity = Boolean(singGate?.triggered && singGate?.suggestedAnchor && !activeSing);
     const nowDay = Number.isFinite(Number(world.currentDayTotal)) ? Number(world.currentDayTotal) : (488 * 365);
     const tamperCooldownOk = !world.ancestorTamper || !Number.isFinite(Number(world.ancestorTamper.cooldownUntilDay)) || nowDay >= Number(world.ancestorTamper.cooldownUntilDay);
     const canTriggerTamper = !initial && !activeTamper && tamperCooldownOk && (activeAdvs.some(a => a.stance === "hostile") || (Number(world.divergencePct) || 0) >= 35);
@@ -5013,6 +5050,11 @@ const AETHER_ENGINE_MODULE = (() => {
         + (activeAdvs.length ? ', "adversaryIntelUpdates":[{"id":"强敌id或姓名","stage":"rumor|engaged（若本回合正文已正式照面交锋则填engaged）","newKnown":["本回合正文中现世众人亲眼目睹或亲耳听到的新线索"],"revealOrigin":false,"revealWeakness":false}]' : '')
         + (activeTamper ? ', "ancestorTamperUpdates":{"action":"advance|defend|rewrite|solidify","erosionDelta":0,"newChoice":"仅当action为rewrite时填写先祖新抉择","evidence":"必须逐字摘录本轮正文原句，无明确证据切勿推进或结案"}' : '')
         + (canTriggerTamper ? ', "ancestorTamperTrigger":null /* 可选：仅当本轮正文已明确出现传世信物纹样错位、石碑旧档异变或先祖历史被暗中篡改的现世征兆时填写，否则保持 null：{"targetCharName":"受牵连伙伴姓名","tamperType":"rivalry|oath_break|exile|bloodline","inWorldOmen":"≤90字现世可见异象（严禁失忆）","evidence":"必须逐字摘录本轮正文原句"} */' : '')
+        + (activeSing ? ', "singularityUpdates":{"action":"advance|shatter|absorb|extend|converge","seepageDelta":0,"omen":"可选现世新异象（防全知）","evidence":"必须逐字摘录本轮正文原句，无明确证据切勿推进或结案"}' : '')
+        + (canBrewSingularity ? (() => {
+          const sa = singGate.suggestedAnchor;
+          return `, "autoSingularity":null /* 0额外请求主动世界线特异点润色槽（触发原因：${singGate.reason}；已由反同质化引擎选定原典锚点：来源=${sa.sourceType}「${SINGULARITY_SOURCES[sa.sourceType]?.label}」/ 锚点=「${sa.anchorName}」/ 母题=${sa.motif}「${sa.motifMeta?.label}」）：请基于下方原典锚点润色生成一条严禁剧透平行世界元概念的现世异象（不契合可省略由本地保底）：{"sourceType":"${sa.sourceType}","anchorId":"${sa.anchorId}","anchorName":"${sa.anchorName}","motif":"${sa.motif}","title":"≤24字西幻标题","hypothesis":"≤90字后台分叉推演假设","omen":"≤120字现世可见异象（防全知）","escalationNote":"≤70字自然介入方向"} */`;
+        })() : '')
         + (canDetectStoryTemporal ? ', "storyTemporalTask":null /* 仅当本轮正文已明确主动写出「尚未登记在活跃时空任务中的」来自过去/未来时间线的角色、穿越者、破封古强者、或跨时代隔空信物/残图传讯时填写（普通本土角色务必保持 null！）：{"origin":"past|future","stance":"hostile|ally|neutral","presenceMode":"echo|proxy|manifest（正文已正面照面填manifest，仅传讯/信物/风声填echo，暗线代理填proxy）","futureYear":null,"name":"正文角色名","polityId":"政权id","race":"种族","tier":"阶位","evidence":"必须逐字摘录本轮正文中证明其跨时代身份或隔空传讯的原句","rumorHook":"≤70字风声或信物引子","characterSetting":"80-160字角色层设定","subjectiveMemory":"80-150字内在执念","actionGoal":"60-120字当前动向","observableAnomaly":"50-100字外在异象","normalHistory":"后台原史/原未来","divergenceCause":"后台独立因果","weakness":"后台破绽或条件"} */' : '')
         + (canBrewOrganic ? (() => {
           const stKey = organicRoll.stance || (canBrewAllyCounter ? "ally" : "hostile");
@@ -5031,6 +5073,8 @@ const AETHER_ENGINE_MODULE = (() => {
       wantAutoPolity ? polityFocus.focusText : "",
       residentPol ? `主角当前所在国参考：${residentPol.polity.id}(${residentPol.polity.name})｜国态:${residentMacro?.stateLabel || "和平稳态"}（物价:${residentMacro?.priceMod || "基准价"}）｜声望:${residentPol.rep}（${residentPol.standing}）${residentPol.polity.currentDecree ? "｜当期法案:" + residentPol.polity.currentDecree : ""}` : "",
       activeTamper ? `当前活跃先祖因果危机：id=${activeTamper.id}｜氏族=${activeTamper.houseName}｜牵连人物=${activeTamper.targetCharName}｜第${activeTamper.stage}/3阶段（${activeTamper.stageLabel}）｜侵蚀度=${activeTamper.erosion}%｜异象=${activeTamper.inWorldOmen}` : "",
+      activeSing ? `当前活跃世界线特异点：id=${activeSing.id}｜标题=《${activeSing.title}》｜来源=${activeSing.sourceLabel}｜锚点=${activeSing.anchorName}｜母题=${activeSing.motifLabel}｜第${activeSing.stage}/3阶段（${activeSing.stageLabel}）｜渗漏度=${activeSing.seepage}%｜异象=${activeSing.omen}` : "",
+      canBrewSingularity ? `本轮特异点候选原典锚点参考：来源=${SINGULARITY_SOURCES[singGate.suggestedAnchor.sourceType]?.label}｜锚点=${singGate.suggestedAnchor.anchorName}（${singGate.suggestedAnchor.polityName}）｜母题=${singGate.suggestedAnchor.motifMeta?.label}｜原典背景=${clipClean(singGate.suggestedAnchor.worldbookSnippet, 140)}｜参考异象=${clipClean(singGate.suggestedAnchor.omenStage1, 110)}` : "",
       buildLivingTruthContext(world, options.recentText ?? sources.recent, "", sources.recent),
       "列传 " + Object.values(world.characters).sort((a,b) => Number(!!b.present) - Number(!!a.present)).slice(0, 30).map(c => `${c.name}(${c.currentHistoricalTitle}/${c.relationToPlayer}·${c.present ? "在场" : "离场"}·${shortText(c.objectiveProfile || c.mvuImpression, 70)})`).join("、").slice(0, 3600),
       "当轮城邦 " + activePolities(world).flatMap(p => (p.settlements || []).filter(s => s.warZone || s.id === activeCity || [s.name, s.lord].some(k => k && (world.currentLocation + sources.recent).includes(k)))
@@ -5260,6 +5304,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const parsed = normalizeArchivePayload(rawParsed);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("没有收到有效的史料 JSON，请检查模型后重试。");
     if (parsed.hasMajorChange === false && !context.recent && Object.keys(parsed).length === 1) return { applied: false, count: 0, summary: "已对齐存档，本次没有新的变局。" };
+    const wasInitializedBefore = Boolean(world.archiveInitialized);
     if (!world.characters.player && (parsed.relations?.length || parsed.characterUpdates?.length)) applyMvuSnapshot(world, { 主角: {} }, []);
     const recent = String(context.recent || "");
     const list = value => Array.isArray(value) ? value.filter(v => v && typeof v === "object") : [];
@@ -5277,6 +5322,9 @@ const AETHER_ENGINE_MODULE = (() => {
     const rawAncUpd = Array.isArray(parsed.ancestorTamperUpdates) ? parsed.ancestorTamperUpdates.find(x => x && typeof x === "object" && x.action) : parsed.ancestorTamperUpdates;
     const ancestorTamperUpdates = rawAncUpd && typeof rawAncUpd === "object" && rawAncUpd.action ? rawAncUpd : null;
     const ancestorTamperTrigger = parsed.ancestorTamperTrigger && typeof parsed.ancestorTamperTrigger === "object" && (parsed.ancestorTamperTrigger.targetCharName || parsed.ancestorTamperTrigger.inWorldOmen) ? parsed.ancestorTamperTrigger : null;
+    const rawSingUpd = Array.isArray(parsed.singularityUpdates) ? parsed.singularityUpdates.find(x => x && typeof x === "object" && x.action) : parsed.singularityUpdates;
+    const singularityUpdates = rawSingUpd && typeof rawSingUpd === "object" && rawSingUpd.action ? rawSingUpd : null;
+    const autoSingularity = parsed.autoSingularity && typeof parsed.autoSingularity === "object" && (parsed.autoSingularity.title || parsed.autoSingularity.omen || parsed.autoSingularity.anchorName) ? parsed.autoSingularity : null;
     const storyTemporalTask = parsed.storyTemporalTask && typeof parsed.storyTemporalTask === "object" && parsed.storyTemporalTask.name ? parsed.storyTemporalTask : null;
     const organicRumor = parsed.organicRumor && typeof parsed.organicRumor === "object" && parsed.organicRumor.name ? parsed.organicRumor : null;
     const known = new Set(world.chronicle.map(e => e.title));
@@ -5286,7 +5334,7 @@ const AETHER_ENGINE_MODULE = (() => {
       known.add(title);
       return true;
     }).slice(0, 20);
-    if (!events.length && !polityChanges.length && !nationLogs.length && !characterUpdates.length && !relations.length && !nationStories.length && !undercurrents.length && !questProgress.length && !autonomousGeopolitics.length && !polityStandingUpdates.length && !advIntelUpdates.length && !ancestorTamperUpdates && !ancestorTamperTrigger && !storyTemporalTask && !organicRumor && !Array.isArray(parsed.events) && !parsed.settlementUpdates && !parsed.warProgress && !parsed.riftProgress && !parsed.temporalProgress && !parsed.planeTravel && parsed.hasMajorChange !== false) {
+    if (!events.length && !polityChanges.length && !nationLogs.length && !characterUpdates.length && !relations.length && !nationStories.length && !undercurrents.length && !questProgress.length && !autonomousGeopolitics.length && !polityStandingUpdates.length && !advIntelUpdates.length && !ancestorTamperUpdates && !ancestorTamperTrigger && !singularityUpdates && !autoSingularity && !storyTemporalTask && !organicRumor && !Array.isArray(parsed.events) && !parsed.settlementUpdates && !parsed.warProgress && !parsed.riftProgress && !parsed.temporalProgress && !parsed.planeTravel && parsed.hasMajorChange !== false) {
       throw new Error("史料缺少 events、人物、关系或政权变动，请重试。");
     }
     if (useArchiveDate) {
@@ -5458,13 +5506,65 @@ const AETHER_ENGINE_MODULE = (() => {
         organicBrewLabel = rawStance === "ally" ? "随剧情自然引出1位跨时代友军" : rawStance === "neutral" ? "随剧情自然引出1位摇摆观察者" : "酝酿1条地方风声";
       }
     }
-    const applied = !!(count || polityChanges.length || nlCount || characterUpdates.length || relations.length || nsCount || ucCount || questAdvanced || geoCount || standingCount || advIntelCount || ancestorChanged || storyTaskDetected || organicBrewed || cities || crossings.length);
+    let singularityChanged = 0;
+    let singularityLabel = "";
+    if (singularityUpdates && world.activeSingularity?.status === "active") {
+      const evQuote = cleanStory(shortText(singularityUpdates.evidence, 160));
+      if (evQuote.length >= 4 && verifyCorpusForAnc.includes(evQuote)) {
+        const act = String(singularityUpdates.action || "").trim();
+        if (["advance", "shatter", "absorb", "extend", "converge"].includes(act)) {
+          const sRes = resolveWorldlineSingularity(world, act, {
+            delta: singularityUpdates.seepageDelta ?? singularityUpdates.delta,
+            omen: singularityUpdates.omen
+          });
+          if (sRes?.ok) {
+            singularityChanged = 1;
+            singularityLabel = `世界线特异点(${act})`;
+          }
+        }
+      }
+    } else if (!world.activeSingularity && context.autoSingularity !== false && !yieldState?.shouldQuietRumor && !world.dimensionalWar?.active) {
+      if (autoSingularity) {
+        const brewedSing = triggerWorldlineSingularity(world, {
+          sourceType: autoSingularity.sourceType,
+          anchorId: autoSingularity.anchorId,
+          anchorName: autoSingularity.anchorName,
+          motif: autoSingularity.motif,
+          title: autoSingularity.title,
+          hypothesis: autoSingularity.hypothesis,
+          omen: autoSingularity.omen,
+          escalationNote: autoSingularity.escalationNote,
+          force: true
+        });
+        if (brewedSing) {
+          singularityChanged = 1;
+          singularityLabel = `结晶世界线特异点《${brewedSing.title}》`;
+        }
+      } else if (wasInitializedBefore && context.ai === true && (count > 0 || polityChanges.length > 0 || cities > 0 || ancestorChanged > 0)) {
+        const singGate = evaluateSingularityAutoTrigger(world, {
+          yieldState,
+          justShifted: true,
+          newMajorEventsCount: count,
+          polityChanged: polityChanges.length > 0,
+          settlementChanged: cities > 0,
+          ancestorChanged: ancestorChanged > 0
+        });
+        if (singGate.triggered && singGate.suggestedAnchor) {
+          const fallbackSing = triggerWorldlineSingularity(world, { anchor: singGate.suggestedAnchor, force: true });
+          if (fallbackSing) {
+            singularityChanged = 1;
+            singularityLabel = `大事共振结晶世界线特异点《${fallbackSing.title}》`;
+          }
+        }
+      }
+    }
+    const applied = !!(count || polityChanges.length || nlCount || characterUpdates.length || relations.length || nsCount || ucCount || questAdvanced || geoCount || standingCount || advIntelCount || ancestorChanged || singularityChanged || storyTaskDetected || organicBrewed || cities || crossings.length);
     if (applied && parsed.divergenceTotal != null) {
       world.divergencePct = Math.max(world.divergencePct, clamp(parsed.divergenceTotal, 0, 99.9));
     }
     if (applied) world.archiveInitialized = true;
     return { applied, count, summary: applied
-      ? `已自动更新 · ${[count && `${count}条编年`, (polityChanges.length || nlCount) && `${polityChanges.length + nlCount}条国史政局`, geoCount && `${geoCount}项诸国地缘博弈`, standingCount && `${standingCount}项政权声望`, ancestorChanged && ancestorLabel, cities && `${cities}座城邦`, characterUpdates.length && `${characterUpdates.length}位人物`, relations.length && `${relations.length}条关系`, nsCount && `${nsCount}篇家国故事`, ucCount && `${ucCount}条幕后暗流`, questAdvanced && `${questAdvanced}项主线推进`, advIntelCount && `${advIntelCount}项现世认知更新`, storyTaskDetected && storyTaskLabel, organicBrewed && (organicBrewLabel || "酝酿1条地方风声"), ...crossings].filter(Boolean).join("，")}`
+      ? `已自动更新 · ${[count && `${count}条编年`, (polityChanges.length || nlCount) && `${polityChanges.length + nlCount}条国史政局`, geoCount && `${geoCount}项诸国地缘博弈`, standingCount && `${standingCount}项政权声望`, ancestorChanged && ancestorLabel, singularityChanged && singularityLabel, cities && `${cities}座城邦`, characterUpdates.length && `${characterUpdates.length}位人物`, relations.length && `${relations.length}条关系`, nsCount && `${nsCount}篇家国故事`, ucCount && `${ucCount}条幕后暗流`, questAdvanced && `${questAdvanced}项主线推进`, advIntelCount && `${advIntelCount}项现世认知更新`, storyTaskDetected && storyTaskLabel, organicBrewed && (organicBrewLabel || "酝酿1条地方风声"), ...crossings].filter(Boolean).join("，")}`
       : "本次没有新的历史记录。" };
   }
 
@@ -5649,6 +5749,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const pendingEcho = world.pendingPolityEcho && typeof world.pendingPolityEcho === "object" && (world.pendingPolityEcho.publicRumor || world.pendingPolityEcho.spilloverToPlayer || world.pendingPolityEcho.standingNote)
       ? world.pendingPolityEcho : null;
     const activeTamper = world.ancestorTamper && world.ancestorTamper.status === "active" ? world.ancestorTamper : null;
+    const activeSing = world.activeSingularity && world.activeSingularity.status === "active" ? world.activeSingularity : null;
     const ancestorRipple = world.lastAncestorRipple && !world.lastAncestorRipple.consumed ? world.lastAncestorRipple : null;
     const hasWar = Boolean(war?.active);
     const hasHighRift = !hasWar && (world.rift?.stage || 0) >= 2;
@@ -5687,11 +5788,11 @@ const AETHER_ENGINE_MODULE = (() => {
     );
 
     const hasPlotPayload = Boolean(
-      mvuTasks.length || activeTamper || ancestorRipple || hasCue || hasWar || hasHighRift || hasParadox || pendingEcho || hasLivingConduction
+      mvuTasks.length || activeTamper || activeSing || ancestorRipple || hasCue || hasWar || hasHighRift || hasParadox || pendingEcho || hasLivingConduction
     );
 
     // 生态礼让期（战斗/主线高潮）压制潜伏期传闻与非紧急外交铭牌，已正面交锋/活跃战局/先祖危机则保留
-    const allowPlotInQuiet = Boolean(hasWar || engagedAdvs.length || activeTamper || hasParadox || hasHighRift || hasCue);
+    const allowPlotInQuiet = Boolean(hasWar || engagedAdvs.length || activeTamper || (activeSing && activeSing.stage >= 2) || hasParadox || hasHighRift || hasCue);
     const shouldEmitPlot = hasPlotPayload && (!quietRumor || allowPlotInQuiet);
 
     const firstTask = mvuTasks.find(a => !quietRumor || a.presenceMode === "manifest" || a.encounterStage === "engaged") || mvuTasks[0];
@@ -5722,6 +5823,12 @@ const AETHER_ENGINE_MODULE = (() => {
       const ripDetail = clipClean(ancestorRipple?.detail || activeTamper?.inWorldOmen || "周边旧档与传世信物细节浮现细微偏差", 56);
       protocolHints.push(`- 史册涟漪对照：<ac_ripple>${ripNode}｜${ripShift}｜${ripDetail}</ac_ripple>`);
     }
+    if (activeSing && (!quietRumor || activeSing.stage >= 2)) {
+      const singMotifShort = activeSing.motifShort || SINGULARITY_MOTIFS[activeSing.motif]?.shortLabel || "星界分岔";
+      const singStageStr = `第${activeSing.stage}/3阶段·${activeSing.stageLabel}`;
+      const singHook = clipClean(activeSing.escalationNote || "顺藤摸瓜查验 / 击碎破命 / 截胡吸纳 / 保留观测", 34);
+      protocolHints.push(`- 世界线特异点星界分岔：<ac_singularity>${singMotifShort}｜${singStageStr}｜${activeSing.title}｜${activeSing.anchorName}｜${clipClean(activeSing.omen, 54)}｜${singHook}</ac_singularity>`);
+    }
     protocolHints.push("- 声望晋阶、结案奖励、揭穿暗战或封隙授勋达成时：<ac_award>来源类型｜成就或声望阶位｜获得的具体奖励、遗物或特权明细</ac_award>");
 
     const polNameById = id => (world.polities || []).find(p => p && p.id === id)?.name || id || "未知势力";
@@ -5734,11 +5841,13 @@ const AETHER_ENGINE_MODULE = (() => {
     // 自然剧情钩子（严格最多 1 条）
     const singleHook = activeTamper
       ? `自然钩子（至多择机融入）：${activeTamper.houseName}的传世信物异变或家族冷信正悄悄逼近${activeTamper.targetCharName}，可借日常寒暄中的细微停顿与信物微光引出关切。`
-      : (pendingEcho && !quietRumor)
-        ? `自然钩子（至多择机融入）：${clipClean(pendingEcho.spilloverToPlayer || pendingEcho.publicRumor, 90)}`
-        : (activeConspiracies.length && !quietRumor)
-          ? `自然钩子（至多择机融入）：酒馆旅社或冒险者公会里流传着关于「${conspPairName(activeConspiracies[0])}」的公开风声——${clipClean(activeConspiracies[0].publicRumor, 80)}`
-          : "";
+      : (activeSing && !quietRumor)
+        ? `自然钩子（至多择机融入）：围绕「${activeSing.anchorName}」正浮现细微异象——${clipClean(activeSing.omen, 86)}`
+        : (pendingEcho && !quietRumor)
+          ? `自然钩子（至多择机融入）：${clipClean(pendingEcho.spilloverToPlayer || pendingEcho.publicRumor, 90)}`
+          : (activeConspiracies.length && !quietRumor)
+            ? `自然钩子（至多择机融入）：酒馆旅社或冒险者公会里流传着关于「${conspPairName(activeConspiracies[0])}」的公开风声——${clipClean(activeConspiracies[0].publicRumor, 80)}`
+            : "";
 
     const mvuPlot = shouldEmitPlot ? [
       "【本幕现世强传导单】以下为阿斯塔利亚当前必须自然落入正文环境、物价盘查、礼遇态度与事件脉络的实况（严禁跳出世界观解释机制；现世众人仅能知晓已亲眼证实的公开线索，未查明底细与幕后真相绝对成谜）：",
@@ -5757,6 +5866,11 @@ const AETHER_ENGINE_MODULE = (() => {
         `  羁绊与立场拉扯：${activeTamper.friendshipTension}（硬规：严禁让伙伴失忆或抹杀现世亲历情谊，仅通过家族旧档压力、神态停顿与台面客套制造情感撕扯）`
       ].join("\n") : "",
       ancestorRipple ? `- 先祖改写下幕涟漪（${ancestorRipple.node}）：${clipClean(ancestorRipple.detail, 120)}` : "",
+      (activeSing && (!quietRumor || activeSing.stage >= 2)) ? [
+        `- 世界线特异点传导（${activeSing.motifLabel} · 第${activeSing.stage}/3阶段「${activeSing.stageLabel}」· 渗漏度 ${activeSing.seepage}%）：锚点【${activeSing.sourceLabel || SINGULARITY_SOURCES[activeSing.sourceType]?.label || "历史事件"} · ${activeSing.anchorName}】（${activeSing.polityName || "阿斯塔利亚"}）`,
+        `  现世可见异象：${activeSing.omen}`,
+        `  自然介入方向：${activeSing.escalationNote}${activeSing.windfallHint ? `；机缘提示：${activeSing.windfallHint}` : ""}（防全知硬规：仅描写现世可见的器物异动、旧档偏差或目击见闻，严禁向角色剧透平行世界元概念）`
+      ].join("\n") : "",
       presentBilateralEdges.length ? [
         "- 同场人物双向不对等潜台词演出规则（仅凭语气、眼神、停顿与行为自然流露台面与内心的落差，严禁直接窥探或替他人说出未出口的心思）：",
         ...presentBilateralEdges.slice(0, 3).map(e => {
@@ -5796,10 +5910,11 @@ const AETHER_ENGINE_MODULE = (() => {
     const mvuUpdate = hasPlotPayload ? [
       "【MVU 变量更新规则 · 虚海纪年统一账本与时空任务（OTHER SPECIFIC REQUIREMENTS 授权隐藏节点）】",
       "说明：`/事件/虚海纪年` 与 `/事件/虚海纪年任务` 为 `/事件` 下的独立隐藏扩展节点，属于 `OTHER SPECIFIC REQUIREMENTS` 授权维护范围（即使未出现在 `<status_current_variables>` 展示列表中也须按需维护）；严禁改动原卡其他字段或其他插件节点。",
-      "【单楼硬上限规则】政权声望单楼常规变更 ±3~8、重大功过 ±15~25；先祖因果侵蚀度单楼推进上限 +25；次元战线城防/裂隙/和谈单楼变动上限 ±20；所有更新必须以本楼正文已发生事实为唯一依据。",
+      "【单楼硬上限规则】政权声望单楼常规变更 ±3~8、重大功过 ±15~25；先祖因果侵蚀度单楼推进上限 +25；世界线特异点渗漏度单楼推进上限 +25；次元战线城防/裂隙/和谈单楼变动上限 ±20；所有更新必须以本楼正文已发生事实为唯一依据。",
       "<虚海纪年当前账本快照>",
       residentPol && residentMacro ? `- 所在国态势（/事件/虚海纪年/所在国态势）：${residentPol.name}｜国态=${residentMacro.stateLabel}｜声望=${resident.rep}（${resident.standing}）` : "",
       activeTamper ? `- 先祖因果（/事件/虚海纪年/先祖因果）：${activeTamper.houseName}｜牵连=${activeTamper.targetCharName}｜阶段=${activeTamper.stage}/3（${activeTamper.stageLabel}）｜侵蚀度=${activeTamper.erosion}%` : "",
+      activeSing ? `- 世界线特异点（/事件/虚海纪年/世界线特异点）：${activeSing.title}｜来源=${activeSing.sourceLabel || SINGULARITY_SOURCES[activeSing.sourceType]?.label}｜锚点=${activeSing.anchorName}｜母题=${activeSing.motifLabel}｜阶段=${activeSing.stage}/3（${activeSing.stageLabel}）｜渗漏度=${activeSing.seepage}%` : "",
       hasWar ? `- 活跃战线（/事件/虚海纪年/活跃战线）：${war.name}｜城防=${war.defense}｜裂隙=${war.breach}｜和谈=${war.accord}` : "",
       ...(mvuTasks.length
         ? mvuTasks.map(a => {
@@ -5813,7 +5928,8 @@ const AETHER_ENGINE_MODULE = (() => {
       "1. 声望/战线/先祖因果有明确正文推进时：按单楼硬上限分别 Patch `/事件/虚海纪年/诸国声望/<国名>/声望值`、`/事件/虚海纪年/活跃战线` 或 `/事件/虚海纪年/先祖因果/侵蚀度`（若护守击退/改写/定格则同步更新 `/状态`）。",
       "2. 时空任务角色在正文正面照面/交锋或关系列表变为在场时：将 `/形态` replace 为 `实体降临`，`/阶段` 至少推进至 `3`。",
       "3. 主角调查、解谜、接触信物或问出实情时：提高 `/线索度`（0-100），并将新查明的简短事实追加至 `/已查明线索`（仅限正文已证实事实，严禁剧透）。",
-      "4. 主角在现世破坏其据点/改写城邦或友军牵制时：降低 `/敌方根基`（0-100）；友军协力或拉拢中立时提高 `/友军协力`（0-100）；若本楼已明确结案则将 `/阶段` 设为 `4`、`/状态` 设为 `已结案`、`/结案方式` 设为 `击败|隔空瓦解|感化归附|跨时结盟`。"
+      "4. 主角在现世破坏其据点/改写城邦或友军牵制时：降低 `/敌方根基`（0-100）；友军协力或拉拢中立时提高 `/友军协力`（0-100）；若本楼已明确结案则将 `/阶段` 设为 `4`、`/状态` 设为 `已结案`、`/结案方式` 设为 `击败|隔空瓦解|感化归附|跨时结盟`。",
+      "5. 世界线特异点有明确正文查验、介入或异象扩散时：按单楼上限 +25 Patch `/事件/虚海纪年/世界线特异点/渗漏度`；若本楼已击碎破命/截胡吸纳/收编星图/放任收束，则同步将 `/状态` replace 为 `已击碎|已截胡|已收编|已收束`。"
     ].filter(Boolean).join("\n") : "";
 
     const activeDipList = activeDiplomacy(world);
@@ -6635,7 +6751,7 @@ const AETHER_ENGINE_MODULE = (() => {
   const scalars = ["currentYear", "currentDateLabel", "currentDayTotal", "currentLocation", "currentEraName",
     "currentPlaneId", "divergencePct", "_seenSignals", "archiveInitialized", "lastSourceHash", "rift", "dimensionalWar",
     "temporalParadox", "earlyWarning", "planarTrip", "lastTimeGap", "lastObservedPlane", "lastMvuDay", "autoProgress", "lastWorldShift",
-    "ancestorTamper", "lastAncestorRipple"];
+    "ancestorTamper", "lastAncestorRipple", "activeSingularity", "singularityHistory", "singularityCooldownUntilDay", "singularityLastResolvedSync", "singularityLastTier", "singularityBaselineDay"];
 
   function floorState(world) {
     const map = new Map();
@@ -9577,6 +9693,8 @@ const AETHER_ENGINE_MODULE = (() => {
     if (Array.isArray(parsed.polityStandingUpdates) && parsed.polityStandingUpdates.some(s => s && typeof s === "object" && (s.polityId || s.id || s.name))) usable = true;
     if (parsed.storyTemporalTask?.name && parsed.storyTemporalTask?.evidence) usable = true;
     if (parsed.organicRumor?.name) usable = true;
+    if (parsed.autoSingularity && typeof parsed.autoSingularity === "object" && (parsed.autoSingularity.title || parsed.autoSingularity.omen || parsed.autoSingularity.anchorName)) usable = true;
+    if (parsed.singularityUpdates && typeof parsed.singularityUpdates === "object" && parsed.singularityUpdates.action && parsed.singularityUpdates.evidence) usable = true;
     if (["warProgress","riftProgress","temporalProgress","planeTravel"].some(k => parsed[k]?.evidence)) usable = true;
     return usable ? "" : "缺少有效的 events、人物或政权变动。无变动请返回 {\"hasMajorChange\":false}";
   }
@@ -11629,6 +11747,988 @@ const AETHER_ENGINE_MODULE = (() => {
     return { ok: false, error: `不支持的先祖因果动作：${action}` };
   }
 
+  // ===== v7.1.0 主动世界线特异点引擎（三源锚点 × 六大西幻母题反同质化 · 四轨必达触发 · 三阶段四结局）=====
+  const SINGULARITY_COOLDOWN_DAYS = 7;
+  const SINGULARITY_COOLDOWN_SYNCS = 10;
+
+  const SINGULARITY_SOURCES = {
+    character: {
+      key: "character",
+      label: "原典人物",
+      shortLabel: "人物",
+      defaultKind: "char_if",
+      summary: "从现世同行者、核心领袖或原典人物中切入宿命逆路或身份错位"
+    },
+    location: {
+      key: "location",
+      label: "城邦地标",
+      shortLabel: "地点",
+      defaultKind: "loc_if",
+      summary: "围绕所在国及周边城邦地标浮现遗迹苏醒、旧约刻痕或失传机缘"
+    },
+    event: {
+      key: "event",
+      label: "历史事件",
+      shortLabel: "事件",
+      defaultKind: "past_if",
+      summary: "自原典前史或亲历里程碑折射旧约翻案、未来灾厄预警与因果回响"
+    }
+  };
+
+  const SINGULARITY_MOTIFS = {
+    lost_pact: {
+      key: "lost_pact",
+      label: "失落旧约 · 过去翻案",
+      shortLabel: "失落旧约",
+      tone: "mystery",
+      kind: "past_if",
+      preferredSources: ["event", "location", "character"],
+      summary: "被典籍抹去的古老条约或尘封密档浮出水面，撼动现世正当性"
+    },
+    mirror_fate: {
+      key: "mirror_fate",
+      label: "宿命镜像 · 人物逆路",
+      shortLabel: "宿命镜像",
+      tone: "drama",
+      kind: "char_if",
+      preferredSources: ["character", "event", "location"],
+      summary: "若某位核心人物当年走向截然相反的抉择，其异质投影正悄然渗入现世"
+    },
+    landmark_wake: {
+      key: "landmark_wake",
+      label: "地标异变 · 遗迹苏醒",
+      shortLabel: "地标异变",
+      tone: "exploration",
+      kind: "loc_if",
+      preferredSources: ["location", "event", "character"],
+      summary: "城邦地下古阵、尖塔或古海遗迹响应异常源能共鸣，显露尘封机关"
+    },
+    future_omen: {
+      key: "future_omen",
+      label: "未来灾厄 · 战火预警",
+      shortLabel: "未来灾厄",
+      tone: "crisis",
+      kind: "future_if",
+      preferredSources: ["event", "location", "character"],
+      summary: "占星台与边境法阵同时映出尚未降临的焦土征兆，暗藏提前破局契机"
+    },
+    arcane_windfall: {
+      key: "arcane_windfall",
+      label: "异界机缘 · 失传秘典",
+      shortLabel: "异界机缘",
+      tone: "windfall",
+      kind: "loc_if",
+      preferredSources: ["location", "character", "event"],
+      summary: "失落多年的古奥术手稿、秘宝坐标或奇遇残卷随星象微光现世，先到先得"
+    },
+    paradox_swap: {
+      key: "paradox_swap",
+      label: "悖论置换 · 身份错位",
+      shortLabel: "悖论置换",
+      tone: "whimsical",
+      kind: "char_if",
+      preferredSources: ["character", "location", "event"],
+      summary: "城门通牒、纹章名录或民间传闻出现令人哭笑不得的身份错位与角色互换悬案"
+    }
+  };
+
+  function scrubSingularityOmen(text) {
+    let s = scrubInWorldMeta(text);
+    if (!s) return "";
+    s = s
+      .replace(/(?:平行世界|平行宇宙|特异点|时间线分岔|主世界|支线剧情|系统提示|世界线)/g, "星界余波")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+    return s;
+  }
+
+  function buildSingularityNarrativeSpec(sourceType, motif, anchor) {
+    const nm = anchor.anchorName;
+    const polNm = anchor.polityName || "阿斯塔利亚";
+    const meta = SINGULARITY_MOTIFS[motif] || SINGULARITY_MOTIFS.lost_pact;
+    const kind = motif === "future_omen" ? "future_if"
+      : motif === "lost_pact" ? "past_if"
+      : motif === "landmark_wake" ? "loc_if"
+      : (motif === "mirror_fate" || motif === "paradox_swap") ? "char_if"
+      : (SINGULARITY_SOURCES[sourceType]?.defaultKind || meta.kind || "loc_if");
+
+    const specs = {
+      lost_pact: {
+        title: sourceType === "character" ? `尘封旧约 · ${nm}的缺页誓言`
+          : sourceType === "location" ? `旧约重现 · ${nm}失落铭碑`
+          : `史册翻案 · 《${clipClean(nm, 14)}》隐约`,
+        hypothesis: sourceType === "character"
+          ? `倘若「${nm}」在旧日关键节点从未签署公开条约，而是立下了另一份秘约，${polNm}的权力格局将随之改写。`
+          : sourceType === "location"
+          ? `倘若「${nm}」地下石碑所载的古盟约从未废止，${polNm}现行法统与商路特权将被迫重议。`
+          : `倘若「${nm}」当年达成了被史册隐去的另一份跨族旧约，如今的诸国边界与势力均势将彻底不同。`,
+        omenStage1: sourceType === "character"
+          ? `市政厅档案库与酒馆旧闻中同时流出一份火漆完整的泛黄抄本，署名竟与「${nm}」的私印纹样分毫不差，引得当地学者与商队低声议论。`
+          : sourceType === "location"
+          ? `「${nm}」古墙基座在夜雨后渗出淡淡银辉，剥落的灰泥下显出一行本不该存在的古老盟约铭文，连当地资深法环学者也查无典籍记载。`
+          : `多家档案馆收藏的「${nm}」古羊皮卷边缘悄然浮现额外批注，字迹陈旧却指向一桩被遗忘的跨国旧约，城中议事圈暗流微动。`,
+        omenStage2: `围绕「${nm}」的古约抄本已在${polNm}港务议事厅与冒险者公会传开，数股势力正派出密使核验原件真伪，旧约条款开始在现世契约法阵上引发微弱共鸣。`,
+        choiceHook: "前往档案馆或当事方核查旧约真伪，选择销毁伪证定轨、截胡旧约特权，或顺势揭开这段尘封隐史"
+      },
+      mirror_fate: {
+        title: sourceType === "character" ? `逆路回影 · ${nm}的另一重抉择`
+          : sourceType === "location" ? `镜像旧影 · ${nm}异色纹章`
+          : `逆命折影 · 《${clipClean(nm, 14)}》改道`,
+        hypothesis: sourceType === "character"
+          ? `倘若「${nm}」曾在人生十字路口背离原本立场、走上截然相反的道路，如今其在${polNm}的地位与执念将完全逆转。`
+          : `倘若围绕「${nm}」的核心人物当年做出了与正史相反的抉择，${polNm}的执政阶层与宿敌阵营将彻底洗牌。`,
+        omenStage1: sourceType === "character"
+          ? `「${nm}」路过城中魔导水镜与银器橱窗时，倒影中的披风纹徽与神色竟与本人截然不同；更有陌生旅人笃定声称曾在别处见过气质迥异的对方。`
+          : `「${nm}」近郊的旧肖像画廊与街头吟游诗人口中，悄然流传起一段与现世截然相反的人物传闻，细节真切得令目击者心头生寒。`,
+        omenStage2: `${polNm}街头陆续出现与「${nm}」相关的陌生徽记与未寄出的火漆密信，笔迹与行事风格既熟悉又锋利，仿佛另一重截然相反的命途正朝现世压近。`,
+        choiceHook: "暗中观察并接触相关目击者，稳住当事人心神破除逆影，或借异途线索反向谋取先机"
+      },
+      landmark_wake: {
+        title: sourceType === "location" ? `遗迹脉动 · ${nm}古阵苏醒`
+          : sourceType === "character" ? `秘地共鸣 · ${nm}旧徽引路`
+          : `古迹回响 · 《${clipClean(nm, 14)}》遗痕`,
+        hypothesis: `倘若「${nm}」深处沉眠的古代魔导阵眼提前苏醒并改写周边地脉，${polNm}的航道、防务与奥术格局将被重塑。`,
+        omenStage1: sourceType === "location"
+          ? `「${nm}」地底连续三夜传出低沉的符文嗡鸣，广场喷泉与路灯晶石泛起罕见的星蓝微光，连城防法师团的常规测绘仪都出现了短暂偏转。`
+          : `与「${nm}」渊源颇深的古旧石柱与边界路标同时泛起微弱源能潮汐，罗盘指针在百步之内齐齐转向一处被遗忘的地下入口。`,
+        omenStage2: `「${nm}」外围浮现出半透明的古代石拱与符文回廊虚影，冒险者公会已紧急挂出勘探委托，${polNm}城防卫队亦正调派法师团封锁外围。`,
+        choiceHook: "趁城防完全封锁前前往勘察古阵节点，选择封印地脉保境安民、抢先夺取核心魔导造物，或保留观测通道"
+      },
+      future_omen: {
+        title: sourceType === "location" ? `烽烟先兆 · ${nm}焦土幻象`
+          : sourceType === "character" ? `灾厄星象 · ${nm}暗云预警`
+          : `劫火预兆 · 《${clipClean(nm, 14)}》重演`,
+        hypothesis: `倘若「${nm}」引发的危机在未来彻底失控，战火与魔导崩塌将席卷${polNm}及周边航线。`,
+        omenStage1: `伯伦斯观测记录与${polNm}占星钟楼的星盘同时录得一闪而逝的赤铜灾纹，指向「${nm}」方向；几名敏感的施法者在夜梦中嗅到了浓重的硫磺与冷铁硝烟味。`,
+        omenStage2: `「${nm}」周边的传讯晶石频频串入断续的急报杂音，商船船长声称在海雾中瞥见了挂着残破战旗的幽影舰队轮廓，港口军需药剂价格已开始隐隐上浮。`,
+        choiceHook: "顺着占星与边防预警提前排查隐患，选择化解火种赢得声望、借预警布局获利，或静观风暴成型"
+      },
+      arcane_windfall: {
+        title: sourceType === "location" ? `星辉奇遇 · ${nm}失传秘典`
+          : sourceType === "character" ? `秘藏缘法 · ${nm}遗卷现世`
+          : `古籍重光 · 《${clipClean(nm, 14)}》秘页`,
+        hypothesis: `倘若「${nm}」隐匿的一册古奥术秘典与炼金工坊宝库重现现世，率先得手者将掌握足以改写局势的失传秘艺。`,
+        omenStage1: sourceType === "location"
+          ? `「${nm}」旧书肆与典当行街的暗格里，无端浮现出几页散发清冽星辉的银纹羊皮手稿，上面绘着早已失传的古魔导铭文与一处隐秘藏室的星图坐标。`
+          : `与「${nm}」有关的古旧旅箱或公会藏品室中，一张空白羊皮纸在月光下缓缓显出鎏金炼金配方与失落秘库方位，尚未被各大商会察觉。`,
+        omenStage2: `「${nm}」一带的秘典光影越发清晰，已有眼尖的自由法师与古物收藏家闻风而动，若再迟一步，这份难得的失传秘藏恐将落入他人囊中或再度隐没。`,
+        choiceHook: "趁风声未全散开前循星图坐标抢先寻宝截胡，将失传秘典与珍稀魔导遗物收入囊中"
+      },
+      paradox_swap: {
+        title: sourceType === "character" ? `错位悬案 · 两个「${nm}」的通牒`
+          : sourceType === "location" ? `身份迷局 · ${nm}错印纹章`
+          : `荒诞错页 · 《${clipClean(nm, 14)}》换名录`,
+        hypothesis: `倘若围绕「${nm}」的关键身份、头衔与立场在另一重因果里发生了奇妙互换，${polNm}的礼宾名录与城防通牒将陷入啼笑皆非的错位。`,
+        omenStage1: sourceType === "character"
+          ? `${polNm}港口旅社的侍者与市政厅文书竟一口咬定「${nm}」持有完全相反的头衔与阵营徽章，连城门登记簿上的火漆印鉴也透出一丝古怪的错位感。`
+          : `「${nm}」今日张贴的市政布告、酒馆悬赏板与商会货单上，几方知名势力的徽记与领主名讳竟悄然互换了位置，却除了主角少数人外少有人察觉异常。`,
+        omenStage2: `围绕「${nm}」的身份错位愈演愈烈，连巡逻卫队长与公馆执事都开始按错位的头衔礼遇或盘查来客，暗中似乎有一场真假难辨的权谋错位剧正在上演。`,
+        choiceHook: "借这场奇妙的身份错位抽丝剥茧探明真相，可当场拆穿还原秩序、将计就计顺手牵羊，或把这段奇闻留作观察"
+      }
+    };
+
+    const chosen = specs[motif] || specs.lost_pact;
+    return {
+      kind,
+      title: clipClean(chosen.title, 36),
+      hypothesis: clipClean(chosen.hypothesis, 160),
+      omenStage1: clipClean(scrubSingularityOmen(chosen.omenStage1) || chosen.omenStage1, 180),
+      omenStage2: clipClean(scrubSingularityOmen(chosen.omenStage2) || chosen.omenStage2, 180),
+      choiceHook: clipClean(chosen.choiceHook, 120)
+    };
+  }
+
+  function pickSingularityAnchor(world, opts = {}) {
+    const history = Array.isArray(world?.singularityHistory) ? world.singularityHistory.slice(-6) : [];
+    const curDay = Number.isFinite(Number(world?.currentDayTotal)) ? Math.trunc(Number(world.currentDayTotal)) : (488 * 365);
+    const seedNum = parseInt(fastHash(`${world?.chatId || "local"}|pick|${curDay}|${history.length}|${opts.seedSalt || ""}`), 36) || 17;
+    const pols = activePolities(world);
+    const resident = detectResidentPolity(world, opts.currentLocation || world?.currentLocation);
+    const residentPolId = resident?.polity?.id || pols[0]?.id || "";
+    const activeSet = resolveActiveSettlement(world, opts.currentLocation || world?.currentLocation);
+    const activeSetId = activeSet?.settlement?.id || "";
+
+    // 1. 挑选来源（未显式指定时，硬禁复用上一条 sourceType，并优先近 6 条最少用过的源实现三源均衡轮转）
+    const allSources = ["character", "location", "event"];
+    let sourceType = opts.sourceType && Object.hasOwn(SINGULARITY_SOURCES, opts.sourceType) ? opts.sourceType : "";
+    if (!sourceType) {
+      const lastSource = history.length ? history[history.length - 1]?.sourceType : "";
+      const eligibleSources = allSources.filter(s => s !== lastSource);
+      const srcCounts = new Map(allSources.map(s => [s, 0]));
+      for (const h of history) {
+        if (srcCounts.has(h?.sourceType)) srcCounts.set(h.sourceType, srcCounts.get(h.sourceType) + 1);
+      }
+      const minSrcCnt = Math.min(...eligibleSources.map(s => srcCounts.get(s)));
+      const leastSources = eligibleSources.filter(s => srcCounts.get(s) === minSrcCnt);
+      sourceType = leastSources[seedNum % leastSources.length];
+    }
+
+    // 2. 挑选母题（未显式指定时，硬禁复用最近 3 条已用过的 motif，并优先近 6 条出现次数最少者确保 6 轮覆盖全部 6 母题含正面奇遇与悬疑趣味）
+    const allMotifs = Object.keys(SINGULARITY_MOTIFS);
+    let motif = opts.motif && Object.hasOwn(SINGULARITY_MOTIFS, opts.motif) ? opts.motif : "";
+    if (!motif) {
+      const recent3 = new Set(history.slice(-3).map(h => h?.motif).filter(Boolean));
+      const eligibleMotifs = allMotifs.filter(m => !recent3.has(m));
+      const motifCounts = new Map(allMotifs.map(m => [m, 0]));
+      for (const h of history) {
+        if (motifCounts.has(h?.motif)) motifCounts.set(h.motif, motifCounts.get(h.motif) + 1);
+      }
+      const minMotifCnt = Math.min(...eligibleMotifs.map(m => motifCounts.get(m)));
+      const leastMotifs = eligibleMotifs.filter(m => motifCounts.get(m) === minMotifCnt);
+      // 在最少使用的母题里优先契合当前 sourceType 偏好，打破同质并兼顾自然贴合
+      leastMotifs.sort((a, b) => {
+        const pa = SINGULARITY_MOTIFS[a].preferredSources.indexOf(sourceType);
+        const pb = SINGULARITY_MOTIFS[b].preferredSources.indexOf(sourceType);
+        const rankA = pa === -1 ? 9 : pa;
+        const rankB = pb === -1 ? 9 : pb;
+        if (rankA !== rankB) return rankA - rankB;
+        return ((allMotifs.indexOf(a) + seedNum) % allMotifs.length) - ((allMotifs.indexOf(b) + seedNum) % allMotifs.length);
+      });
+      motif = leastMotifs[0] || allMotifs[seedNum % allMotifs.length];
+    }
+    const motifMeta = SINGULARITY_MOTIFS[motif];
+
+    // 3. 候选池构建 + 严格排除近 6 条已用过的 anchorId / anchorName（池耗尽时放宽兜底）
+    const usedIds = new Set(history.map(h => h?.anchorId).filter(Boolean));
+    const usedNames = new Set(history.map(h => h?.anchorName).filter(Boolean));
+    const isFresh = (id, name) => !usedIds.has(id) && !usedNames.has(name);
+    const pickFromPool = (pool) => {
+      if (!pool.length) return null;
+      if (opts.anchorId) {
+        const byId = pool.find(x => x.anchorId === opts.anchorId);
+        if (byId) return byId;
+      }
+      if (opts.anchorName) {
+        const byName = pool.find(x => x.anchorName === opts.anchorName || x.anchorName.includes(opts.anchorName));
+        if (byName) return byName;
+      }
+      const fresh = pool.filter(x => isFresh(x.anchorId, x.anchorName));
+      const list = fresh.length ? fresh : pool;
+      const topScore = list[0].score;
+      const topBand = list.filter(x => x.score >= topScore - 15);
+      return topBand[seedNum % topBand.length] || list[0];
+    };
+
+    let chosen = null;
+
+    if (sourceType === "character") {
+      const pool = [];
+      const seenNm = new Set();
+      for (const c of Object.values(world?.characters || {})) {
+        if (!c || c.id === "player" || !c.name) continue;
+        const nm = String(c.name).trim();
+        if (!nm || seenNm.has(nm)) continue;
+        seenNm.add(nm);
+        const pol = c.polityId ? pols.find(p => p.id === c.polityId) : resident?.polity;
+        const score = (c.present ? 45 : 0) + (c.core ? 28 : 0) + (c.worldbookProfile ? 22 : 0) +
+          (c.objectiveProfile || c.historicalSummary ? 12 : 0) + (pol?.id === residentPolId ? 10 : 0);
+        pool.push({
+          anchorId: c.id,
+          anchorName: nm,
+          polityId: pol?.id || residentPolId || "",
+          polityName: pol?.name || resident?.polity?.name || "阿斯塔利亚",
+          worldbookSnippet: clipClean(c.worldbookProfile || c.objectiveProfile || c.historicalSummary || `${nm}（${c.currentHistoricalTitle || c.initialSetting || "关键人物"}）`, 160),
+          score
+        });
+      }
+      // 补齐原典各国现任领袖，确保即使全新存档仅有少量 NPC 也能连续不重名轮转原典人物（优先具体人名，机构集体名降权）
+      const orgLeaderRe = /议会|内阁|枢密院|委员会|长老会|联席|执政团|学院|协会|公会|商盟|行会|裁庭|骑团|宫廷/;
+      for (const p of pols) {
+        (p.leaders || []).forEach((l, idx) => {
+          const nm = String(l?.name || "").trim();
+          if (!nm || seenNm.has(nm)) return;
+          seenNm.add(nm);
+          const isOrg = orgLeaderRe.test(nm);
+          pool.push({
+            anchorId: `leader_${p.id}_${idx}`,
+            anchorName: nm,
+            polityId: p.id,
+            polityName: p.name,
+            worldbookSnippet: clipClean(`${nm}，${p.name}${l.title || "核心执政者"}${l.faction ? `（${l.faction}）` : ""}。${l.note || p.worldbookLore || ""}`, 160),
+            score: (p.id === residentPolId ? 24 : 12) + (idx === 0 ? 5 : 0) - (isOrg ? 18 : 0)
+          });
+        });
+      }
+      pool.sort((a, b) => b.score - a.score);
+      chosen = pickFromPool(pool);
+    } else if (sourceType === "location") {
+      const dipPartners = new Set();
+      if (residentPolId) {
+        for (const d of activeDiplomacy(world)) {
+          if (d.fromId === residentPolId) dipPartners.add(d.toId);
+          else if (d.toId === residentPolId) dipPartners.add(d.fromId);
+        }
+      }
+      const pool = [];
+      for (const p of pols) {
+        const sets = Array.isArray(p.settlements) && p.settlements.length ? p.settlements : [{
+          id: `pol_seat_${p.id}`, name: p.locations?.[0] || p.name, kind: "核心城邦",
+          lord: p.leaders?.[0]?.name || "当地执政官", specialty: p.summary || "", rumor: p.ambientFacets?.[0] || ""
+        }];
+        for (const st of sets) {
+          if (!st || !st.name) continue;
+          const isHere = activeSetId && st.id === activeSetId;
+          const isHomePol = p.id === residentPolId;
+          const isNeighbor = dipPartners.has(p.id);
+          const score = (isHere ? 50 : 0) + (isHomePol ? 35 : 0) + (isNeighbor ? 20 : 0) + (st.warZone ? 10 : 0) + ((Number(st.prosperity) || 70) >= 85 ? 8 : 0);
+          pool.push({
+            anchorId: st.id || `loc_${p.id}_${fastHash(st.name)}`,
+            anchorName: String(st.name).trim(),
+            polityId: p.id,
+            polityName: p.name,
+            worldbookSnippet: clipClean(`${p.name}·${st.name}（${st.kind || "城邦"}，掌理：${st.lord || "当地执政"}）。${st.specialty || ""}${st.rumor ? " " + st.rumor : ""}`, 160),
+            score
+          });
+        }
+      }
+      pool.sort((a, b) => b.score - a.score);
+      chosen = pickFromPool(pool);
+    } else {
+      const chron = Array.isArray(world?.chronicle) && world.chronicle.length
+        ? world.chronicle
+        : (AETHER_DATA_MODULE?.OFFICIAL_PREHISTORY || []);
+      const pool = [];
+      for (const ev of chron) {
+        if (!ev || !ev.title) continue;
+        // 严禁套娃引用特异点自身结案写入的编年记录，确保锚定真实亲历事件或 18 条原典前史
+        if (/^singularity_/.test(String(ev.crossing || ""))) continue;
+        const pid = (ev.polityIds || []).find(id => pols.some(p => p.id === id)) || residentPolId || pols[0]?.id || "";
+        const pol = pols.find(p => p.id === pid);
+        const isLived = !ev.isCanonicalSeed;
+        const relatedHere = residentPolId && (ev.polityIds || []).includes(residentPolId);
+        const score = (isLived ? 40 : 18) + (relatedHere ? 18 : 0) + (ev.level === "位面级" ? 8 : ev.level === "大陆级" ? 6 : 2);
+        pool.push({
+          anchorId: ev.id || `ev_${fastHash(ev.title)}`,
+          anchorName: String(ev.title).trim(),
+          polityId: pol?.id || residentPolId || "",
+          polityName: pol?.name || resident?.polity?.name || "阿斯塔利亚",
+          worldbookSnippet: clipClean(ev.loreAnchor || ev.summary || ev.views?.official || ev.title, 160),
+          score
+        });
+      }
+      pool.sort((a, b) => b.score - a.score);
+      chosen = pickFromPool(pool);
+    }
+
+    if (!chosen) {
+      const fallbackPol = resident?.polity || pols[0];
+      chosen = {
+        anchorId: fallbackPol?.id || "astaria_core",
+        anchorName: fallbackPol?.name || "阿斯塔利亚",
+        polityId: fallbackPol?.id || "",
+        polityName: fallbackPol?.name || "阿斯塔利亚",
+        worldbookSnippet: clipClean(fallbackPol?.summary || "阿斯塔利亚主大陆正处于多国并立的微妙平衡之中。", 160)
+      };
+    }
+
+    const narr = buildSingularityNarrativeSpec(sourceType, motif, chosen);
+    return {
+      sourceType,
+      anchorId: chosen.anchorId,
+      anchorName: chosen.anchorName,
+      motif,
+      motifMeta,
+      kind: narr.kind,
+      polityId: chosen.polityId,
+      polityName: chosen.polityName,
+      worldbookSnippet: chosen.worldbookSnippet,
+      hypothesis: narr.hypothesis,
+      title: narr.title,
+      omenStage1: narr.omenStage1,
+      omenStage2: narr.omenStage2,
+      choiceHook: narr.choiceHook
+    };
+  }
+
+  function evaluateSingularityAutoTrigger(world, opts = {}) {
+    if (!world || typeof world !== "object") {
+      return { triggered: false, track: "blocked", reason: "无效世界存档", cooldownRemainingDays: 0, syncsSinceResolved: 0, thresholdPct: 0, roll: 0, suggestedAnchor: null };
+    }
+    const curDay = Number.isFinite(Number(world.currentDayTotal)) ? Math.trunc(Number(world.currentDayTotal)) : (488 * 365);
+    const curSync = Math.max(
+      Number.isFinite(Number(world.politySyncCount)) ? Math.trunc(Number(world.politySyncCount)) : 0,
+      Number(world.autoProgress?.turns || 0)
+    );
+    const history = Array.isArray(world.singularityHistory) ? world.singularityHistory : [];
+
+    // 时空穿越倒流自动重锚，避免旧未来截止日锁死冷却
+    if (Number.isFinite(Number(world.singularityCooldownUntilDay)) && world.singularityCooldownUntilDay > curDay + SINGULARITY_COOLDOWN_DAYS + 3) {
+      world.singularityCooldownUntilDay = curDay;
+    }
+    if (Number.isFinite(Number(world.singularityBaselineDay)) && world.singularityBaselineDay > curDay) {
+      world.singularityBaselineDay = curDay;
+    }
+
+    // 硬门禁 1：已有活跃特异点（全大陆并发上限 1 条）
+    if (world.activeSingularity && world.activeSingularity.status === "active") {
+      return { triggered: false, track: "blocked", reason: "已有活跃世界线特异点（全大陆并发上限 1 条）", cooldownRemainingDays: 0, syncsSinceResolved: 0, thresholdPct: 0, roll: 0, suggestedAnchor: null };
+    }
+    // 硬门禁 2：战斗 / 原卡主线大事件 / 任务助手终局高潮礼让
+    if (opts.yieldState?.shouldQuietRumor) {
+      return { triggered: false, track: "yield", reason: "战斗/主线大事件/终局高潮礼让期暂缓特异点", cooldownRemainingDays: 0, syncsSinceResolved: 0, thresholdPct: 0, roll: 0, suggestedAnchor: null };
+    }
+    // 硬门禁 3：次元战线激战期间暂缓
+    if (world.dimensionalWar?.active) {
+      return { triggered: false, track: "blocked", reason: "次元战线激战期间暂缓新特异点", cooldownRemainingDays: 0, syncsSinceResolved: 0, thresholdPct: 0, roll: 0, suggestedAnchor: null };
+    }
+
+    // 硬门禁 4：7 游戏日冷却 + 10 轮原地聊天防卡死双轨解禁
+    const cdUntil = Number(world.singularityCooldownUntilDay) || 0;
+    const lastResSync = Number(world.singularityLastResolvedSync) || 0;
+    const daysRemaining = cdUntil > 0 ? Math.max(0, cdUntil - curDay) : 0;
+    const syncsSince = Math.max(0, curSync - lastResSync);
+    if (!opts.force && daysRemaining > 0 && syncsSince < SINGULARITY_COOLDOWN_SYNCS) {
+      return {
+        triggered: false,
+        track: "cooldown",
+        reason: `特异点冷却中（剩余 ${daysRemaining} 游戏日，或再同步 ${SINGULARITY_COOLDOWN_SYNCS - syncsSince} 轮自动解禁）`,
+        cooldownRemainingDays: daysRemaining,
+        syncsSinceResolved: syncsSince,
+        thresholdPct: 0,
+        roll: 0,
+        suggestedAnchor: null
+      };
+    }
+
+    const baseDay = Number.isFinite(Number(world.singularityBaselineDay)) ? Math.trunc(Number(world.singularityBaselineDay)) : (488 * 365);
+    const elapsedInitDays = Math.max(0, curDay - baseDay);
+    const lived = livedEvents(world);
+    const isInit = Boolean(opts.initialized || world.archiveInitialized || lived.length > 0 || curSync >= 4);
+
+    // 轨 0 · 首次破冰保底（100% 必见，哪怕纯正史 divergencePct === 0）
+    if (history.length === 0) {
+      if (opts.force || (isInit && (elapsedInitDays >= 2 || curSync >= 4 || opts.justShifted))) {
+        return {
+          triggered: true,
+          track: "icebreaker",
+          reason: "首次破冰保底触发（纯正史亦可自然结晶第 1 条世界线特异点）",
+          cooldownRemainingDays: 0,
+          syncsSinceResolved: syncsSince,
+          thresholdPct: 100,
+          roll: 0,
+          suggestedAnchor: pickSingularityAnchor(world, opts)
+        };
+      }
+      return {
+        triggered: false,
+        track: "waiting_init",
+        reason: "尚未达到首次破冰门槛（已建档且满 2 游戏日或累计同步 4 轮后 100% 触发）",
+        cooldownRemainingDays: 0,
+        syncsSinceResolved: syncsSince,
+        thresholdPct: 0,
+        roll: 0,
+        suggestedAnchor: null
+      };
+    }
+
+    // 轨 1 · 大事即时触发
+    const latestLived = lived.at(-1);
+    const recentMajorEvent = Boolean(
+      latestLived &&
+      Number.isFinite(Number(latestLived.dayTotal)) &&
+      latestLived.dayTotal >= curDay - 1 &&
+      (latestLived.level === "大陆级" || latestLived.level === "位面级" || ["ancestor_shift", "overwrite"].includes(latestLived.crossing))
+    );
+    const recentShift = Boolean(
+      world.lastWorldShift &&
+      (!Number.isFinite(Number(world.lastWorldShift.dayTotal)) || world.lastWorldShift.dayTotal >= curDay - 1) &&
+      (history.at(-1)?.resolvedDay || 0) < curDay
+    );
+    if (opts.justShifted || Number(opts.newMajorEventsCount) > 0 || opts.polityChanged || opts.settlementChanged || opts.ancestorChanged || recentMajorEvent || recentShift) {
+      return {
+        triggered: true,
+        track: "major_shift",
+        reason: "刚发生重大历史变迁/政权改制/先祖改写即时共振触发",
+        cooldownRemainingDays: 0,
+        syncsSinceResolved: syncsSince,
+        thresholdPct: 100,
+        roll: 0,
+        suggestedAnchor: pickSingularityAnchor(world, opts)
+      };
+    }
+
+    // 轨 2 · 奇点/战火触发（偏离度跨过 25% / 50% / 75% 新档位，或持续全面交战/高阶裂隙满 3 天）
+    const div = Number(world.divergencePct) || 0;
+    const curTier = div >= 75 ? 75 : div >= 50 ? 50 : div >= 25 ? 25 : 0;
+    const lastTier = Number(world.singularityLastTier) || 0;
+    if (curTier > lastTier) {
+      return {
+        triggered: true,
+        track: "divergence_tier",
+        reason: `历史偏离度跨过 ${curTier}% 奇点阈值触发`,
+        cooldownRemainingDays: 0,
+        syncsSinceResolved: syncsSince,
+        thresholdPct: 100,
+        roll: 0,
+        suggestedAnchor: pickSingularityAnchor(world, opts)
+      };
+    }
+    const hasWarDip = activeDiplomacy(world).some(d => d && d.status === "war");
+    const hasHighRift = (Number(world.rift?.stage) || 0) >= 2;
+    const lastResolvedDay = Number(history.at(-1)?.resolvedDay) || curDay;
+    const daysSinceResolved = Math.max(0, curDay - lastResolvedDay);
+    if ((hasWarDip || hasHighRift) && daysSinceResolved >= 3) {
+      return {
+        triggered: true,
+        track: "war_or_rift",
+        reason: hasHighRift ? "高阶裂隙持续震荡触发世界线特异点" : "诸国全面战火持续发酵触发世界线特异点",
+        cooldownRemainingDays: 0,
+        syncsSinceResolved: syncsSince,
+        thresholdPct: 100,
+        roll: 0,
+        suggestedAnchor: pickSingularityAnchor(world, opts)
+      };
+    }
+
+    // 轨 3 · 递增保底（冷却解禁后每多等 1 天或 2 轮同步：35% → 55% → 75% → 100%，至多 4 天/8 轮 100% 必出；同日 Swipe 确定性恒定）
+    const daysPastCooldown = cdUntil > 0
+      ? Math.max(0, curDay - cdUntil)
+      : Math.max(0, daysSinceResolved - SINGULARITY_COOLDOWN_DAYS);
+    const syncsPastCooldown = daysRemaining > 0
+      ? Math.max(0, syncsSince - SINGULARITY_COOLDOWN_SYNCS)
+      : syncsSince;
+    const waitSteps = Math.max(daysPastCooldown, Math.floor(syncsPastCooldown / 2));
+    const ladder = [35, 55, 75, 100];
+    const thresholdPct = (daysPastCooldown >= 4 || syncsPastCooldown >= 8 || waitSteps >= 3) ? 100 : ladder[clamp(waitSteps, 0, 3)];
+    const seedStr = `${world.chatId || "local"}|singularity|${curDay}|${history.length}`;
+    const roll = parseInt(fastHash(seedStr), 36) % 100;
+    if (opts.force || thresholdPct >= 100 || roll < thresholdPct) {
+      return {
+        triggered: true,
+        track: thresholdPct >= 100 ? "pity_guarantee" : "calendar_escalation",
+        reason: thresholdPct >= 100
+          ? `冷却解禁后等待达保底线（${daysPastCooldown}天/${syncsPastCooldown}轮），100% 必出触发`
+          : `确定性日历星象命中（当前递增阈值 ${thresholdPct}% · 种子 ${roll}）`,
+        cooldownRemainingDays: 0,
+        syncsSinceResolved: syncsSince,
+        thresholdPct,
+        roll,
+        suggestedAnchor: pickSingularityAnchor(world, opts)
+      };
+    }
+
+    return {
+      triggered: false,
+      track: "pity_building",
+      reason: `平静期星象蓄势中（当前阈值 ${thresholdPct}% · 种子 ${roll}，再等待 ${Math.max(1, 3 - waitSteps)} 天 100% 保底必出）`,
+      cooldownRemainingDays: 0,
+      syncsSinceResolved: syncsSince,
+      thresholdPct,
+      roll,
+      suggestedAnchor: null
+    };
+  }
+
+  function triggerWorldlineSingularity(world, opts = {}) {
+    if (!world || typeof world !== "object") return null;
+    sanitizeWorldData(world);
+    const nowDay = Number.isFinite(Number(world.currentDayTotal)) ? Math.trunc(Number(world.currentDayTotal)) : (488 * 365);
+    const nowSync = Math.max(
+      Number.isFinite(Number(world.politySyncCount)) ? Math.trunc(Number(world.politySyncCount)) : 0,
+      Number(world.autoProgress?.turns || 0)
+    );
+    // 并发上限 1 条
+    if (world.activeSingularity && world.activeSingularity.status === "active" && !opts.replace) {
+      return null;
+    }
+    // 穿越倒流重锚冷却
+    if (world.singularityCooldownUntilDay > nowDay + SINGULARITY_COOLDOWN_DAYS + 3) {
+      world.singularityCooldownUntilDay = nowDay;
+    }
+    // 冷却门控（传 force:true 跳过）
+    if (!opts.force) {
+      const daysRemaining = Math.max(0, (Number(world.singularityCooldownUntilDay) || 0) - nowDay);
+      const syncsSince = Math.max(0, nowSync - (Number(world.singularityLastResolvedSync) || 0));
+      if (daysRemaining > 0 && syncsSince < SINGULARITY_COOLDOWN_SYNCS) return null;
+    }
+
+    const picked = (opts.anchor && opts.anchor.anchorName && opts.anchor.motif)
+      ? opts.anchor
+      : pickSingularityAnchor(world, opts);
+    const sourceMeta = SINGULARITY_SOURCES[picked.sourceType] || SINGULARITY_SOURCES.event;
+    const motifMeta = SINGULARITY_MOTIFS[picked.motif] || SINGULARITY_MOTIFS.lost_pact;
+    const nowLabel = world.currentDateLabel || formatChronicleDateLabel(world.currentYear);
+    const initialSeep = clamp(Math.round(Number(opts.seepage ?? 18)), 1, 99);
+    const stage = initialSeep >= 80 ? 3 : initialSeep >= 34 ? 2 : 1;
+    const stageLabel = stage === 3 ? "交汇抉择" : stage === 2 ? "异史迫近" : "残影微澜";
+
+    const cleanOmen = clipClean(scrubSingularityOmen(opts.omen || picked.omenStage1) || picked.omenStage1, 180);
+    const cleanOmen2 = clipClean(scrubSingularityOmen(opts.omenStage2 || picked.omenStage2) || picked.omenStage2, 180);
+    const windfallHint = motifMeta.key === "arcane_windfall"
+      ? clipClean(String(opts.windfallHint || `若抢先截胡并吸纳「${picked.anchorName}」浮现的失传秘典与残章，可获额外魔导传承或珍稀遗物。`), 120)
+      : clipClean(String(opts.windfallHint || ""), 120);
+
+    const singularity = {
+      id: uid("sing"),
+      status: "active",
+      sourceType: sourceMeta.key,
+      sourceLabel: sourceMeta.label,
+      anchorId: picked.anchorId,
+      anchorName: picked.anchorName,
+      motif: motifMeta.key,
+      motifLabel: motifMeta.label,
+      motifShort: motifMeta.shortLabel,
+      kind: picked.kind || motifMeta.kind,
+      title: clipClean(String(opts.title || picked.title).trim(), 48),
+      hypothesis: clipClean(String(opts.hypothesis || picked.hypothesis).trim(), 160),
+      polityId: picked.polityId || "",
+      polityName: picked.polityName || "阿斯塔利亚",
+      worldbookSnippet: clipClean(String(opts.worldbookSnippet || picked.worldbookSnippet || "").trim(), 160),
+      stage,
+      stageLabel,
+      seepage: initialSeep,
+      omen: cleanOmen,
+      omenStage2: cleanOmen2,
+      escalationNote: clipClean(scrubSingularityOmen(opts.escalationNote || picked.choiceHook) || picked.choiceHook, 140),
+      windfallHint,
+      linkedBranchId: "",
+      cooldownUntilDay: nowDay + SINGULARITY_COOLDOWN_DAYS,
+      createdDay: nowDay,
+      createdAt: nowLabel,
+      updatedAt: Date.now()
+    };
+
+    const div = Number(world.divergencePct) || 0;
+    const curTier = div >= 75 ? 75 : div >= 50 ? 50 : div >= 25 ? 25 : 0;
+    if (curTier > (Number(world.singularityLastTier) || 0)) {
+      world.singularityLastTier = curTier;
+    }
+
+    world.activeSingularity = singularity;
+    world.updatedAt = Date.now();
+    return singularity;
+  }
+
+  function ensureSingularityLinkedBranch(world, s, permanent = false) {
+    world.branches ||= [];
+    let branch = s.linkedBranchId ? world.branches.find(b => b && b.id === s.linkedBranchId) : null;
+    if (!branch) {
+      const forkEv = s.sourceType === "event"
+        ? (world.chronicle || []).find(e => e && (e.id === s.anchorId || e.title === s.anchorName)) || null
+        : null;
+      branch = simulateIfLocally(world, s.hypothesis || `${s.anchorName}引发的异史分岔`, forkEv);
+      branch.name = clipClean(`${permanent ? "星图" : "星岔"} · ${s.title}`, 24);
+      branch.singularityId = s.id;
+      branch.singularityMotif = s.motif;
+      branch.seepageLevel = "whisper";
+      if (s.kind === "future_if") branch.kind = "future";
+      world.branches.push(branch);
+      s.linkedBranchId = branch.id;
+    } else {
+      if (branch.seepageLevel === "off") branch.seepageLevel = "whisper";
+    }
+    if (permanent) {
+      branch.name = clipClean(branch.name.replace(/^星岔\s*·\s*/, "星图 · "), 24);
+      branch.prophecyState = "extended";
+      branch.isPermanentSingularityBranch = true;
+      branch.seepageLevel = "whisper";
+    }
+    return branch;
+  }
+
+  function archiveResolvedSingularity(world, s, outcome) {
+    const nowDay = Number.isFinite(Number(world.currentDayTotal)) ? Math.trunc(Number(world.currentDayTotal)) : (488 * 365);
+    const nowSync = Math.max(
+      Number.isFinite(Number(world.politySyncCount)) ? Math.trunc(Number(world.politySyncCount)) : 0,
+      Number(world.autoProgress?.turns || 0)
+    );
+    world.singularityHistory = Array.isArray(world.singularityHistory) ? world.singularityHistory : [];
+    world.singularityHistory = world.singularityHistory.filter(x => x && x.id !== s.id);
+    world.singularityHistory.push({
+      id: s.id,
+      sourceType: s.sourceType,
+      anchorId: s.anchorId,
+      anchorName: s.anchorName,
+      motif: s.motif,
+      title: s.title,
+      outcome,
+      resolvedDay: nowDay,
+      resolvedSync: nowSync
+    });
+    if (world.singularityHistory.length > 8) {
+      world.singularityHistory = world.singularityHistory.slice(-8);
+    }
+    world.singularityCooldownUntilDay = nowDay + SINGULARITY_COOLDOWN_DAYS;
+    world.singularityLastResolvedSync = nowSync;
+    s.status = outcome;
+    s.cooldownUntilDay = world.singularityCooldownUntilDay;
+    s.updatedAt = Date.now();
+    world.activeSingularity = null;
+    world.updatedAt = Date.now();
+  }
+
+  function resolveWorldlineSingularity(world, action, payload = {}) {
+    if (!world || typeof world !== "object") return { ok: false, error: "无效的世界存档。" };
+    const s = world.activeSingularity;
+    if (!s || s.status !== "active") {
+      return { ok: false, error: "当前没有活跃的世界线特异点。" };
+    }
+    const nowDay = Number.isFinite(Number(world.currentDayTotal)) ? Math.trunc(Number(world.currentDayTotal)) : (488 * 365);
+    const nowLabel = world.currentDateLabel || formatChronicleDateLabel(world.currentYear);
+    const pols = activePolities(world);
+    const targetPol = (payload.polityId || s.polityId)
+      ? (resolvePolityRef(pols, payload.polityId || s.polityId) || detectResidentPolity(world)?.polity || pols[0] || null)
+      : (detectResidentPolity(world)?.polity || pols[0] || null);
+    const parentIds = s.sourceType === "event" && (world.chronicle || []).some(e => e.id === s.anchorId)
+      ? [s.anchorId]
+      : ["era_488"];
+
+    // 1. 推进渗漏（单楼硬钳位 1~25，默认 +22；34~79% 进阶段 2 并自动挂接闪烁分支；80~99% 进阶段 3；满 100% 自动转 converge）
+    if (action === "advance") {
+      const delta = clamp(Math.round(Number(payload.delta ?? payload.seepageDelta ?? 22)), 1, 25);
+      const prevStage = Number(s.stage) || 1;
+      s.seepage = clamp((Number(s.seepage) || 18) + delta, 0, 100);
+      if (s.seepage >= 100) {
+        return resolveWorldlineSingularity(world, "converge", payload);
+      }
+      let linkedBranch = null;
+      if (s.seepage >= 80) {
+        s.stage = 3;
+        s.stageLabel = "交汇抉择";
+        linkedBranch = ensureSingularityLinkedBranch(world, s, false);
+        if (payload.omen) {
+          s.omen = clipClean(scrubSingularityOmen(payload.omen) || payload.omen, 180);
+        } else if (prevStage < 3) {
+          s.omen = clipClean(`「${s.anchorName}」周边的异象已臻极盛，${s.polityName}各方耳目皆已察觉异常征兆，正逼近不得不做出最终抉择的临界一刻。`, 180);
+        }
+      } else if (s.seepage >= 34) {
+        s.stage = 2;
+        s.stageLabel = "异史迫近";
+        linkedBranch = ensureSingularityLinkedBranch(world, s, false);
+        if (payload.omen) {
+          s.omen = clipClean(scrubSingularityOmen(payload.omen) || payload.omen, 180);
+        } else if (prevStage < 2 && s.omenStage2) {
+          s.omen = s.omenStage2;
+        }
+      } else {
+        s.stage = 1;
+        s.stageLabel = "残影微澜";
+        if (payload.omen) {
+          s.omen = clipClean(scrubSingularityOmen(payload.omen) || payload.omen, 180);
+        }
+      }
+      s.updatedAt = Date.now();
+      world.updatedAt = Date.now();
+      const draftText = `我沿着「${s.anchorName}」周边浮现的新线索深入查验——${clipClean(s.omen, 76)}，暗中观察这场风波究竟会牵动怎样的现世变局。`;
+      return {
+        ok: true,
+        action: "advance",
+        singularity: s,
+        stageChanged: prevStage !== s.stage,
+        linkedBranch,
+        draftText,
+        summary: `特异点渗漏推进 +${delta}%（当前 ${s.seepage}% · 第 ${s.stage}/3 阶段「${s.stageLabel}」${linkedBranch ? ` · 已挂接星岔「${linkedBranch.name}」` : ""}）`
+      };
+    }
+
+    // 2. 击碎破命（正史编年 + 所在国声望 +15 + 7 日冷却 + <ac_award>）
+    if (action === "shatter") {
+      if (s.linkedBranchId) {
+        const b = (world.branches || []).find(x => x && x.id === s.linkedBranchId);
+        if (b) { b.prophecyState = "shattered"; b.seepageLevel = "off"; }
+      }
+      let polityRepChange = null;
+      if (targetPol) {
+        const oldRep = Number(targetPol.playerRep) || 0;
+        targetPol.playerRep = clamp(oldRep + 15, -100, 100);
+        targetPol.playerStanding = derivePolityStanding(targetPol.playerRep);
+        targetPol.changed = true;
+        appendPolityHistory(world, targetPol.id, `破命定轨：围绕「${s.anchorName}」的异常风波（${s.title}）已被彻底平息，主角声望跃升至 ${targetPol.playerRep}（${targetPol.playerStanding}）。`);
+        polityRepChange = { polityId: targetPol.id, polityName: targetPol.name, delta: 15, newRep: targetPol.playerRep, standing: targetPol.playerStanding };
+      }
+      const note = clipClean(String(payload.note || `${nowLabel}，主角循迹查明并亲手击碎了围绕「${s.anchorName}」酝酿的「${s.title}」异象，稳住了${targetPol?.name || "当地"}的现世秩序与正轨。`).trim(), 240);
+      const ev = recordCrossing(world, "singularity_shattered", `破命定轨 · ${s.title}`, note, parentIds, targetPol ? [targetPol.id] : [], {
+        divergenceDelta: 2,
+        aftermath: targetPol ? `${targetPol.name}政厅与公会对此高度嘉许，主角当地声望提升 +15（现为${targetPol.playerStanding}）。` : "异常源能随之消散，周边重归安宁。"
+      });
+      const awardTag = `<ac_award>特异点破命｜${targetPol ? `${targetPol.name}声望+15（${targetPol.playerStanding}）` : "现世定轨勋章"}｜击碎「${s.title}」异象并稳固现世秩序</ac_award>`;
+      world.directorCues ||= [];
+      world.directorCues.unshift({
+        id: uid("cue"),
+        once: true,
+        kind: "singularity_shatter",
+        text: `特异点击碎破命（建议正文末尾附带 ${awardTag}）：围绕「${s.anchorName}」的异象已被彻底瓦解，${targetPol?.name || "当地"}各方正传颂此事。`
+      });
+      const draftText = `我顺着「${s.anchorName}」的症结果断出手，当场斩断并平息了「${s.title}」酝酿的异变，让${targetPol?.name || "此地"}的一切重回清晰安稳的现世正轨。`;
+      archiveResolvedSingularity(world, s, "shattered");
+      return {
+        ok: true,
+        action: "shatter",
+        outcome: "shattered",
+        singularity: s,
+        event: ev,
+        polityRepChange,
+        awardTag,
+        draftText,
+        summary: `已击碎破命《${s.title}》！载入正史${polityRepChange ? `，${polityRepChange.polityName}声望+15（${polityRepChange.standing}）` : ""}，冷却 ${SINGULARITY_COOLDOWN_DAYS} 游戏日。`
+      };
+    }
+
+    // 3. 截胡吸纳（正史编年 + 历史偏离度 +10% + <ac_award> + <ac_ripple> + 7 日冷却）
+    if (action === "absorb") {
+      if (s.linkedBranchId) {
+        const b = (world.branches || []).find(x => x && x.id === s.linkedBranchId);
+        if (b) { b.prophecyState = "absorbed"; b.seepageLevel = "off"; }
+      }
+      const isWindfall = s.motif === "arcane_windfall";
+      const note = clipClean(String(payload.note || `${nowLabel}，主角并未放任「${s.title}」自然消散，而是抢在各方察觉之前精准截胡并吸纳了围绕「${s.anchorName}」浮现的${isWindfall ? "失传秘典与异界奇珍" : "异史先机与关键筹码"}，现世格局随之向未知轨迹偏折。`).trim(), 240);
+      const ev = recordCrossing(world, "singularity_absorbed", `截胡吸纳 · ${s.title}`, note, parentIds, targetPol ? [targetPol.id] : [], {
+        divergenceDelta: 10,
+        aftermath: `${isWindfall ? "失传秘典传承落入主角囊中，" : "截获的先机迅速搅动多方平衡，"}大陆历史偏离度跃升 +10%。`
+      });
+      const awardTag = `<ac_award>特异点截胡｜${s.motifShort}秘藏收获｜自「${s.title}」截获${isWindfall ? "失传古奥术秘典与珍稀遗物" : "先机筹码与秘闻实证"}</ac_award>`;
+      const rippleDetail = `围绕「${s.anchorName}」的异象余波已融入现世，${targetPol?.name || "周边"}商路与秘闻圈悄然流传起新变数。`;
+      const rippleTag = `<ac_ripple>${s.anchorName}｜截胡吸纳（偏离+10%）｜${rippleDetail}</ac_ripple>`;
+      world.ripples ||= [];
+      world.ripples.push({
+        id: uid("rip"),
+        title: `特异点截胡涟漪 · ${s.title}`,
+        planeId: "astaria",
+        polityId: targetPol?.id || "",
+        createdDay: nowDay,
+        triggerDay: nowDay + 1,
+        effectText: rippleDetail,
+        resolved: false
+      });
+      world.directorCues ||= [];
+      world.directorCues.unshift({
+        id: uid("cue"),
+        once: true,
+        kind: "singularity_absorb",
+        text: `特异点截胡吸纳（可择一附带 ${awardTag} 或 ${rippleTag}）：主角成功截获「${s.anchorName}」浮现的${isWindfall ? "失传秘典与珍稀遗物" : "关键先机"}。`
+      });
+      const draftText = `赶在其余势力彻底反应过来之前，我抢先截下了围绕「${s.anchorName}」浮现的「${s.title}」核心线索与${isWindfall ? "失传秘典残卷" : "稀缺先机"}，将其化作我方手中的筹码。`;
+      archiveResolvedSingularity(world, s, "absorbed");
+      return {
+        ok: true,
+        action: "absorb",
+        outcome: "absorbed",
+        singularity: s,
+        event: ev,
+        divergenceDelta: 10,
+        awardTag,
+        rippleTag,
+        draftText,
+        summary: `已截胡吸纳《${s.title}》！历史偏离度 +10%，已生成授勋与涟漪回响，冷却 ${SINGULARITY_COOLDOWN_DAYS} 游戏日。`
+      };
+    }
+
+    // 4. 收编入常驻星图（确保关联分支转为常驻平行世界分支，未生成则立刻 simulateIfLocally 建枝挂树）
+    if (action === "extend") {
+      const branch = ensureSingularityLinkedBranch(world, s, true);
+      const note = clipClean(String(payload.note || `${nowLabel}，主角并未粗暴抹去「${s.title}」的星象折影，而是锚定其脉络并将其完整收录进虚海星图「${branch.name}」，留待日后继续观测与推演。`).trim(), 240);
+      const ev = recordCrossing(world, "singularity_extended", `星图收编 · ${s.title}`, note, parentIds, targetPol ? [targetPol.id] : [], {
+        divergenceDelta: 4,
+        aftermath: `平行分岔「${branch.name}」已作为常驻世界线归档至虚海星图。`
+      });
+      const draftText = `我没有强行打碎「${s.anchorName}」浮现的这缕异象，而是细细记下每一处细节与坐标，将其化作可长久观测的另一重可能留存下来。`;
+      archiveResolvedSingularity(world, s, "extended");
+      return {
+        ok: true,
+        action: "extend",
+        outcome: "extended",
+        singularity: s,
+        branch,
+        event: ev,
+        draftText,
+        summary: `已将《${s.title}》收编为常驻平行分支「${branch.name}」，冷却 ${SINGULARITY_COOLDOWN_DAYS} 游戏日。`
+      };
+    }
+
+    // 5. 满 100% 放任收束引爆真实后果（按母题精准联动）
+    if (action === "converge") {
+      s.seepage = 100;
+      s.stage = 3;
+      s.stageLabel = "收束引爆";
+      let consequence = null;
+      let aftermath = "";
+
+      if (s.motif === "future_omen" || s.motif === "landmark_wake") {
+        // 抬升位面裂隙 +1 阶（最高推进至第 3 阶高危，不强行跳过战前准备直接覆盖活跃战局）
+        const curStage = clamp(Number(world.rift?.stage) || 0, 0, 4);
+        const targetStage = Math.min(3, curStage + 1);
+        const targetTension = Math.max(Number(world.rift?.tension) || 0, targetStage * 25);
+        const sig = `「${s.title}」满溢收束引发源能震荡，${s.anchorName}周边出现第 ${targetStage} 阶异象余波。`;
+        if (!world.dimensionalWar?.active) {
+          setRiftTension(world, targetTension, {
+            planeId: world.rift?.planeId || "void_sea",
+            branchId: s.linkedBranchId || world.rift?.branchId || "",
+            signal: sig
+          });
+        }
+        consequence = {
+          type: "rift_escalated",
+          fromStage: curStage,
+          toStage: Number(world.rift?.stage) || targetStage,
+          detail: sig
+        };
+        aftermath = `放任收束触发源能潮汐反冲，位面裂隙由第 ${curStage} 阶抬升至第 ${consequence.toStage} 阶。`;
+      } else if (s.motif === "arcane_windfall") {
+        // 正面奇遇错失消散（不加惩罚，温柔遗憾留白）
+        const detail = `「${s.anchorName}」浮现的失传秘典星光在无人采撷中缓缓散尽，珍贵机缘重新隐没于虚海深处。`;
+        consequence = { type: "windfall_missed", detail };
+        aftermath = detail;
+      } else {
+        // mirror_fate / lost_pact / paradox_swap → 引发政局动荡与暗流压力
+        let stabDelta = 0;
+        let conspiracy = null;
+        if (targetPol) {
+          const oldStab = Number(targetPol.stability) || 70;
+          targetPol.stability = clamp(oldStab - 8, 5, 100);
+          stabDelta = targetPol.stability - oldStab;
+          targetPol.changed = true;
+          appendPolityHistory(world, targetPol.id, `星象收束震荡：「${s.title}」引发政厅争议与旧档风波，国内稳定度降至 ${targetPol.stability}。`);
+          const partnerPol = pols.find(p => p.id !== targetPol.id) || targetPol;
+          world.polityConspiracies ||= [];
+          conspiracy = {
+            id: uid("consp"),
+            fromId: targetPol.id,
+            toId: partnerPol.id,
+            fromName: targetPol.name,
+            toName: partnerPol.name,
+            stage: 2,
+            stageLabel: "发酵",
+            status: "active",
+            headline: `${s.title}余波引发${targetPol.name}政局暗流`,
+            publicRumor: `${targetPol.name}因「${s.anchorName}」相关的旧档与身份争议陷入议会拉锯，城防与商会的口风骤然收紧。`,
+            hiddenPlot: `各方派系正借「${s.title}」留下的错位证物相互攻讦并试图重划权柄。`,
+            exposed: false,
+            updatedAt: Date.now()
+          };
+          world.polityConspiracies.push(conspiracy);
+        }
+        const detail = `放任「${s.title}」满溢收束，围绕「${s.anchorName}」的争议在${targetPol?.name || "当地"}全面发酵，政局稳定度受挫${stabDelta ? `（${stabDelta}）` : ""}并催生新暗流。`;
+        consequence = {
+          type: "polity_turmoil",
+          polityId: targetPol?.id || "",
+          polityName: targetPol?.name || "",
+          stabilityDelta: stabDelta,
+          conspiracyId: conspiracy?.id || "",
+          detail
+        };
+        aftermath = detail;
+      }
+
+      const note = clipClean(String(payload.note || `${nowLabel}，围绕「${s.anchorName}」酝酿的「${s.title}」渗漏达到 100% 并彻底收束。${aftermath}`).trim(), 240);
+      const ev = recordCrossing(world, "singularity_converged", `星界收束 · ${s.title}`, note, parentIds, targetPol ? [targetPol.id] : [], {
+        divergenceDelta: s.motif === "arcane_windfall" ? 1 : 6,
+        aftermath
+      });
+      archiveResolvedSingularity(world, s, "converged");
+      return {
+        ok: true,
+        action: "converge",
+        outcome: "converged",
+        singularity: s,
+        consequence,
+        event: ev,
+        summary: `《${s.title}》渗漏满 100% 已收束：${aftermath}`
+      };
+    }
+
+    return { ok: false, error: `不支持的世界线特异点动作：${action}` };
+  }
+
   function buildMvuTemporalQuestPayload(world) {
     const active = (world?.temporalAdversaries || [])
       .filter(a => a && a.status === "active")
@@ -11680,6 +12780,7 @@ const AETHER_ENGINE_MODULE = (() => {
       .filter(c => c && c.status !== "resolved")
       .slice(0, 4);
     const activeTamper = world.ancestorTamper && world.ancestorTamper.status === "active" ? world.ancestorTamper : null;
+    const activeSing = world.activeSingularity && world.activeSingularity.status === "active" ? world.activeSingularity : null;
     const war = world.dimensionalWar?.active ? world.dimensionalWar : null;
     const repPolities = activePolities(world).filter(p => (Number(p.playerRep) || 0) !== 0);
     const hasPendingEcho = Boolean(world.pendingPolityEcho && (world.pendingPolityEcho.publicRumor || world.pendingPolityEcho.spilloverToPlayer));
@@ -11688,7 +12789,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const hasParadox = Boolean(world.temporalParadox?.active);
 
     // 空世界 / 无活跃互动与态势时严格返回 null，保证对 stat_data 0 写入（兼容 Suite 20G 空态 0 写入）
-    if (!activeAdvs.length && !activeConspiracies.length && !activeTamper && !war &&
+    if (!activeAdvs.length && !activeConspiracies.length && !activeTamper && !activeSing && !war &&
         !repPolities.length && !hasPendingEcho && !hasNonPeaceful && !hasHighRift && !hasParadox) {
       return null;
     }
@@ -11764,6 +12865,18 @@ const AETHER_ENGINE_MODULE = (() => {
         阶段名: activeTamper.stageLabel,
         侵蚀度: activeTamper.erosion,
         现世异象: clipClean(activeTamper.inWorldOmen || "", 150)
+      } : null,
+      世界线特异点: activeSing ? {
+        编号: activeSing.id,
+        标题: activeSing.title,
+        来源: activeSing.sourceLabel || SINGULARITY_SOURCES[activeSing.sourceType]?.label || "历史事件",
+        锚点: activeSing.anchorName,
+        母题: activeSing.motifLabel || SINGULARITY_MOTIFS[activeSing.motif]?.label || "失落旧约 · 过去翻案",
+        阶段: activeSing.stage,
+        阶段名: activeSing.stageLabel,
+        渗漏度: activeSing.seepage,
+        现世异象: clipClean(activeSing.omen || "", 150),
+        状态: "进行中"
       } : null,
       活跃战线: war ? {
         战役: war.name,
@@ -11882,6 +12995,42 @@ const AETHER_ENGINE_MODULE = (() => {
           const diff = clamp(Math.round(Number(warNode[cnK])) - curV, -20, 20);
           if (diff !== 0) {
             wObj[enK] = clamp(curV + diff, 0, 100);
+            changed++;
+          }
+        }
+      }
+      // 1d. 世界线特异点渗漏度与结局状态反向吸收（单楼推进钳位 +25）
+      const singNode = mvuChronicleNode["世界线特异点"];
+      if (singNode && typeof singNode === "object" && world.activeSingularity && world.activeSingularity.status === "active") {
+        const stStr = String(singNode["状态"] || "").trim();
+        if (/已击碎|击碎破命|破命/.test(stStr)) {
+          resolveWorldlineSingularity(world, "shatter");
+          notes.push("MVU 世界线特异点已击碎破命");
+          changed++;
+        } else if (/已截胡|截胡吸纳|吸纳/.test(stStr)) {
+          resolveWorldlineSingularity(world, "absorb");
+          notes.push("MVU 世界线特异点已截胡吸纳");
+          changed++;
+        } else if (/已收编|收编星图|常驻/.test(stStr)) {
+          resolveWorldlineSingularity(world, "extend");
+          notes.push("MVU 世界线特异点已收编入常驻星图");
+          changed++;
+        } else if (/已收束|收束引爆|收束/.test(stStr)) {
+          resolveWorldlineSingularity(world, "converge");
+          notes.push("MVU 世界线特异点已满溢收束");
+          changed++;
+        } else if (Number.isFinite(Number(singNode["渗漏度"]))) {
+          const targetSeep = clamp(Math.round(Number(singNode["渗漏度"])), 0, 100);
+          const curSeep = Number(world.activeSingularity.seepage) || 18;
+          if (targetSeep > curSeep) {
+            const step = clamp(targetSeep - curSeep, 1, 25);
+            resolveWorldlineSingularity(world, "advance", { delta: step });
+            notes.push(`MVU 同步世界线特异点渗漏度至 ${world.activeSingularity ? world.activeSingularity.seepage : 100}%`);
+            changed++;
+          } else if (targetSeep < curSeep) {
+            world.activeSingularity.seepage = targetSeep;
+            world.activeSingularity.stage = targetSeep >= 80 ? 3 : targetSeep >= 34 ? 2 : 1;
+            world.activeSingularity.stageLabel = targetSeep >= 80 ? "交汇抉择" : targetSeep >= 34 ? "异史迫近" : "残影微澜";
             changed++;
           }
         }
@@ -12204,6 +13353,11 @@ const AETHER_ENGINE_MODULE = (() => {
       copy.temporalParadox = null;
       copy.ancestorTamper = null;
       copy.lastAncestorRipple = null;
+      copy.activeSingularity = null;
+      copy.singularityHistory = [];
+      copy.singularityCooldownUntilDay = 0;
+      copy.singularityLastResolvedSync = 0;
+      copy.singularityLastTier = 0;
       copy.timelineChanges = [];
       copy.earlyWarning = false;
       copy.planarTrip = null;
@@ -12245,6 +13399,7 @@ const AETHER_ENGINE_MODULE = (() => {
     if (rift && (!percent(rift.tension) || rift.stage !== Math.floor(rift.tension / 25) || (rift.stage === 4) !== !!war?.active)) fail();
     if (w.timelineChanges && (!Array.isArray(w.timelineChanges) || w.timelineChanges.some(x => !x || !validId(x.id)))) fail();
     if (w.temporalAdversaries && (!Array.isArray(w.temporalAdversaries) || w.temporalAdversaries.some(x => !x || !validId(x.id)))) fail();
+    if (w.singularityHistory != null && !Array.isArray(w.singularityHistory)) fail();
     if (w.autoProgress && (!Number.isInteger(w.autoProgress.turns) || w.autoProgress.turns < 0 || w.autoProgress.turns > 5)) fail();
     for (const [id,c] of Object.entries(w.characters)) if (!validId(id) || c?.id !== id || typeof c.name !== "string") fail();
     for (const e of w.chronicle) if (!validId(e.id) || typeof e.title !== "string" || !e.views ||
@@ -12279,6 +13434,8 @@ const AETHER_ENGINE_MODULE = (() => {
     toggleAdversaryReveal, setAdversaryStage, applyAdversaryIntelUpdates, formatAdversaryCharacterLayer,
     interactTemporalFigure, applyWorldBacklashToTemporalQuests, buildMvuTemporalQuestPayload, buildMvuChroniclePayload, syncTemporalQuestsFromMvu,
     ANCESTOR_TAMPER_TYPES, triggerAncestorTamper, resolveAncestorCausality, derivePolityMacroState,
+    SINGULARITY_COOLDOWN_DAYS, SINGULARITY_COOLDOWN_SYNCS, SINGULARITY_SOURCES, SINGULARITY_MOTIFS,
+    pickSingularityAnchor, evaluateSingularityAutoTrigger, triggerWorldlineSingularity, resolveWorldlineSingularity,
     extractStoryPresentActors, rollOrganicTemporalEvent, resolveTemporalAdversary,
     formatExactCalendarDate, resolveExactDate, ensureBranchExactDates,
     simulateIfLocally, simulateAuWorldLocally, AU_WORLD_PRESETS, refineBranch, addLineage, settleConflict, exportWorld, restoreWorld,
@@ -13312,7 +14469,7 @@ const AETHER_VISUALS_MODULE = (() => {
 })();
 
 
-// src/ui.js · 虚海纪年仪 v7.0.2
+// src/ui.js · 虚海纪年仪 v7.1.0
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -13688,6 +14845,17 @@ const AETHER_UI_MODULE = (() => {
     .tamper-meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:8px }
     .tamper-box { padding:9px 11px; border:1px solid var(--line); background:var(--base); font-size:12.5px; line-height:1.6; color:var(--soft) }
     .tamper-box b { display:block; margin-bottom:2px; color:var(--gold); font-size:12px }
+    .sing-card { display:flex; flex-direction:column; gap:10px; padding:16px 18px; margin:0 0 18px; border:1px solid #4a6fa5; border-left:4px solid #4a6fa5; background:linear-gradient(112deg,rgba(74,111,165,.16),transparent 65%),var(--stage) }
+    .sing-card.idle { border-color:var(--line); border-left-color:#4a6fa5; background:linear-gradient(112deg,rgba(74,111,165,.09),transparent 65%),var(--stage) }
+    .parchment .sing-card { border-color:#4a6fa5; background:linear-gradient(112deg,rgba(74,111,165,.1),transparent 65%),var(--stage) }
+    .sing-card h3 { margin:0; font:600 18px/1.35 var(--serif); color:var(--ink) }
+    .sing-meter { display:flex; align-items:center; gap:10px; font-size:12.5px; color:var(--soft) }
+    .sing-meter .meter { height:6px; border-radius:2px }
+    .sing-meter .meter i { background:linear-gradient(90deg,#60a5fa,#4a6fa5) }
+    .sing-badge { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; font:600 12px/1.35 var(--mono); border:1px solid rgba(96,165,250,.55); background:rgba(74,111,165,.22); color:#93c5fd; white-space:nowrap; flex-shrink:0 }
+    .parchment .sing-badge { color:#264673; border-color:rgba(74,111,165,.48); background:rgba(74,111,165,.12) }
+    .sing-history { display:flex; flex-wrap:wrap; gap:6px; font-size:12px }
+    .sing-hist-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border:1px solid var(--line); background:var(--base); color:var(--soft) }
     .gen-act-btn { padding:2px 8px; min-height:26px; font-size:11.5px; border:1px solid var(--line); background:var(--base); color:var(--gold); border-radius:3px; white-space:nowrap }
     .gen-act-btn:hover { border-color:var(--gold); background:var(--lift) }
     .wt-fork-banner { display:flex; align-items:center; gap:8px; margin:8px 0 8px 4px; font-size:12px; color:var(--violet); font-weight:600 }
@@ -13929,12 +15097,16 @@ const AETHER_UI_MODULE = (() => {
     .ac-folio-card.ac-folio-rift { border-left-color:#765b9e; border-color:#dad1e8; background:linear-gradient(180deg,#f8f5fb,#f0ebf7) }
     .ac-folio-card.ac-folio-ripple { border-left-color:#9a6d43; border-color:#e1d3c2; background:linear-gradient(180deg,#faf6f0,#f3eadf) }
     .ac-folio-card.ac-folio-award { border-left-color:#b88628; border-color:#e2cf9e; background:linear-gradient(180deg,#fcf8eb,#f6edd4) }
+    .ac-folio-card.ac-folio-singularity { border-left-color:#4a6fa5; border-color:#cdd9ea; background:linear-gradient(180deg,#f4f7fb,#ebf1f8); color:#263447 }
     .ac-folio-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px; padding-bottom:5px; border-bottom:1px solid rgba(138,108,68,.2) }
     .ac-folio-badge { font:600 11.5px/1.3 "Noto Serif SC","Songti SC",Georgia,serif; letter-spacing:.12em; color:#8f6934 }
     .ac-folio-echo .ac-folio-badge { color:#347569 }
     .ac-folio-front .ac-folio-badge { color:#963d36 }
     .ac-folio-rift .ac-folio-badge { color:#644a8c }
     .ac-folio-award .ac-folio-badge { color:#996c1a }
+    .ac-folio-singularity .ac-folio-badge { color:#38598a }
+    .ac-folio-singularity .ac-folio-title { color:#1b2838 }
+    .ac-folio-singularity .ac-folio-body { color:#263447 }
     .ac-folio-sub { font-size:11.5px; color:#7c6954 }
     .ac-folio-title { font:600 15.5px/1.45 "Noto Serif SC","Songti SC",Georgia,serif; margin:0 0 4px; color:#2d2218 }
     .ac-folio-pills { display:flex; flex-wrap:wrap; gap:5px; margin:0 0 6px }
@@ -14336,7 +15508,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "7.0.2";
+    const CURRENT_VERSION = "7.1.0";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -14774,8 +15946,8 @@ const AETHER_UI_MODULE = (() => {
       }
     });
 
-    // ===== 模块 D：正文内自然书信/简报/封缄无损美化引擎（与 6 套酒馆正则无缝互补，0 改原始消息） =====
-    const FOLIO_TAGS = ["ac_echo", "ac_envoy", "ac_front", "ac_rift", "ac_ripple", "ac_award", "aether_echo", "aether_envoy", "aether_front", "aether_rift", "aether_ripple", "aether_award"];
+    // ===== 模块 D：正文内自然书信/简报/封缄/分岔录无损美化引擎（与 7 套酒馆正则无缝互补，0 改原始消息） =====
+    const FOLIO_TAGS = ["ac_echo", "ac_envoy", "ac_front", "ac_rift", "ac_ripple", "ac_award", "ac_singularity", "aether_echo", "aether_envoy", "aether_front", "aether_rift", "aether_ripple", "aether_award", "aether_singularity"];
     const FOLIO_TAG_SELECTOR = FOLIO_TAGS.join(",");
     let chatObserver = null, observedChatEl = null, folioTimer = 0, decoratingFolios = false;
 
@@ -14886,6 +16058,14 @@ const AETHER_UI_MODULE = (() => {
         sub = sourceType || "既定回报";
         title = achievement || parts[0] || "纪年授勋";
         body = rewardDetail || parts.slice(1).join(" · ");
+      } else if (normTag === "ac_singularity") {
+        kind = "singularity"; badge = "◈ 星界分岔录";
+        const [motif, stage, sTitle, anchor, omen, acts] = parts;
+        title = sTitle || parts[0] || "世界线特异点";
+        sub = anchor || "";
+        pills = [motif, stage].filter(Boolean);
+        body = omen || parts.slice(1).join(" · ");
+        drafts = parseFolioDrafts(acts, []);
       }
 
       const card = doc.createElement("div");
@@ -14993,8 +16173,8 @@ const AETHER_UI_MODULE = (() => {
             if (maybeTextTag) {
               const html = String(mt.innerHTML || "");
               const re = rawNodes.length
-                ? /&lt;((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
-                : /(?:&lt;|<)((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
+                ? /&lt;((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award|singularity))&gt;([\s\S]*?)&lt;\/\1&gt;/gi
+                : /(?:&lt;|<)((?:ac|aether)_(?:echo|envoy|front|rift|ripple|award|singularity))(?:&gt;|>)([\s\S]*?)(?:&lt;|<)\/\1(?:&gt;|>)/gi;
               let m, matched = false;
               while ((m = re.exec(html)) !== null) {
                 matched = true;
@@ -16347,7 +17527,67 @@ const AETHER_UI_MODULE = (() => {
           ${differences(w, selectedBranch)}
         </article>` : "");
 
-      return nav + temporalStrip(w) + `<div class="toolbar">${act("future","推演未来","hour","","btn primary")}${act("if","自建 IF","fork")}</div>` +
+      const sing = w.activeSingularity && w.activeSingularity.status === "active" ? w.activeSingularity : null;
+      const singHist = Array.isArray(w.singularityHistory) ? w.singularityHistory.slice(-6).reverse() : [];
+      const singGate = typeof E.evaluateSingularityAutoTrigger === "function"
+        ? E.evaluateSingularityAutoTrigger(w, { yieldState: currentYield(w), initialized: w.archiveInitialized })
+        : null;
+      const srcNameOf = k => E.SINGULARITY_SOURCES?.[k]?.shortLabel || (k === "character" ? "人物" : k === "location" ? "地点" : "事件");
+      const motifNameOf = k => E.SINGULARITY_MOTIFS?.[k]?.shortLabel || k || "异象";
+      const outcomeNameOf = o => o === "shattered" ? "击碎破命" : o === "absorbed" ? "截胡吸纳" : o === "extended" ? "收编星图" : o === "converged" ? "满百收束" : (o || "已结案");
+      const singularityObservatoryHtml = sing ? (() => {
+        const seepPct = E.clamp(Number(sing.seepage ?? 18), 0, 100);
+        const stgNum = E.clamp(Number(sing.stage ?? 1), 1, 3);
+        const stgLbl = sing.stageLabel || (stgNum >= 3 ? "收束临界" : stgNum === 2 ? "重影蔓延" : "残影微澜");
+        const linkedBr = sing.linkedBranchId ? byId(branches, sing.linkedBranchId) : null;
+        const omenShown = (stgNum >= 2 && sing.omenStage2) ? sing.omenStage2 : (sing.omen || "局部浮现难以按常理解释的星界微澜与旧物错位。");
+        return `<section class="sing-card">
+          <div class="radar-head">
+            <div>
+              <span class="rubric" style="color:#60a5fa">主动世界线特异点观测台 · ${esc(sing.motifLabel || motifNameOf(sing.motif))} · 阶段 ${stgNum}/3（${esc(stgLbl)}）</span>
+              <h3>${esc(sing.title || "未命名世界线特异点")}</h3>
+              <small style="color:var(--soft)">锚点来源：<b>${esc(sing.sourceLabel || srcNameOf(sing.sourceType))}</b> · 锚点：<b>${esc(sing.anchorName || "当前城邦")}</b>${sing.polityName ? ` · 所属势力：${esc(sing.polityName)}` : ""}</small>
+            </div>
+            <span class="sing-badge">渗漏 ${seepPct}%</span>
+          </div>
+          <div class="sing-meter">
+            <span>因果渗漏进度</span>
+            <span class="meter"><i style="width:${seepPct}%"></i></span>
+            <span class="num">${seepPct}% / 100%</span>
+          </div>
+          <div class="tamper-meta">
+            <div class="tamper-box"><b>现世可观测异象（严守防全知边界）</b>${esc(omenShown)}</div>
+            <div class="tamper-box"><b>分岔推演线索${linkedBr ? " · 已挂接星图支线" : ""}</b>${esc(sing.escalationNote || sing.windfallHint || sing.hypothesis || "可在正文中实地查证，选择击碎破命、截胡吸纳或收编为常驻平行分支。")}${linkedBr ? `<div style="margin-top:6px"><button type="button" class="gen-act-btn" data-act="select-branch" data-id="${esc(linkedBr.id)}">查看关联星图分岔：${esc(linkedBr.name.slice(0, 18))}</button></div>` : ""}</div>
+          </div>
+          <div class="toolbar">
+            ${act("singularity-advance", "推进渗漏观测", "hour", sing.id || "", "btn")}
+            ${act("singularity-shatter", "击碎破命", "shield", sing.id || "", "btn primary")}
+            ${act("singularity-absorb", "截胡吸纳", "stars", sing.id || "", "btn")}
+            ${act("singularity-extend", "收编入常驻星图", "fork", sing.id || "", "btn")}
+          </div>
+        </section>`;
+      })() : `<section class="sing-card idle">
+        <div class="radar-head">
+          <div>
+            <span class="rubric" style="color:#60a5fa">主动世界线特异点观测台 · 自动触发雷达（全大陆并发上限 1 条）</span>
+            <h3>当前星海平稳 · 待命观测中</h3>
+            <small style="color:var(--soft)">${esc(singGate ? `${singGate.reason || "四轨保底待命"}${singGate.cooldownRemainingDays > 0 ? ` · 冷却剩余 ${singGate.cooldownRemainingDays} 游戏日（或累计同步 ${singGate.syncsSinceResolved || 0}/10 轮解禁）` : ` · 冷却已解禁（保底阈值 ${singGate.thresholdPct ?? 35}%）`}` : "新存档满 2 游戏日或 4 轮同步必出首次破冰特异点；结案后 7 游戏日（或 10 轮）解禁，至多 4 日递增保底必出。")}</small>
+          </div>
+          <span class="sing-badge">${singGate?.cooldownRemainingDays > 0 ? `冷却 ${singGate.cooldownRemainingDays}日` : "雷达就绪"}</span>
+        </div>
+        <div class="tamper-box">
+          <b>反同质化去重记录（最近 6 条锚点源 / 母题 · 三源严禁相邻重复，六母题连续 3 次不重）</b>
+          ${singHist.length ? `<div class="sing-history" style="margin-top:6px">${singHist.map(h => `<span class="sing-hist-chip">${esc(srcNameOf(h.sourceType))} · ${esc(motifNameOf(h.motif))} · ${esc(h.anchorName || "锚点")}（${esc(outcomeNameOf(h.outcome))}）</span>`).join("")}</div>` : `<small>暂无历史结晶记录 · 首次破冰保底已就绪（三源六母题将自动轮转防重复）。</small>`}
+        </div>
+        <div class="toolbar">
+          ${act("singularity-trigger", "智能轮转结晶", "stars", "auto", "btn primary")}
+          ${act("singularity-trigger", "人物特异点", "eye", "character", "btn")}
+          ${act("singularity-trigger", "地点特异点", "rift", "location", "btn")}
+          ${act("singularity-trigger", "历史事件特异点", "quill", "event", "btn")}
+        </div>
+      </section>`;
+
+      return nav + singularityObservatoryHtml + temporalStrip(w) + `<div class="toolbar">${act("future","推演未来","hour","","btn primary")}${act("if","自建 IF","fork")}</div>` +
         (branches.length ? `<details><summary>新建世界 · 角色脑洞、异界 AU 与自定义假设${icon("down")}</summary>${ideaStudio}</details>` : ideaStudio) + branchTreeHtml;
     }
 
@@ -16660,6 +17900,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v7.1.0</b> · 主动世界线特异点（星界分岔录）× 高贵双模纯 EJS 核心 × 第 7 套暖羊皮纸正则：① 全新「主动世界线特异点」引擎，人物/地点/历史事件三源轮转 × 六大西幻母题严格反同质化，采用 7 游戏日（或 10 轮同步）双轨冷却 + 首次破冰保底 + 4 日递增保底必出 + 三阶段渗漏防全知与击碎破命/截胡吸纳/收编星图/满100%收束四结局，并在「时空 → 平行未来」顶部新增特异点观测台；② 独立联动世界书 <code>uid 6 / 7 / 8</code> 升级为「高贵双模纯 EJS 核心」，挂载脚本优先读 <code>window</code> 实时镜像，停用或未装脚本时直读原卡 <code>stat_data</code> 独立自驱六大国态、声望礼遇、特异点结晶与 <code>/事件/虚海纪年</code> JSON Patch 协议（空态与战斗期严格 0 Token）；③ 新增第 7 套暖羊皮纸星蓝酒馆正则（<code>&lt;ac_singularity&gt;</code>）与 7 大专属标签矩阵。</div>
             <div><b>v7.0.2</b> · 彻底根治 503 / 429 截断与重复处理虚空调用副 API：① 默认开启「仅识别到原卡 MVU 更新后才触发副 API」（<code>syncOnMvuOnly: true</code>），主模型报 503/429 未完成 MVU 更新时严格 0 副 API 调用；② 新增 503/429/空楼/未闭合 <code>&lt;think&gt;</code>/<code>&lt;UpdateVariable&gt;</code> 截断废楼硬过滤与楼层无变化拦截；③ 自动通道与 MVU「重新处理变量」新增楼层与正文指纹双重去重，内容未变严格 0 重复调用（面板手动点「立即同步」照常放行不受限）。</div>
             <div><b>v7.0.1</b> · 真机 390×844 试玩精修与防剧透收口：① 非降临态 <code>&lt;ac_echo&gt;</code> 骨架严格改用地方风声防阶段 1 泄密，<code>&lt;ac_ripple&gt;</code> 去除第 2/3 段文本重复；② 修复窄屏下「规则」抽屉 MVU 折叠条挤压折行与血谱页底部双栏过窄问题，点击「模拟先祖篡改危机」自动平滑回顶展示警报卡；③ 进一步收紧 <code>localStorage</code> 热副本至单聊 ≤150KB（其余全走 <code>IndexedDB</code>）；④ 清扫原典隐蔽微古风词，保持 100% 纯正西幻奥术文风。</div>
             <div><b>v7.0.0</b> · 6 卷核心级明文硬规则典籍 × 先祖因果博弈 × 主 MVU 统一账本 × 六大国态强传导 × TT 10MB 内存根治：① 独立世界书升级为 9 条目（6 卷超详尽中文明文硬规则典籍 + 3 条双源自动数据槽），全链路打通六大国态物价/盘查/公会悬赏传导、百年血谱联结与国家/人物双向潜台词入正文；② 新增「先祖因果博弈」玩法，血谱页支持先祖篡改警报卡（护守纹章·稳住羁绊 / 追溯先祖·重塑旧约 / 推进侵蚀观测 / 接受新史定格）、逐代「改写此代先祖」触发四重蝴蝶效应与导演演练开关；③ 打通主 MVU 统一隔离账本 <code>stat_data.事件.虚海纪年</code> 实时同频与「一键彻底清理」同步清空 <code>IndexedDB</code>（<code>aether_chronicle_idb_v1</code>）+ <code>localStorage</code> + 主 MVU 0 残留；④ 顶栏「规则」面板升级为六大国态实时传导 + 主 MVU 账本预览 + 6 卷硬规则速查 + 3 槽动态文本全文透视。</div>
@@ -16971,6 +18212,11 @@ const AETHER_UI_MODULE = (() => {
           const activeAdvs = (w.temporalAdversaries || []).filter(a => a && a.status === "active");
           const activeConsp = (w.polityConspiracies || []).filter(c => c && c.status !== "resolved");
           const tamperNow = w.ancestorTamper && w.ancestorTamper.status === "active" ? w.ancestorTamper : null;
+          const singNow = w.activeSingularity && w.activeSingularity.status === "active" ? w.activeSingularity : null;
+          const singHistRules = Array.isArray(w.singularityHistory) ? w.singularityHistory.slice(-6).reverse() : [];
+          const singGateRules = typeof E.evaluateSingularityAutoTrigger === "function"
+            ? E.evaluateSingularityAutoTrigger(w, { yieldState: yieldNow, initialized: w.archiveInitialized })
+            : null;
           const focusPreview = typeof E.pickAutonomousPolityFocus === "function" ? E.pickAutonomousPolityFocus(w, { maxPairs: 2 }) : { pairs: [] };
           const pairStr = (focusPreview.pairs || []).map(p => `${p.fromName} ↔ ${p.toName}`).join("；") || "待轮转";
           const liveBundle = E.compileWorldbookPromptBundle(w, { ecosystemYield: yieldNow, currentLocation: w.currentLocation });
@@ -16978,7 +18224,7 @@ const AETHER_UI_MODULE = (() => {
             ? E.buildMvuChroniclePayload(w, { currentLocation: w.currentLocation, ecosystemYield: yieldNow, recentStat: ui.recentStat })
             : null;
           return ["规则典籍与实时机制透视", `<div class="stack">
-            <div class="focus-bar"><b>全部 6 卷核心硬规则已明文化写入独立世界书（共 9 条目）！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，顶部直接就是 6 卷纯中文明文硬规则典籍（可读可改，脚本绝不覆盖）；底下 3 条为自动读档数据槽，可在下方实时核验国态传导、主 MVU 账本与发给 AI 的完整动态原文。</div>
+            <div class="focus-bar"><b>全部 6 卷核心硬规则 + 高贵双模纯 EJS 核心已写入独立世界书（共 9 条目）！</b>打开酒馆「世界书 → 【虚海纪年仪】动态现世书」，顶部为 6 卷中文明文硬规则典籍（可读可改，脚本永不覆盖）；底下 3 条自动数据槽支持双模运行（挂脚本读实时态，脱脚本直读原卡 <code>stat_data</code> 独立自驱）。</div>
             ${heading("当前所在国六大国态环境传导实时状态","crown","","h3")}
             ${resPol && macroState ? `<div class="mvu-card" style="border-left-color:var(--jade)">
               <div class="mvu-grid">
@@ -16989,6 +18235,19 @@ const AETHER_UI_MODULE = (() => {
               </div>
               <small style="color:var(--ink)"><b>街景传导语：</b>${esc(macroState.sceneBrief || "市井秩序平稳，商队与旅人往来如常。")}</small>
             </div>` : `<div class="inset">当前尚未定位所在国家（随 MVU 地点同步后自动判定六大国态并实时传导物价、盘查与街景）。</div>`}
+            ${heading("主动世界线特异点状态与反同质化记录","stars","","h3")}
+            <div class="mvu-card" style="border-left-color:#4a6fa5">
+              ${singNow ? `<div class="mvu-grid">
+                <span>活跃特异点：<b>${esc(singNow.title || "未命名异象")}</b></span>
+                <span>母题与阶段：<b>${esc(singNow.motifLabel || singNow.motifShort || singNow.motif)} · 阶段 ${singNow.stage || 1}/3（渗漏 ${singNow.seepage ?? 0}%）</b></span>
+                <span>锚点来源：<b>${esc(singNow.sourceLabel || singNow.sourceType)} · ${esc(singNow.anchorName || "未知")}</b></span>
+                <span>关联星图分岔：<b>${singNow.linkedBranchId ? "已自动挂接闪烁分支" : "阶段 2 自动挂接"}</b></span>
+              </div>` : `<div class="mvu-grid">
+                <span>当前状态：<b>空闲待命（并发上限 1 条）</b></span>
+                <span>触发冷却与雷达：<b>${esc(singGateRules?.cooldownRemainingDays > 0 ? `冷却剩余 ${singGateRules.cooldownRemainingDays} 游戏日（或 ${singGateRules.syncsSinceResolved || 0}/10 轮解禁）` : (singGateRules?.reason || "冷却已解禁，四轨保底待命"))}</b></span>
+              </div>`}
+              <small style="color:var(--soft)"><b>最近反同质化去重记录（近 6 条）：</b>${singHistRules.length ? singHistRules.map(h => `${esc(E.SINGULARITY_SOURCES?.[h.sourceType]?.shortLabel || h.sourceType)}/${esc(E.SINGULARITY_MOTIFS?.[h.motif]?.shortLabel || h.motif)}(${esc(h.anchorName || "")})`).join(" ； ") : "暂无记录（首次破冰保底已就绪）"}</small>
+            </div>
             ${heading("实时运转透视（告别黑箱）","eye","","h3")}
             <div class="mvu-card" style="border-left-color:var(--gold)">
               <div class="mvu-grid">
@@ -16997,17 +18256,17 @@ const AETHER_UI_MODULE = (() => {
                 <span>下轮焦点势力：<b>${esc(pairStr)}</b></span>
                 <span>当前所在国声望：<b>${resPol ? `${esc(resPol.name)} · ${esc(resPol.playerStanding || "中立旅人")} (${rep > 0 ? "+" + rep : rep})` : "未定位"}</b></span>
                 <span>下一声望阶位：<b>${esc(nextTier)}</b></span>
-                <span>活跃负载总览：<b>时空 ${activeAdvs.length}/2 · 偏离 ${w.divergencePct || 0}% · 暗战 ${activeConsp.length} · 先祖危机 ${tamperNow ? `阶段${tamperNow.stage || 1}(${tamperNow.erosion || 0}%)` : "无"}</b></span>
+                <span>活跃负载总览：<b>时空 ${activeAdvs.length}/2 · 偏离 ${w.divergencePct || 0}% · 暗战 ${activeConsp.length} · 先祖危机 ${tamperNow ? `阶段${tamperNow.stage || 1}(${tamperNow.erosion || 0}%)` : "无"} · 特异点 ${singNow ? `阶段${singNow.stage || 1}(${singNow.seepage || 0}%)` : "空闲"}</b></span>
               </div>
             </div>
             ${heading("主 MVU 统一账本（事件.虚海纪年）实时预览","stars","","h3")}
-            <details class="advanced"><summary><span>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）</span>${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务，严格 0 写入 stat_data）")}</div></details>
+            <details class="advanced"><summary><span>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）</span>${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务/世界线特异点，严格 0 写入 stat_data）")}</div></details>
             ${heading("本轮实际发给 AI 的 3 条动态数据槽全文预览（0 黑箱）","scroll","","h3")}
             <details class="advanced"><summary><span>查看自动数据槽 1 · 现世概况与法则（${(liveBundle.overview || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.overview || "（当前为空，0 Token）")}</div></details>
             <details class="advanced"><summary><span>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃叙事负载，严格 0 Token 休眠）")}</div></details>
             <details class="advanced"><summary><span>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃变量写入负载，严格 0 Token 休眠）")}</div></details>
-            ${heading("6 卷明文硬规则典籍速查目录（独立世界书 uid 0–5）","book","","h3")}
-            <div class="inset">1. <b>[卷一·总则]优先级、生态礼让与四条绝对红线</b>（蓝灯常驻）：确立 P0 原卡法则与正文事实 &gt; P1 生态礼让与防全知 &gt; P2 宏观传导与结算的硬排序，以及防全知剧透、禁越阶空口发奖、禁越界改写原卡/群像/任务节点、纯正西幻文风 4 条绝对红线。\n2. <b>[卷二·环境]六大国态对当前正文的强制传导硬规</b>（绿灯按需）：和平稳态 / 改制新生 / 贸易禁运 / 边境摩擦 / 全面交战 / 战区戒严 6 态下，物价浮动、城防盘查、传送阵限制、公会悬赏与流亡者/难民/使节/伤兵的强制落地细则。\n3. <b>[卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表</b>（绿灯按需）：声望单楼硬上限（常规 ±3~8 / 重大 ±15~25）、6 阶机械特权与 7 日协防 / 14 日游说冷却、暗战 潜伏→发酵→引爆 四路线后果、生命层级 1~7 × 品质硬映射表。\n4. <b>[卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规</b>（绿灯按需）：先祖篡改 3 阶段（1 细微失真禁失忆 → 2 立场撕扯拆开现世本心与家族压力 → 3 护守反噬/逆改新史/侵蚀定格），主角改写先祖四重因果连锁，及同场人物/国家台面 vs 潜台词防读心演出规则。\n5. <b>[卷五·时空]时空来客四态、历史偏离度四档与裂隙硬规</b>（绿灯按需）：2 席并发上限、4 态递进与隔空瓦解、历史偏离度 0–20% / 20–50% / 50–80% / 80%+ 现世梯度差异、裂隙 1~4 阶魔导排异与 3 日采集冷却、次元战线单轨 ±20 上限。\n6. <b>[卷六·美化]六大专属标签硬触发矩阵</b>（<code>depth:1</code> 蓝灯常驻）：每楼 ≤2 条、禁放代码块与折叠块，配合 6 套暖羊皮纸酒馆原生正则渲染：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄</div>
+            ${heading("6 卷明文硬规则典籍与 7 大专属标签速查目录（独立世界书 uid 0–5）","book","","h3")}
+            <div class="inset">1. <b>[卷一·总则]优先级、生态礼让与四条绝对红线</b>（蓝灯常驻）：确立 P0 原卡法则与正文事实 &gt; P1 生态礼让与防全知 &gt; P2 宏观传导与结算的硬排序，以及防全知剧透、禁越阶空口发奖、禁越界改写原卡/群像/任务节点、纯正西幻文风 4 条绝对红线。\n2. <b>[卷二·环境]六大国态对当前正文的强制传导硬规</b>（绿灯按需）：和平稳态 / 改制新生 / 贸易禁运 / 边境摩擦 / 全面交战 / 战区戒严 6 态下，物价浮动、城防盘查、传送阵限制、公会悬赏与流亡者/难民/使节/伤兵的强制落地细则。\n3. <b>[卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表</b>（绿灯按需）：声望单楼硬上限（常规 ±3~8 / 重大 ±15~25）、6 阶机械特权与 7 日协防 / 14 日游说冷却、暗战 潜伏→发酵→引爆 四路线后果、生命层级 1~7 × 品质硬映射表。\n4. <b>[卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规</b>（绿灯按需）：先祖篡改 3 阶段（1 细微失真禁失忆 → 2 立场撕扯拆开现世本心与家族压力 → 3 护守反噬/逆改新史/侵蚀定格），主角改写先祖四重因果连锁，及同场人物/国家台面 vs 潜台词防读心演出规则。\n5. <b>[卷五·时空]时空来客四态、历史偏离度四档、裂隙与世界线特异点硬规</b>（绿灯按需）：时空 2 席并发与 4 态递进、偏离度 4 档梯度、裂隙 1~4 阶排异与 3 日采集冷却、战线 ±20 上限；并含主动世界线特异点（7 日/10 轮冷却 + 首次破冰与 4 日递增保底 + 三源六母题反同质化 + 三阶段四结局）。\n6. <b>[卷六·美化]七大专属标签硬触发矩阵</b>（<code>depth:1</code> 蓝灯常驻）：每楼 ≤2 条、禁放代码块与折叠块，配合 7 套暖羊皮纸酒馆原生正则渲染：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄\n   • <code>&lt;ac_singularity&gt;</code> 世界线特异点 · 星界分岔录</div>
           </div>`];
         }
         case "sync-logs": {
@@ -18790,6 +20049,42 @@ const AETHER_UI_MODULE = (() => {
           const res = E.resolveAncestorCausality(w, "solidify");
           if (!res || res.ok === false) return toast(res?.reason || "当前没有活跃的先祖因果危机。");
           return saveChange(res.summary || "新史已定格载入编年，现世亲历的羁绊本心仍获保留。");
+        }
+        case "singularity-trigger": {
+          if (typeof E.triggerWorldlineSingularity !== "function") return toast("世界线特异点引擎暂未就绪。");
+          const srcArg = id && id !== "auto" ? id : undefined;
+          const res = E.triggerWorldlineSingularity(w, { sourceType: srcArg, force: true });
+          if (!res) return toast("未能结晶世界线特异点（可能已有活跃特异点，请先处置）。");
+          ui.tab = "rift";
+          ui.riftSub = "branches";
+          saveChange(`世界线特异点已结晶：「${res.title || "星界分岔"}」（${res.motifLabel || res.motifShort || "异象"} · 锚点：${res.anchorName || "当前城邦"}）`);
+          const mainEl = q("main");
+          if (mainEl) {
+            if (typeof mainEl.scrollTo === "function") mainEl.scrollTo(0, 0);
+            else mainEl.scrollTop = 0;
+          }
+          return;
+        }
+        case "singularity-advance":
+        case "singularity-shatter":
+        case "singularity-absorb":
+        case "singularity-extend": {
+          if (typeof E.resolveWorldlineSingularity !== "function") return toast("世界线特异点引擎暂未就绪。");
+          const actKey = String(action || "").replace("singularity-", "");
+          const prevSing = w.activeSingularity ? { ...w.activeSingularity } : null;
+          const res = E.resolveWorldlineSingularity(w, actKey);
+          if (!res || res.ok === false) return toast(res?.reason || "当前没有活跃的世界线特异点。");
+          if (res.branch?.id) ui.branch = res.branch.id;
+          else if (res.linkedBranch?.id) ui.branch = res.linkedBranch.id;
+          const fallbackDrafts = {
+            advance: `我循着「${prevSing?.anchorName || "此地"}」周围残留的星界微澜展开实地查证，细心核对起「${prevSing?.title || "异常星象"}」在现世留下的蛛丝马迹。`,
+            shatter: `我以现世确凿实证与沉稳意志直面「${prevSing?.title || "星界重影"}」，当场击碎围绕「${prevSing?.anchorName || "此地"}」蔓延的异常渗漏，稳住正史秩序。`,
+            absorb: `我趁旁人尚未察觉「${prevSing?.title || "异界微光"}」的真正去向，顺势循着「${prevSing?.anchorName || "此地"}」的线索抢先截胡吸纳这份分岔遗泽。`,
+            extend: `我没有急于抹除围绕「${prevSing?.anchorName || "此地"}」浮现的「${prevSing?.title || "星界分岔"}」，而是以法环星盘将其轨迹完整记录下来，收编入常驻观测星图。`
+          };
+          const draft = res.draftText || fallbackDrafts[actKey] || "";
+          const filled = Boolean(draft && bridge.fillChatInput?.(draft));
+          return saveChange((res.summary || "已完成世界线特异点互动。") + (filled ? " · 自然正文草稿已填入输入框（可修改后发送）。" : ""));
         }
         case "jump-genealogy":
           ui.genCharId = id || "player";
