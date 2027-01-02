@@ -1669,7 +1669,7 @@ const AETHER_ENGINE_MODULE = (() => {
         const ownerName = cid === "player" ? "主角" : (world.characters?.[cid]?.name || cid);
         const links = getHouseTreeLinks(world, cid).slice(0, 3).map(l => `${l.typeLabel}:${l.targetHouseName}(${l.label})`).join("、");
         const lastGen = Array.isArray(g.generations) ? g.generations.slice(-2) : [];
-        pgLines.push(`- [${ownerName}·${g.houseName}] 跨度${g.spanYears || 350}年（肇始${g.foundedYearLabel || "复兴中叶"}·祖地${g.ancestralSeat || "未详"}）${g.motto ? "｜家训:" + g.motto : ""}${links ? "｜跨族血脉联动:" + links : ""}`);
+        pgLines.push(`- [${ownerName}·${g.houseName}] 跨度${g.spanYears || 350}年（始于${g.foundedYearLabel || "复兴中叶"}·祖地${g.ancestralSeat || "未详"}）${g.motto ? "｜家训:" + g.motto : ""}${links ? "｜跨族血脉联动:" + links : ""}`);
         if (g.overview) pgLines.push(`  兴衰脉络：${g.overview.slice(0, deep ? 150 : 88)}`);
         if (cid === "player" && lastGen.length) pgLines.push(`  近两代衔接：${lastGen.map(x => `${x.eraLabel || `第${x.gen}代`} ${x.patriarch}（${x.title || x.phase || ""}）`).join(" → ")}`);
         if (Array.isArray(g.heirlooms) && g.heirlooms[0]) pgLines.push(`  传世信物：${g.heirlooms[0].name}（${String(g.heirlooms[0].origin || "").slice(0, 44)}）`);
@@ -3824,7 +3824,9 @@ const AETHER_ENGINE_MODULE = (() => {
       const fCl = formatAdversaryCharacterLayer(firstTask);
       const fMode = TEMPORAL_MODES[firstTask.presenceMode]?.label || "隔空回响";
       const fStance = TEMPORAL_STANCES[firstTask.stance]?.label || "敌对";
-      protocolHints.push(`- 跨世异客或信物回响：<ac_echo>${fMode}｜${fStance}｜${fCl.name}｜${firstTask.targetCityName || "边境"}｜${clipClean(fCl.observableAnomaly, 36)}｜暗中追查信物 / 借现世势力试探</ac_echo>`);
+      const isManifested = firstTask.presenceMode === "manifest" || firstTask.encounterStage === "engaged";
+      const echoSceneHint = isManifested ? fCl.observableAnomaly : fCl.rumorHook;
+      protocolHints.push(`- 跨世异客或信物回响：<ac_echo>${fMode}｜${fStance}｜${fCl.name}｜${firstTask.targetCityName || "边境"}｜${clipClean(echoSceneHint, 42)}｜暗中追查信物 / 借现世势力试探</ac_echo>`);
     }
     if ((pendingEcho || hasPolityCue || hasLivingConduction) && !quietRumor) {
       const envPol = pendingEcho?.polityName || residentPol?.name || "所在政权";
@@ -3840,8 +3842,8 @@ const AETHER_ENGINE_MODULE = (() => {
     }
     if (hasParadox || activeTamper || ancestorRipple || hasRippleCue) {
       const ripNode = ancestorRipple?.node || (activeTamper ? `${activeTamper.houseName}·${activeTamper.generationLabel}` : "历史节点");
-      const ripShift = ancestorRipple?.shift || (activeTamper ? `${activeTamper.stageLabel}（侵蚀${activeTamper.erosion}%）` : clipClean(scrubInWorldMeta(paradox?.effect) || "旧档出现差异", 32));
-      const ripDetail = clipClean(ancestorRipple?.detail || activeTamper?.inWorldOmen || "周边旧档与传世信物细节浮现细微偏差", 42);
+      const ripShift = ancestorRipple?.shift || (activeTamper ? `${activeTamper.stageLabel}（侵蚀${activeTamper.erosion}%）` : clipClean(scrubInWorldMeta(paradox?.effect) || "旧档出现差异", 36));
+      const ripDetail = clipClean(ancestorRipple?.detail || activeTamper?.inWorldOmen || "周边旧档与传世信物细节浮现细微偏差", 56);
       protocolHints.push(`- 史册涟漪对照：<ac_ripple>${ripNode}｜${ripShift}｜${ripDetail}</ac_ripple>`);
     }
     protocolHints.push("- 声望晋阶、结案奖励、揭穿暗战或封隙授勋达成时：<ac_award>来源类型｜成就或声望阶位｜获得的具体奖励、遗物或特权明细</ac_award>");
@@ -4012,7 +4014,7 @@ const AETHER_ENGINE_MODULE = (() => {
           curPol && c.allegianceNote ? `立场：${c.allegianceNote}` : ""
         ].filter(Boolean).join("｜");
         const houseLine = house
-          ? `家族谱系：${house.houseName}（肇始${house.foundedYearLabel || "旧纪元"}，祖地${house.ancestralSeat || "待考"}）——${clipClean(house.overview, 110)}`
+          ? `家族谱系：${house.houseName}（始于${house.foundedYearLabel || "旧纪元"}，祖地${house.ancestralSeat || "待考"}）——${clipClean(house.overview, 110)}`
           : "";
         const heirloomLine = house?.heirlooms?.length
           ? `传世信物：${house.heirlooms.slice(0, 2).map(h => `${h.name}（${clipClean(h.origin, 38)}）`).join("；")}`
@@ -7266,7 +7268,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const genTarget = spanYears >= 800 ? "6-7" : spanYears >= 450 ? "6-8" : "5-6";
     const otherHousesSummary = Object.entries(allExisting)
       .filter(([k]) => k !== charId)
-      .map(([k, h]) => `${k}=${h.houseName}(${h.race}/${h.spanYears}年/肇始${h.foundedYearLabel})`)
+      .map(([k, h]) => `${k}=${h.houseName}(${h.race}/${h.spanYears}年/始于${h.foundedYearLabel})`)
       .join(" | ");
     const confirmedKinIds = new Set(
       (world.lineageEdges || [])
@@ -9628,7 +9630,9 @@ const AETHER_ENGINE_MODULE = (() => {
         polityRepChange = { polityId: targetPol.id, polityName: targetPol.name, delta: signedRep, newRep: targetPol.playerRep, standing: targetPol.playerStanding };
       }
 
-      const rippleEffect = `${house.houseName}传世纹章与旧档已按第${genIdx}代新史改写（${clipClean(newChoice, 50)}），周边人物与${targetPol?.name || "当地"}礼遇随之微调。`;
+      const rippleShiftSummary = clipClean(payload.newTitle ? `${clipClean(String(payload.newTitle), 14)}·${newChoice}` : newChoice, 38);
+      const rippleDetail = `${house.houseName}传世纹章纹样与${targetPol?.name || "当地"}港务旧碑出现细微更动，旁人口风与礼遇随之微转。`;
+      const rippleEffect = `${rippleDetail}（源起第${genIdx}代先祖新抉择）`;
       const ripple = {
         id: uid("rip"),
         title: `先祖改写涟漪 · ${house.houseName}`,
@@ -9641,12 +9645,12 @@ const AETHER_ENGINE_MODULE = (() => {
       };
       world.ripples ||= [];
       world.ripples.push(ripple);
-      const rippleTag = `<ac_ripple>${house.houseName}第${genIdx}代｜${clipClean(newChoice, 32)}｜${clipClean(rippleEffect, 46)}</ac_ripple>`;
+      const rippleTag = `<ac_ripple>${house.houseName}第${genIdx}代｜${rippleShiftSummary}｜${rippleDetail}</ac_ripple>`;
       world.lastAncestorRipple = {
         id: ripple.id,
         node: `${house.houseName} · 第${genIdx}代`,
-        shift: clipClean(newChoice, 60),
-        detail: rippleEffect,
+        shift: rippleShiftSummary,
+        detail: rippleDetail,
         tag: rippleTag,
         consumed: false,
         createdAt: Date.now()

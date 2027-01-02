@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const dir = import.meta.dirname;
-const VERSION = "7.0.0";
+const VERSION = "7.0.1";
 const TAG = `v${VERSION}`;
 const REPO = "oju706/aether-chronicle";
 
@@ -86,7 +86,7 @@ fs.writeFileSync(path.join(dir, "version.json"), JSON.stringify({
   version: VERSION,
   tag: TAG,
   releasedAt: new Date().toISOString().slice(0, 10),
-  notes: `${TAG} · 全面升级为 9 条目独立联动世界书（6 卷核心级硬严谨西幻规则典籍 + 3 条双源自动数据槽），上线六大国态对正文强制传导、先祖因果博弈与改写祖先四重因果连锁、统一主 MVU 账本（事件.虚海纪年），完整保留 IndexedDB 零占 TT 10MB localStorage 架构并实现全库 0 古风词净化。`,
+  notes: `${TAG} · 基于真机试玩与全链路引擎模拟的 4 项精细打磨：1) 非降临态 <ac_echo> 严格使用地方风声与异象（防提前泄露战斗态细节），且 <ac_ripple> 2/3 段去重分化；2) 彻底清理隐蔽微古风词（全量西幻词净化）；3) 390×844 窄屏移动端优化（折叠条单列换行、血谱底部单栏堆叠、触发先祖危机自动平滑回顶）；4) 收紧单聊 localStorage 副本上限至 ≤150KB，其余全走 IndexedDB。`,
   scriptUrl: `https://gcore.jsdelivr.net/gh/${REPO}@${TAG}/dist/aether-chronicle.js`,
   downloadUrl: `https://raw.githubusercontent.com/${REPO}/main/${encodeURIComponent(offlineFileName)}`
 }, null, 2), "utf8");

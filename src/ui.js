@@ -1,4 +1,4 @@
-// src/ui.js · 虚海纪年仪 v7.0.0
+// src/ui.js · 虚海纪年仪 v7.0.1
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -549,6 +549,9 @@ const AETHER_UI_MODULE = (() => {
       .pair .rubric { margin-bottom:3px } .record .row { flex-wrap:wrap; gap:3px }
       .welcome .toolbar { flex-direction:column; align-items:stretch } .welcome .toolbar .btn { min-height:48px }
       .drawer .toolbar .btn { font-size:14px }
+      details.advanced>summary { display:flex; align-items:center; gap:8px; min-height:44px; padding-block:8px; font-size:14px; line-height:1.5; white-space:normal }
+      details.advanced>summary>span { flex:1; min-width:0; white-space:normal; word-break:break-word }
+      .gen-extras { grid-template-columns:1fr }
     }
     @media (max-width:365px) { .bar .btn .sigil,.bar .edition.live { display:none } .bar .brand b { font-size:16px } .bar .btn { padding-inline:3px } .folio { padding:15px } .rail button { font-size:12px } }
     @media (max-height:510px) { .rail { gap:0 } .rail button { min-height:52px; gap:2px } .rail .sigil { width:20px; height:20px } .drawer { max-height:100% } }
@@ -854,9 +857,9 @@ const AETHER_UI_MODULE = (() => {
         return true;
       } catch (_) { return false; }
     }
-    // 严格保护 TT 10MB localStorage 配额：热更新代码、楼层快照环与多聊归档全部迁入 IndexedDB，localStorage 只留最近 2 聊瘦身副本！
-    const MAX_LS_CHATS = 2;
-    const MAX_LS_CHAT_CHARS = 90000; // 单聊 localStorage 上限 ~180KB (UTF-16)，超限自动仅存 IndexedDB
+    // 严格保护 TT 10MB localStorage 配额：热更新代码、楼层快照环与多聊归档全部迁入 IndexedDB，localStorage 仅留当前 1 聊瘦身副本（硬封顶 ≤150KB）！
+    const MAX_LS_CHATS = 1;
+    const MAX_LS_CHAT_CHARS = 75000; // 单聊 localStorage 硬上限 ≤150KB (UTF-16)，超限自动仅存 IndexedDB
     function trimLocalStorageChats(keepChatId) {
       try {
         const st = win.localStorage;
@@ -883,11 +886,10 @@ const AETHER_UI_MODULE = (() => {
           }
         }
         if (chatKeys.length > MAX_LS_CHATS) {
-          chatKeys.sort((a, b) => b.ts - a.ts);
           const keepKey = E.STORAGE_PREFIX + keepChatId;
-          let kept = 0;
-          for (const item of chatKeys) {
-            if (item.key === keepKey || kept < MAX_LS_CHATS) { kept++; continue; }
+          chatKeys.sort((a, b) => (b.key === keepKey ? 1 : 0) - (a.key === keepKey ? 1 : 0) || (b.ts - a.ts));
+          for (let idx = MAX_LS_CHATS; idx < chatKeys.length; idx++) {
+            const item = chatKeys[idx];
             const raw = st.getItem(item.key);
             if (raw) idbSet(item.key, raw).catch(() => {});
             st.removeItem(item.key);
@@ -981,15 +983,23 @@ const AETHER_UI_MODULE = (() => {
       if (!w || !w.chatId) return;
       const compact = typeof E.compactWorldForStorage === "function" ? E.compactWorldForStorage(w) : w;
       const json = JSON.stringify(compact);
-      idbSet(E.STORAGE_PREFIX + w.chatId, json).catch(() => {});
+      const key = E.STORAGE_PREFIX + w.chatId;
+      const idbPromise = idbSet(key, json).catch(() => false);
       trimLocalStorageChats(w.chatId);
-      if (json.length <= MAX_LS_CHAT_CHARS) {
-        try { win.localStorage.setItem(E.STORAGE_PREFIX + w.chatId, json); }
+      if (json.length <= MAX_LS_CHAT_CHARS || !win.indexedDB) {
+        try { win.localStorage.setItem(key, json); }
         catch (_) {
-          try { win.localStorage.removeItem(E.STORAGE_PREFIX + w.chatId); } catch (__) {}
+          try { win.localStorage.removeItem(key); } catch (__) {}
         }
+        trimLocalStorageChats(w.chatId);
       } else {
-        try { win.localStorage.removeItem(E.STORAGE_PREFIX + w.chatId); } catch (_) {}
+        idbPromise.then(ok => {
+          if (ok) {
+            try { win.localStorage.removeItem(key); } catch (_) {}
+          } else {
+            try { win.localStorage.setItem(key, json); } catch (_) {}
+          }
+        });
       }
     }
     // 启动即自动释放旧版残留的 localStorage 臃肿缓存（立省 3~7MB！）
@@ -1011,7 +1021,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "7.0.0";
+    const CURRENT_VERSION = "7.0.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -2574,7 +2584,7 @@ const AETHER_UI_MODULE = (() => {
           <div class="gen-banner">
             <div class="row">
               <div>
-                <span class="rubric">${esc(genOwner.id === "player" ? "主角氏族家旗" : `${genOwner.name} 所属氏族家旗`)} · 跨度 ${esc(activeHouse.spanYears)} 年 · 肇始于 ${esc(activeHouse.foundedYearLabel)}</span>
+                <span class="rubric">${esc(genOwner.id === "player" ? "主角氏族家旗" : `${genOwner.name} 所属氏族家旗`)} · 跨度 ${esc(activeHouse.spanYears)} 年 · 始于 ${esc(activeHouse.foundedYearLabel)}</span>
                 <h3>${esc(activeHouse.houseName)}</h3>
               </div>
               ${act("cue-house","让下幕提及家史","echo",genOwner.id,"link")}
@@ -2624,7 +2634,7 @@ const AETHER_UI_MODULE = (() => {
               </article>`;
             }).join("")}
           </div>
-          ${(activeHouse.heirlooms?.length || activeHouse.familySecret) ? `<div class="two" style="margin-bottom:14px">
+          ${(activeHouse.heirlooms?.length || activeHouse.familySecret) ? `<div class="two gen-extras" style="margin-bottom:14px">
             ${activeHouse.heirlooms?.length ? `<div class="inset"><b>传世信物 / 秘典</b>\n${activeHouse.heirlooms.map(h => `• ${h.name}：${h.origin}`).join("\n")}</div>` : ""}
             ${activeHouse.familySecret ? `<div class="dip-secret"><b>跨越百年的家族隐秘：</b>${esc(activeHouse.familySecret)}</div>` : ""}
           </div>` : ""}
@@ -3294,6 +3304,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v7.0.1</b> · 真机 390×844 试玩精修与防剧透收口：① 非降临态 <code>&lt;ac_echo&gt;</code> 骨架严格改用地方风声防阶段 1 泄密，<code>&lt;ac_ripple&gt;</code> 去除第 2/3 段文本重复；② 修复窄屏下「规则」抽屉 MVU 折叠条挤压折行与血谱页底部双栏过窄问题，点击「模拟先祖篡改危机」自动平滑回顶展示警报卡；③ 进一步收紧 <code>localStorage</code> 热副本至单聊 ≤150KB（其余全走 <code>IndexedDB</code>）；④ 清扫原典隐蔽微古风词，保持 100% 纯正西幻奥术文风。</div>
             <div><b>v7.0.0</b> · 6 卷核心级明文硬规则典籍 × 先祖因果博弈 × 主 MVU 统一账本 × 六大国态强传导 × TT 10MB 内存根治：① 独立世界书升级为 9 条目（6 卷超详尽中文明文硬规则典籍 + 3 条双源自动数据槽），全链路打通六大国态物价/盘查/公会悬赏传导、百年血谱联结与国家/人物双向潜台词入正文；② 新增「先祖因果博弈」玩法，血谱页支持先祖篡改警报卡（护守纹章·稳住羁绊 / 追溯先祖·重塑旧约 / 推进侵蚀观测 / 接受新史定格）、逐代「改写此代先祖」触发四重蝴蝶效应与导演演练开关；③ 打通主 MVU 统一隔离账本 <code>stat_data.事件.虚海纪年</code> 实时同频与「一键彻底清理」同步清空 <code>IndexedDB</code>（<code>aether_chronicle_idb_v1</code>）+ <code>localStorage</code> + 主 MVU 0 残留；④ 顶栏「规则」面板升级为六大国态实时传导 + 主 MVU 账本预览 + 6 卷硬规则速查 + 3 槽动态文本全文透视。</div>
             <div><b>v6.3.0</b> · 彻底解决 TT 10MB localStorage 爆满 + 顶级核心级硬严谨规则重塑：① 热更新 1MB+ 代码缓存与楼层快照环全部迁入大容量 <code>IndexedDB</code>（启动自动释放旧版残留，<code>localStorage</code> 占用直降 95%+ 至 &lt;150KB）；② 存档与楼层镜像新增 <code>compactWorldForStorage()</code> 剥离静态冗余，楼层镜像默认收敛至 6 层，旧聊自动转存 IndexedDB；③ 独立世界书 4 条明文规则升级为 P0/P1/P2 硬分级、硬数值上限、生命层级×品质硬映射表与三阶段状态机协议。</div>
             <div><b>v6.2.0</b> · MVU 历法军事演化 + 手机顶栏适配 + 正则高命中升级：① 诸国军事与外交升级为「MVU 历法智能驱动（和平每 1 天 / 战时每半天）+ 时空穿越防炸重锚（Epoch Re-anchor）」，支持多时代桶往返续接与多日赶路合批推演；② 修复窄屏手机顶栏过宽裁切「关闭」按钮与子标签右溢出的问题；③ 升级 6 套正文美化正则（兼容换行与弹性字段数）并强化世界书标签触发指令，显著提升正则卡片触发率。</div>
@@ -3633,11 +3644,11 @@ const AETHER_UI_MODULE = (() => {
               </div>
             </div>
             ${heading("主 MVU 统一账本（事件.虚海纪年）实时预览","stars","","h3")}
-            <details class="advanced"><summary>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务，严格 0 写入 stat_data）")}</div></details>
+            <details class="advanced"><summary><span>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）</span>${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务，严格 0 写入 stat_data）")}</div></details>
             ${heading("本轮实际发给 AI 的 3 条动态数据槽全文预览（0 黑箱）","scroll","","h3")}
-            <details class="advanced"><summary>查看自动数据槽 1 · 现世概况与法则（${(liveBundle.overview || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.overview || "（当前为空，0 Token）")}</div></details>
-            <details class="advanced"><summary>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃叙事负载，严格 0 Token 休眠）")}</div></details>
-            <details class="advanced"><summary>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃变量写入负载，严格 0 Token 休眠）")}</div></details>
+            <details class="advanced"><summary><span>查看自动数据槽 1 · 现世概况与法则（${(liveBundle.overview || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.overview || "（当前为空，0 Token）")}</div></details>
+            <details class="advanced"><summary><span>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃叙事负载，严格 0 Token 休眠）")}</div></details>
+            <details class="advanced"><summary><span>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃变量写入负载，严格 0 Token 休眠）")}</div></details>
             ${heading("6 卷明文硬规则典籍速查目录（独立世界书 uid 0–5）","book","","h3")}
             <div class="inset">1. <b>[卷一·总则]优先级、生态礼让与四条绝对红线</b>（蓝灯常驻）：确立 P0 原卡法则与正文事实 &gt; P1 生态礼让与防全知 &gt; P2 宏观传导与结算的硬排序，以及防全知剧透、禁越阶空口发奖、禁越界改写原卡/群像/任务节点、纯正西幻文风 4 条绝对红线。\n2. <b>[卷二·环境]六大国态对当前正文的强制传导硬规</b>（绿灯按需）：和平稳态 / 改制新生 / 贸易禁运 / 边境摩擦 / 全面交战 / 战区戒严 6 态下，物价浮动、城防盘查、传送阵限制、公会悬赏与流亡者/难民/使节/伤兵的强制落地细则。\n3. <b>[卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表</b>（绿灯按需）：声望单楼硬上限（常规 ±3~8 / 重大 ±15~25）、6 阶机械特权与 7 日协防 / 14 日游说冷却、暗战 潜伏→发酵→引爆 四路线后果、生命层级 1~7 × 品质硬映射表。\n4. <b>[卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规</b>（绿灯按需）：先祖篡改 3 阶段（1 细微失真禁失忆 → 2 立场撕扯拆开现世本心与家族压力 → 3 护守反噬/逆改新史/侵蚀定格），主角改写先祖四重因果连锁，及同场人物/国家台面 vs 潜台词防读心演出规则。\n5. <b>[卷五·时空]时空来客四态、历史偏离度四档与裂隙硬规</b>（绿灯按需）：2 席并发上限、4 态递进与隔空瓦解、历史偏离度 0–20% / 20–50% / 50–80% / 80%+ 现世梯度差异、裂隙 1~4 阶魔导排异与 3 日采集冷却、次元战线单轨 ±20 上限。\n6. <b>[卷六·美化]六大专属标签硬触发矩阵</b>（<code>depth:1</code> 蓝灯常驻）：每楼 ≤2 条、禁放代码块与折叠块，配合 6 套暖羊皮纸酒馆原生正则渲染：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄</div>
           </div>`];
@@ -5383,7 +5394,13 @@ const AETHER_UI_MODULE = (() => {
           if (!res) return toast("未能触发先祖篡改危机（当前可能已有活跃危机或缺少可牵连人物）。");
           ui.tab = "people";
           ui.peopleSub = "bloodline";
-          return saveChange(`先祖因果干涉警报已触发：「${res.houseName || "涉事氏族"}」出现细微历史失真！`);
+          saveChange(`先祖因果干涉警报已触发：「${res.houseName || "涉事氏族"}」出现细微历史失真！`);
+          const mainEl = q("main");
+          if (mainEl) {
+            if (typeof mainEl.scrollTo === "function") mainEl.scrollTo(0, 0);
+            else mainEl.scrollTop = 0;
+          }
+          return;
         }
         case "ancestor-defend": {
           if (typeof E.resolveAncestorCausality !== "function") return toast("先祖因果引擎暂未就绪。");

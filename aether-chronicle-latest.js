@@ -1,4 +1,4 @@
-// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v7.0.0
+// 【命定之诗】虚海纪年仪 · AETHER CHRONICLE v7.0.1
 // SillyTavern / TavernHelper · 《命定之诗与黄昏之歌》v4.3.4 · 10国原典与分桶世界书 + 诸族百年血谱树 + 国家/角色双视角簿
 // 全自动托管、次元战争与时空因果、双向人物关系、平行 IF / AU 和未来逆流
 
@@ -1041,7 +1041,7 @@ const AETHER_DATA_MODULE = (() => {
     lus.stability = 80;
     lus.color = "#4ade80";
     lus.locations = Array.from(new Set(lus.locations.concat(["联邦首都", "联邦国家", "阿斯塔利亚联邦", "苍银议会厅", "星港"])));
-    lus.namingRule = "原「精灵王庭·卢森提亚」已成前朝历史，现国号为「联邦国家·阿斯塔利亚」，废除世袭王权，由多族裔联邦议会共治。";
+    lus.namingRule = "原「精灵王庭·卢森提亚」已成旧纪元历史，现国号为「联邦国家·阿斯塔利亚」，废除世袭王权，由多族裔联邦议会共治。";
     lus.leaders = [
       { name: "希尔薇娅·月枝", title: "联邦首任执剑议长", faction: "多族裔革新议会", characterId: "npc_sylva", note: "亲手签署《联邦宪章》，掌控行政与最高议会协调权" },
       { name: "凯伦·铁鬃", title: "联邦卫戍军总指挥", faction: "联邦卫戍军团", characterId: "npc_kaelen", note: "统领多族裔常备军，是联邦废奴法最坚定的铁壁" },
@@ -1051,7 +1051,7 @@ const AETHER_DATA_MODULE = (() => {
       { faction: "多族裔革新议会", share: 42, color: "#8fcdbb", stance: "执政核心，推动平等宪章与奥术工业" },
       { faction: "联邦卫戍军团", share: 26, color: "#60a5fa", stance: "效忠宪章与边防，力挺废奴与多族裔共治" },
       { faction: "星海商会与观象院", share: 20, color: "#d6b77c", stance: "掌握财政贸易、星港建设与交汇测算" },
-      { faction: "旧精灵王庭遗老", share: 12, color: "#eda096", stance: "由原典 46% 跌至边缘，暗中掣肘并寻机反扑" }
+      { faction: "旧王庭保守派", share: 12, color: "#eda096", stance: "由原典 46% 跌至边缘，暗中掣肘并寻机反扑" }
     ];
     lus.ambientFacets = [
       "街巷流通联邦星盾币与议会公报，巡卫佩戴双叶星环徽章，精灵、人类与兽族自由民同席议政。",
@@ -1247,7 +1247,7 @@ const AETHER_DATA_MODULE = (() => {
         objectiveProfile: "冷静克制、重视契约与平民安危，精通自然剑术与月刃结界；痛恨血统特权与蚀界交易，绝不以无辜者为代价换取胜利。",
         familyHistory: {
           startYear: 488,
-          summary: "出身卢森提亚古老月枝氏族旁支。父辈曾任王庭巡林校尉，因反对守旧长老院闭关与血统清洗遭排挤失势，令希尔薇娅自幼看透王庭腐朽。",
+          summary: "出身卢森提亚古老月枝氏族旁支。父辈曾任王庭巡林骑士长，因反对守旧长老院闭关与血统清洗遭排挤失势，令希尔薇娅自幼看透王庭腐朽。",
           milestones: [
             "复兴468年：生于世界树西麓月枝林邸，随父习得月刃基础剑术。",
             "复兴479年：同宗堂兄莫瓦尔私触蚀界秘典遭逐，月枝氏族内部彻底分裂。",
@@ -1383,7 +1383,7 @@ const AETHER_DATA_MODULE = (() => {
     base.lineageEdges = [
       { id: "e1", fromId: "player", toId: "npc_sylva", kind: "spouse", label: "誓约同盟 / 挚爱", branchId: "main", publicFace: "联邦执剑议长与幕后奠基者", aToB: "将新世界的火种与后背托付给她", bToA: "既视你为毕生挚爱，也暗自担心苍银星庭的登神之路会让你离凡世越来越远", secret: "两人曾在世界树穹顶下立过唯有彼此知晓的星辉私誓", trust: 96, tension: 18 },
       { id: "e2", fromId: "player", toId: "npc_lyra", kind: "mentor", label: "亲传门徒 / 传承", branchId: "main", publicFace: "星庭之主与观象院首席学徒", aToB: "寄望她成为不受血统束缚的新世代领路人", bToA: "敬仰如师如父，私下拼命熬夜钻研星图只想早日替你分忧", secret: "她偷偷保留着你当年在孤儿院门口随手递给她的一枚旧铜星徽", trust: 91, tension: 10 },
-      { id: "e3", fromId: "npc_sylva", toId: "npc_lyra", kind: "heir", label: "义女 / 联邦衣钵", branchId: "main", publicFace: "执剑议长与月枝氏族养女", aToB: "嘴上要求极严，实则已把莱拉当成未来托付联邦的接班人", bToA: "极力想让希尔薇娅骄傲，却偶尔害怕自己混血的身份会给义母招来旧贵族非议", secret: "希尔薇娅私下悄悄压下了三份针对莱拉血统的议会弹劾案，从未告诉她", trust: 88, tension: 24 },
+      { id: "e3", fromId: "npc_sylva", toId: "npc_lyra", kind: "heir", label: "义女 / 联邦继任者", branchId: "main", publicFace: "执剑议长与月枝氏族养女", aToB: "嘴上要求极严，实则已把莱拉当成未来托付联邦的接班人", bToA: "极力想让希尔薇娅骄傲，却偶尔害怕自己混血的身份会给义母招来旧贵族非议", secret: "希尔薇娅私下悄悄压下了三份针对莱拉血统的议会弹劾案，从未告诉她", trust: 88, tension: 24 },
       { id: "e4", fromId: "player", toId: "npc_kaelen", kind: "comrade", label: "生死战友 / 共创联邦", branchId: "main", publicFace: "联邦卫戍总指挥与奠基者", aToB: "最信得过的战阵铁壁", bToA: "甘愿为你赴汤蹈火，但对联邦文官的拖沓议程颇有微词", secret: "他在帝国边关还留有一笔未了的族人血债，一直瞒着没想拖联邦下水", trust: 86, tension: 20 },
       { id: "e5", fromId: "npc_sylva", toId: "npc_morvath", kind: "vendetta", label: "月枝同宗决裂", branchId: "main", publicFace: "联邦议长与头号通缉犯", aToB: "痛恨他勾结蚀界出卖族人，但偶尔仍会想起少年时同在月枝林习剑的旧影", bToA: "既恨她亲手毁掉古老精灵王庭的荣耀，又病态地想向她证明只有绝对力量才能熬过交汇", secret: "复兴490年世界树之夜，希尔薇娅的最后一剑故意偏了半寸，才让重伤的莫瓦尔逃入外海", trust: 6, tension: 95 },
       { id: "e6", fromId: "player", toId: "npc_morvath", kind: "rival", label: "宿敌（败走暗澜）", branchId: "main", publicFace: "联邦缔造者与蚀界密谋者", aToB: "高度警惕他在外海暗澜群岛卷土重来", bToA: "视你为毁掉自己千年谋划的最大变数，暗中收集关于苍银星庭的一切情报", secret: "他手握半块能提前诱发南部蚀界共鸣的古残片", trust: 5, tension: 92 },
@@ -1437,7 +1437,7 @@ const AETHER_DATA_MODULE = (() => {
         ancestralSeat: "卢森提亚·世界树西麓银月林庭",
         motto: "银枝虽折，月影长照众生",
         crestDesc: "霜白底纹上绘一柄缠绕新月嫩枝的细剑，枝梢垂落七枚星露",
-        overview: "跨越八百载六代长生世系的卢森提亚古剑贵族。自二次位面交汇前便拱卫世界树外环，中世因蚀界禁术之争与同宗暗澜一脉决裂，又曾有游学支脉下嫁西境人类星陨氏族而播下同源血统；至复兴488年由希尔薇娅执剑破旧立新。",
+        overview: "跨越八百载六代长生世系的卢森提亚古剑贵族。自二次位面交汇前便拱卫世界树外环，中世因蚀界禁术之争与同宗暗澜一脉决裂，又曾有游学支脉联姻西境人类星陨氏族而播下同源血统；至复兴488年由希尔薇娅执剑破旧立新。",
         heirlooms: [
           { name: "霜月细剑「星折」", origin: "第1代林庭剑圣以世界树枯枝与星银锻成，遇蚀界雾气剑脊会泛起冷青微光。" }
         ],
@@ -1450,7 +1450,7 @@ const AETHER_DATA_MODULE = (() => {
           { gen: 1, eraLabel: "第 1 代 · 林庭始祖", phase: "肇兴", patriarch: "奥瑞利安·月枝", spouse: "塞莱丝特（观星祭司）", title: "世界树西麓守林剑圣", lifespan: "复兴前 340 – 复兴前 82 年", deed: "在第二次位面交汇前夕建立银月林庭剑卫，率精灵游侠抵御南部亡灵渗透，奠定月枝氏族在王庭的军政清望。", branches: ["林庭祭司旁支：专司世界树花期与星象记录"] },
           { gen: 2, eraLabel: "第 2 代 · 蚀界裂宗", phase: "裂变", patriarch: "西尔瓦努斯·月枝", spouse: "莉兰妮（银叶贵族）", title: "王庭护法剑主", lifespan: "复兴前 195 – 复兴 68 年", deed: "二次交汇惨烈收尾后，胞弟一脉主张借蚀界之力复兴王庭，西尔瓦努斯忍痛挥剑逐其出海，埋下数百年同宗血仇。", branches: ["逐出支脉（暗澜前身）：率残部退往暗澜群岛，渐与蚀界共鸣"] },
           { gen: 3, eraLabel: "第 3 代 · 银月鼎盛", phase: "鼎盛", patriarch: "艾拉瑞亚·月枝", spouse: "范德林（奥术建筑师）", title: "王庭首席女议官", lifespan: "复兴 24 – 复兴 260 年", deed: "主持重修银帆港与世界树外环结界，推动精灵与外界商船有限通商，是月枝氏族威望最盛的一代。", branches: [] },
-          { gen: 4, eraLabel: "第 4 代 · 星海通婚", phase: "拓业", patriarch: "洛萨林·月枝", spouse: "米拉贝尔（白塔学者）", title: "王庭星象典籍官", lifespan: "复兴 132 – 复兴 368 年", deed: "纵容爱女艾琳离岛游学并下嫁西境人类星陨氏族，虽遭长老院申斥，却悄然在人类世界播下了月枝血脉与守望旧约。", branches: ["艾琳·月枝一脉：融入星陨·亚尔维斯氏族，血脉延续至今"] },
+          { gen: 4, eraLabel: "第 4 代 · 星海通婚", phase: "拓业", patriarch: "洛萨林·月枝", spouse: "米拉贝尔（白塔学者）", title: "王庭星象典籍官", lifespan: "复兴 132 – 复兴 368 年", deed: "纵容爱女艾琳离岛游学并联姻西境人类星陨氏族，虽遭长老院申斥，却悄然在人类世界播下了月枝血脉与守望旧约。", branches: ["艾琳·月枝一脉：融入星陨·亚尔维斯氏族，血脉延续至今"] },
           { gen: 5, eraLabel: "第 5 代 · 长老院暗礁", phase: "中衰", patriarch: "凯勒布林·月枝", spouse: "伊莉丝（林庭剑师）", title: "旧王庭左翼指挥官（父辈）", lifespan: "复兴 275 – 复兴 486 年", deed: "因反对保守派长老私通蚀界而被排挤出核心，临终前将霜月细剑「星折」与革新遗志交予独女希尔薇娅。", branches: [] },
           { gen: 6, eraLabel: "第 6 代 · 当世执剑", phase: "当世", patriarch: "希尔薇娅·月枝", spouse: "—", title: "月枝当代家主 · 联邦执剑议长", lifespan: "复兴 488 年起执剑变法", deed: "斩断腐朽长老院枷锁，收养混血孤女莱拉打破血统门第，携手你开启多族裔联邦新纪元。", branches: ["义女莱拉一脉：承继月枝与苍银星庭双重学统"] }
         ],
@@ -1651,7 +1651,7 @@ const AETHER_DATA_MODULE = (() => {
         id: "ns_demo_1", polityId: "lusentia", characterId: "player", roleTag: "幕后缔造者", year: 490,
         title: "无冕之炬：把垂死王庭推向多族裔联邦的人",
         story: "你从未在联邦议会占据一个正式席位，但银帆城的法典序言、世界树下的废奴石碑和每枚星盾币背面的双叶星环，都留着你的烙印。市民把你传成改写时代星轨的传奇，旧贵族残余却在暗室里视你为颠覆千年血统的罪魁。",
-        impact: "在阿斯塔利亚境内，普通民众与革新派对主角天然抱有敬重，而旧王庭遗老则暗中忌惮。"
+        impact: "在阿斯塔利亚境内，普通民众与革新派对主角天然抱有敬重，而旧王庭保守派则暗中忌惮。"
       },
       {
         id: "ns_demo_2", polityId: "lusentia", characterId: "npc_sylva", roleTag: "执剑议长", year: 491,
@@ -3517,7 +3517,7 @@ const AETHER_ENGINE_MODULE = (() => {
         const ownerName = cid === "player" ? "主角" : (world.characters?.[cid]?.name || cid);
         const links = getHouseTreeLinks(world, cid).slice(0, 3).map(l => `${l.typeLabel}:${l.targetHouseName}(${l.label})`).join("、");
         const lastGen = Array.isArray(g.generations) ? g.generations.slice(-2) : [];
-        pgLines.push(`- [${ownerName}·${g.houseName}] 跨度${g.spanYears || 350}年（肇始${g.foundedYearLabel || "复兴中叶"}·祖地${g.ancestralSeat || "未详"}）${g.motto ? "｜家训:" + g.motto : ""}${links ? "｜跨族血脉联动:" + links : ""}`);
+        pgLines.push(`- [${ownerName}·${g.houseName}] 跨度${g.spanYears || 350}年（始于${g.foundedYearLabel || "复兴中叶"}·祖地${g.ancestralSeat || "未详"}）${g.motto ? "｜家训:" + g.motto : ""}${links ? "｜跨族血脉联动:" + links : ""}`);
         if (g.overview) pgLines.push(`  兴衰脉络：${g.overview.slice(0, deep ? 150 : 88)}`);
         if (cid === "player" && lastGen.length) pgLines.push(`  近两代衔接：${lastGen.map(x => `${x.eraLabel || `第${x.gen}代`} ${x.patriarch}（${x.title || x.phase || ""}）`).join(" → ")}`);
         if (Array.isArray(g.heirlooms) && g.heirlooms[0]) pgLines.push(`  传世信物：${g.heirlooms[0].name}（${String(g.heirlooms[0].origin || "").slice(0, 44)}）`);
@@ -5672,7 +5672,9 @@ const AETHER_ENGINE_MODULE = (() => {
       const fCl = formatAdversaryCharacterLayer(firstTask);
       const fMode = TEMPORAL_MODES[firstTask.presenceMode]?.label || "隔空回响";
       const fStance = TEMPORAL_STANCES[firstTask.stance]?.label || "敌对";
-      protocolHints.push(`- 跨世异客或信物回响：<ac_echo>${fMode}｜${fStance}｜${fCl.name}｜${firstTask.targetCityName || "边境"}｜${clipClean(fCl.observableAnomaly, 36)}｜暗中追查信物 / 借现世势力试探</ac_echo>`);
+      const isManifested = firstTask.presenceMode === "manifest" || firstTask.encounterStage === "engaged";
+      const echoSceneHint = isManifested ? fCl.observableAnomaly : fCl.rumorHook;
+      protocolHints.push(`- 跨世异客或信物回响：<ac_echo>${fMode}｜${fStance}｜${fCl.name}｜${firstTask.targetCityName || "边境"}｜${clipClean(echoSceneHint, 42)}｜暗中追查信物 / 借现世势力试探</ac_echo>`);
     }
     if ((pendingEcho || hasPolityCue || hasLivingConduction) && !quietRumor) {
       const envPol = pendingEcho?.polityName || residentPol?.name || "所在政权";
@@ -5688,8 +5690,8 @@ const AETHER_ENGINE_MODULE = (() => {
     }
     if (hasParadox || activeTamper || ancestorRipple || hasRippleCue) {
       const ripNode = ancestorRipple?.node || (activeTamper ? `${activeTamper.houseName}·${activeTamper.generationLabel}` : "历史节点");
-      const ripShift = ancestorRipple?.shift || (activeTamper ? `${activeTamper.stageLabel}（侵蚀${activeTamper.erosion}%）` : clipClean(scrubInWorldMeta(paradox?.effect) || "旧档出现差异", 32));
-      const ripDetail = clipClean(ancestorRipple?.detail || activeTamper?.inWorldOmen || "周边旧档与传世信物细节浮现细微偏差", 42);
+      const ripShift = ancestorRipple?.shift || (activeTamper ? `${activeTamper.stageLabel}（侵蚀${activeTamper.erosion}%）` : clipClean(scrubInWorldMeta(paradox?.effect) || "旧档出现差异", 36));
+      const ripDetail = clipClean(ancestorRipple?.detail || activeTamper?.inWorldOmen || "周边旧档与传世信物细节浮现细微偏差", 56);
       protocolHints.push(`- 史册涟漪对照：<ac_ripple>${ripNode}｜${ripShift}｜${ripDetail}</ac_ripple>`);
     }
     protocolHints.push("- 声望晋阶、结案奖励、揭穿暗战或封隙授勋达成时：<ac_award>来源类型｜成就或声望阶位｜获得的具体奖励、遗物或特权明细</ac_award>");
@@ -5860,7 +5862,7 @@ const AETHER_ENGINE_MODULE = (() => {
           curPol && c.allegianceNote ? `立场：${c.allegianceNote}` : ""
         ].filter(Boolean).join("｜");
         const houseLine = house
-          ? `家族谱系：${house.houseName}（肇始${house.foundedYearLabel || "旧纪元"}，祖地${house.ancestralSeat || "待考"}）——${clipClean(house.overview, 110)}`
+          ? `家族谱系：${house.houseName}（始于${house.foundedYearLabel || "旧纪元"}，祖地${house.ancestralSeat || "待考"}）——${clipClean(house.overview, 110)}`
           : "";
         const heirloomLine = house?.heirlooms?.length
           ? `传世信物：${house.heirlooms.slice(0, 2).map(h => `${h.name}（${clipClean(h.origin, 38)}）`).join("；")}`
@@ -9114,7 +9116,7 @@ const AETHER_ENGINE_MODULE = (() => {
     const genTarget = spanYears >= 800 ? "6-7" : spanYears >= 450 ? "6-8" : "5-6";
     const otherHousesSummary = Object.entries(allExisting)
       .filter(([k]) => k !== charId)
-      .map(([k, h]) => `${k}=${h.houseName}(${h.race}/${h.spanYears}年/肇始${h.foundedYearLabel})`)
+      .map(([k, h]) => `${k}=${h.houseName}(${h.race}/${h.spanYears}年/始于${h.foundedYearLabel})`)
       .join(" | ");
     const confirmedKinIds = new Set(
       (world.lineageEdges || [])
@@ -11476,7 +11478,9 @@ const AETHER_ENGINE_MODULE = (() => {
         polityRepChange = { polityId: targetPol.id, polityName: targetPol.name, delta: signedRep, newRep: targetPol.playerRep, standing: targetPol.playerStanding };
       }
 
-      const rippleEffect = `${house.houseName}传世纹章与旧档已按第${genIdx}代新史改写（${clipClean(newChoice, 50)}），周边人物与${targetPol?.name || "当地"}礼遇随之微调。`;
+      const rippleShiftSummary = clipClean(payload.newTitle ? `${clipClean(String(payload.newTitle), 14)}·${newChoice}` : newChoice, 38);
+      const rippleDetail = `${house.houseName}传世纹章纹样与${targetPol?.name || "当地"}港务旧碑出现细微更动，旁人口风与礼遇随之微转。`;
+      const rippleEffect = `${rippleDetail}（源起第${genIdx}代先祖新抉择）`;
       const ripple = {
         id: uid("rip"),
         title: `先祖改写涟漪 · ${house.houseName}`,
@@ -11489,12 +11493,12 @@ const AETHER_ENGINE_MODULE = (() => {
       };
       world.ripples ||= [];
       world.ripples.push(ripple);
-      const rippleTag = `<ac_ripple>${house.houseName}第${genIdx}代｜${clipClean(newChoice, 32)}｜${clipClean(rippleEffect, 46)}</ac_ripple>`;
+      const rippleTag = `<ac_ripple>${house.houseName}第${genIdx}代｜${rippleShiftSummary}｜${rippleDetail}</ac_ripple>`;
       world.lastAncestorRipple = {
         id: ripple.id,
         node: `${house.houseName} · 第${genIdx}代`,
-        shift: clipClean(newChoice, 60),
-        detail: rippleEffect,
+        shift: rippleShiftSummary,
+        detail: rippleDetail,
         tag: rippleTag,
         consumed: false,
         createdAt: Date.now()
@@ -13279,7 +13283,7 @@ const AETHER_VISUALS_MODULE = (() => {
 })();
 
 
-// src/ui.js · 虚海纪年仪 v7.0.0
+// src/ui.js · 虚海纪年仪 v7.0.1
 const AETHER_UI_MODULE = (() => {
   const ROOT_ID = "aether-chronicle-shadow-root";
   const BUTTON_NAME = "虚海纪年仪";
@@ -13830,6 +13834,9 @@ const AETHER_UI_MODULE = (() => {
       .pair .rubric { margin-bottom:3px } .record .row { flex-wrap:wrap; gap:3px }
       .welcome .toolbar { flex-direction:column; align-items:stretch } .welcome .toolbar .btn { min-height:48px }
       .drawer .toolbar .btn { font-size:14px }
+      details.advanced>summary { display:flex; align-items:center; gap:8px; min-height:44px; padding-block:8px; font-size:14px; line-height:1.5; white-space:normal }
+      details.advanced>summary>span { flex:1; min-width:0; white-space:normal; word-break:break-word }
+      .gen-extras { grid-template-columns:1fr }
     }
     @media (max-width:365px) { .bar .btn .sigil,.bar .edition.live { display:none } .bar .brand b { font-size:16px } .bar .btn { padding-inline:3px } .folio { padding:15px } .rail button { font-size:12px } }
     @media (max-height:510px) { .rail { gap:0 } .rail button { min-height:52px; gap:2px } .rail .sigil { width:20px; height:20px } .drawer { max-height:100% } }
@@ -14135,9 +14142,9 @@ const AETHER_UI_MODULE = (() => {
         return true;
       } catch (_) { return false; }
     }
-    // 严格保护 TT 10MB localStorage 配额：热更新代码、楼层快照环与多聊归档全部迁入 IndexedDB，localStorage 只留最近 2 聊瘦身副本！
-    const MAX_LS_CHATS = 2;
-    const MAX_LS_CHAT_CHARS = 90000; // 单聊 localStorage 上限 ~180KB (UTF-16)，超限自动仅存 IndexedDB
+    // 严格保护 TT 10MB localStorage 配额：热更新代码、楼层快照环与多聊归档全部迁入 IndexedDB，localStorage 仅留当前 1 聊瘦身副本（硬封顶 ≤150KB）！
+    const MAX_LS_CHATS = 1;
+    const MAX_LS_CHAT_CHARS = 75000; // 单聊 localStorage 硬上限 ≤150KB (UTF-16)，超限自动仅存 IndexedDB
     function trimLocalStorageChats(keepChatId) {
       try {
         const st = win.localStorage;
@@ -14164,11 +14171,10 @@ const AETHER_UI_MODULE = (() => {
           }
         }
         if (chatKeys.length > MAX_LS_CHATS) {
-          chatKeys.sort((a, b) => b.ts - a.ts);
           const keepKey = E.STORAGE_PREFIX + keepChatId;
-          let kept = 0;
-          for (const item of chatKeys) {
-            if (item.key === keepKey || kept < MAX_LS_CHATS) { kept++; continue; }
+          chatKeys.sort((a, b) => (b.key === keepKey ? 1 : 0) - (a.key === keepKey ? 1 : 0) || (b.ts - a.ts));
+          for (let idx = MAX_LS_CHATS; idx < chatKeys.length; idx++) {
+            const item = chatKeys[idx];
             const raw = st.getItem(item.key);
             if (raw) idbSet(item.key, raw).catch(() => {});
             st.removeItem(item.key);
@@ -14262,15 +14268,23 @@ const AETHER_UI_MODULE = (() => {
       if (!w || !w.chatId) return;
       const compact = typeof E.compactWorldForStorage === "function" ? E.compactWorldForStorage(w) : w;
       const json = JSON.stringify(compact);
-      idbSet(E.STORAGE_PREFIX + w.chatId, json).catch(() => {});
+      const key = E.STORAGE_PREFIX + w.chatId;
+      const idbPromise = idbSet(key, json).catch(() => false);
       trimLocalStorageChats(w.chatId);
-      if (json.length <= MAX_LS_CHAT_CHARS) {
-        try { win.localStorage.setItem(E.STORAGE_PREFIX + w.chatId, json); }
+      if (json.length <= MAX_LS_CHAT_CHARS || !win.indexedDB) {
+        try { win.localStorage.setItem(key, json); }
         catch (_) {
-          try { win.localStorage.removeItem(E.STORAGE_PREFIX + w.chatId); } catch (__) {}
+          try { win.localStorage.removeItem(key); } catch (__) {}
         }
+        trimLocalStorageChats(w.chatId);
       } else {
-        try { win.localStorage.removeItem(E.STORAGE_PREFIX + w.chatId); } catch (_) {}
+        idbPromise.then(ok => {
+          if (ok) {
+            try { win.localStorage.removeItem(key); } catch (_) {}
+          } else {
+            try { win.localStorage.setItem(key, json); } catch (_) {}
+          }
+        });
       }
     }
     // 启动即自动释放旧版残留的 localStorage 臃肿缓存（立省 3~7MB！）
@@ -14292,7 +14306,7 @@ const AETHER_UI_MODULE = (() => {
     }
     const settings = config();
     let live = D.createFreshWorldState(bridge.getChatId()), demo = D.createDemoSandboxState();
-    const CURRENT_VERSION = "7.0.0";
+    const CURRENT_VERSION = "7.0.1";
     const ui = {
       open:false, tab:"overview", sheet:null, branch:"", view:new Map(), more:40, riftSub:"war", selectedTemporalId:"",
       nationsSub:"overview", peopleSub:"pov", historyFilter:"all", historyView:"pano", historyCompact:true, historyScope:"main",
@@ -15855,7 +15869,7 @@ const AETHER_UI_MODULE = (() => {
           <div class="gen-banner">
             <div class="row">
               <div>
-                <span class="rubric">${esc(genOwner.id === "player" ? "主角氏族家旗" : `${genOwner.name} 所属氏族家旗`)} · 跨度 ${esc(activeHouse.spanYears)} 年 · 肇始于 ${esc(activeHouse.foundedYearLabel)}</span>
+                <span class="rubric">${esc(genOwner.id === "player" ? "主角氏族家旗" : `${genOwner.name} 所属氏族家旗`)} · 跨度 ${esc(activeHouse.spanYears)} 年 · 始于 ${esc(activeHouse.foundedYearLabel)}</span>
                 <h3>${esc(activeHouse.houseName)}</h3>
               </div>
               ${act("cue-house","让下幕提及家史","echo",genOwner.id,"link")}
@@ -15905,7 +15919,7 @@ const AETHER_UI_MODULE = (() => {
               </article>`;
             }).join("")}
           </div>
-          ${(activeHouse.heirlooms?.length || activeHouse.familySecret) ? `<div class="two" style="margin-bottom:14px">
+          ${(activeHouse.heirlooms?.length || activeHouse.familySecret) ? `<div class="two gen-extras" style="margin-bottom:14px">
             ${activeHouse.heirlooms?.length ? `<div class="inset"><b>传世信物 / 秘典</b>\n${activeHouse.heirlooms.map(h => `• ${h.name}：${h.origin}`).join("\n")}</div>` : ""}
             ${activeHouse.familySecret ? `<div class="dip-secret"><b>跨越百年的家族隐秘：</b>${esc(activeHouse.familySecret)}</div>` : ""}
           </div>` : ""}
@@ -16575,6 +16589,7 @@ const AETHER_UI_MODULE = (() => {
         ${ui.updateInfo ? `<div class="inset">${ui.updateInfo.hasUpdate ? `发现新版本 v${esc(ui.updateInfo.latestVersion)}（当前 v${CURRENT_VERSION}）！\n${esc(ui.updateInfo.notes || "包含最新功能与修复。")}` : `当前已是最新版本（v${CURRENT_VERSION}）。`}</div>${ui.updateInfo.hasUpdate && ui.updateInfo.downloadUrl ? act("download-update","下载最新版离线包 (.json)","seed",ui.updateInfo.downloadUrl,"btn") : ""}` : ""}
         <details><summary><span class="inline">${icon("scroll")}查看版本更新记录（Changelog）</span>${icon("down")}</summary>
           <div class="stack" style="margin-top:8px;font-size:13px">
+            <div><b>v7.0.1</b> · 真机 390×844 试玩精修与防剧透收口：① 非降临态 <code>&lt;ac_echo&gt;</code> 骨架严格改用地方风声防阶段 1 泄密，<code>&lt;ac_ripple&gt;</code> 去除第 2/3 段文本重复；② 修复窄屏下「规则」抽屉 MVU 折叠条挤压折行与血谱页底部双栏过窄问题，点击「模拟先祖篡改危机」自动平滑回顶展示警报卡；③ 进一步收紧 <code>localStorage</code> 热副本至单聊 ≤150KB（其余全走 <code>IndexedDB</code>）；④ 清扫原典隐蔽微古风词，保持 100% 纯正西幻奥术文风。</div>
             <div><b>v7.0.0</b> · 6 卷核心级明文硬规则典籍 × 先祖因果博弈 × 主 MVU 统一账本 × 六大国态强传导 × TT 10MB 内存根治：① 独立世界书升级为 9 条目（6 卷超详尽中文明文硬规则典籍 + 3 条双源自动数据槽），全链路打通六大国态物价/盘查/公会悬赏传导、百年血谱联结与国家/人物双向潜台词入正文；② 新增「先祖因果博弈」玩法，血谱页支持先祖篡改警报卡（护守纹章·稳住羁绊 / 追溯先祖·重塑旧约 / 推进侵蚀观测 / 接受新史定格）、逐代「改写此代先祖」触发四重蝴蝶效应与导演演练开关；③ 打通主 MVU 统一隔离账本 <code>stat_data.事件.虚海纪年</code> 实时同频与「一键彻底清理」同步清空 <code>IndexedDB</code>（<code>aether_chronicle_idb_v1</code>）+ <code>localStorage</code> + 主 MVU 0 残留；④ 顶栏「规则」面板升级为六大国态实时传导 + 主 MVU 账本预览 + 6 卷硬规则速查 + 3 槽动态文本全文透视。</div>
             <div><b>v6.3.0</b> · 彻底解决 TT 10MB localStorage 爆满 + 顶级核心级硬严谨规则重塑：① 热更新 1MB+ 代码缓存与楼层快照环全部迁入大容量 <code>IndexedDB</code>（启动自动释放旧版残留，<code>localStorage</code> 占用直降 95%+ 至 &lt;150KB）；② 存档与楼层镜像新增 <code>compactWorldForStorage()</code> 剥离静态冗余，楼层镜像默认收敛至 6 层，旧聊自动转存 IndexedDB；③ 独立世界书 4 条明文规则升级为 P0/P1/P2 硬分级、硬数值上限、生命层级×品质硬映射表与三阶段状态机协议。</div>
             <div><b>v6.2.0</b> · MVU 历法军事演化 + 手机顶栏适配 + 正则高命中升级：① 诸国军事与外交升级为「MVU 历法智能驱动（和平每 1 天 / 战时每半天）+ 时空穿越防炸重锚（Epoch Re-anchor）」，支持多时代桶往返续接与多日赶路合批推演；② 修复窄屏手机顶栏过宽裁切「关闭」按钮与子标签右溢出的问题；③ 升级 6 套正文美化正则（兼容换行与弹性字段数）并强化世界书标签触发指令，显著提升正则卡片触发率。</div>
@@ -16914,11 +16929,11 @@ const AETHER_UI_MODULE = (() => {
               </div>
             </div>
             ${heading("主 MVU 统一账本（事件.虚海纪年）实时预览","stars","","h3")}
-            <details class="advanced"><summary>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务，严格 0 写入 stat_data）")}</div></details>
+            <details class="advanced"><summary><span>查看主 MVU 隔离账本 · <code>stat_data.事件.虚海纪年</code>（${mvuLedger ? "已激活同步" : "当前空态 · 0 写入"}）</span>${icon("down")}</summary><div class="inset">${esc(mvuLedger ? JSON.stringify(mvuLedger, null, 2) : "（当前无活跃国态异动/声望变动/暗战/先祖因果/时空任务，严格 0 写入 stat_data）")}</div></details>
             ${heading("本轮实际发给 AI 的 3 条动态数据槽全文预览（0 黑箱）","scroll","","h3")}
-            <details class="advanced"><summary>查看自动数据槽 1 · 现世概况与法则（${(liveBundle.overview || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.overview || "（当前为空，0 Token）")}</div></details>
-            <details class="advanced"><summary>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃叙事负载，严格 0 Token 休眠）")}</div></details>
-            <details class="advanced"><summary>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃变量写入负载，严格 0 Token 休眠）")}</div></details>
+            <details class="advanced"><summary><span>查看自动数据槽 1 · 现世概况与法则（${(liveBundle.overview || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.overview || "（当前为空，0 Token）")}</div></details>
+            <details class="advanced"><summary><span>查看自动数据槽 2 · 剧情与正文表现协议（${(liveBundle.mvuPlot || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuPlot || "（当前无活跃叙事负载，严格 0 Token 休眠）")}</div></details>
+            <details class="advanced"><summary><span>查看自动数据槽 3 · MVU 变量更新协议（${(liveBundle.mvuUpdate || "").length} 字）</span>${icon("down")}</summary><div class="inset">${esc(liveBundle.mvuUpdate || "（当前无活跃变量写入负载，严格 0 Token 休眠）")}</div></details>
             ${heading("6 卷明文硬规则典籍速查目录（独立世界书 uid 0–5）","book","","h3")}
             <div class="inset">1. <b>[卷一·总则]优先级、生态礼让与四条绝对红线</b>（蓝灯常驻）：确立 P0 原卡法则与正文事实 &gt; P1 生态礼让与防全知 &gt; P2 宏观传导与结算的硬排序，以及防全知剧透、禁越阶空口发奖、禁越界改写原卡/群像/任务节点、纯正西幻文风 4 条绝对红线。\n2. <b>[卷二·环境]六大国态对当前正文的强制传导硬规</b>（绿灯按需）：和平稳态 / 改制新生 / 贸易禁运 / 边境摩擦 / 全面交战 / 战区戒严 6 态下，物价浮动、城防盘查、传送阵限制、公会悬赏与流亡者/难民/使节/伤兵的强制落地细则。\n3. <b>[卷三·权谋]声望六阶特权、暗战三阶段四路线与层级奖励硬表</b>（绿灯按需）：声望单楼硬上限（常规 ±3~8 / 重大 ±15~25）、6 阶机械特权与 7 日协防 / 14 日游说冷却、暗战 潜伏→发酵→引爆 四路线后果、生命层级 1~7 × 品质硬映射表。\n4. <b>[卷四·血脉]先祖因果博弈、友情护守与双向不对等态度硬规</b>（绿灯按需）：先祖篡改 3 阶段（1 细微失真禁失忆 → 2 立场撕扯拆开现世本心与家族压力 → 3 护守反噬/逆改新史/侵蚀定格），主角改写先祖四重因果连锁，及同场人物/国家台面 vs 潜台词防读心演出规则。\n5. <b>[卷五·时空]时空来客四态、历史偏离度四档与裂隙硬规</b>（绿灯按需）：2 席并发上限、4 态递进与隔空瓦解、历史偏离度 0–20% / 20–50% / 50–80% / 80%+ 现世梯度差异、裂隙 1~4 阶魔导排异与 3 日采集冷却、次元战线单轨 ±20 上限。\n6. <b>[卷六·美化]六大专属标签硬触发矩阵</b>（<code>depth:1</code> 蓝灯常驻）：每楼 ≤2 条、禁放代码块与折叠块，配合 6 套暖羊皮纸酒馆原生正则渲染：\n   • <code>&lt;ac_echo&gt;</code> 时空回响 · 星砂残笺\n   • <code>&lt;ac_envoy&gt;</code> 大陆公报 · 火漆简报\n   • <code>&lt;ac_front&gt;</code> 次元战线 · 前线军情\n   • <code>&lt;ac_rift&gt;</code> 位面裂隙 · 魔导观测录\n   • <code>&lt;ac_ripple&gt;</code> 因果涟漪 · 时序手记\n   • <code>&lt;ac_award&gt;</code> 纪年授勋 · 奖赏封缄</div>
           </div>`];
@@ -18664,7 +18679,13 @@ const AETHER_UI_MODULE = (() => {
           if (!res) return toast("未能触发先祖篡改危机（当前可能已有活跃危机或缺少可牵连人物）。");
           ui.tab = "people";
           ui.peopleSub = "bloodline";
-          return saveChange(`先祖因果干涉警报已触发：「${res.houseName || "涉事氏族"}」出现细微历史失真！`);
+          saveChange(`先祖因果干涉警报已触发：「${res.houseName || "涉事氏族"}」出现细微历史失真！`);
+          const mainEl = q("main");
+          if (mainEl) {
+            if (typeof mainEl.scrollTo === "function") mainEl.scrollTo(0, 0);
+            else mainEl.scrollTop = 0;
+          }
+          return;
         }
         case "ancestor-defend": {
           if (typeof E.resolveAncestorCausality !== "function") return toast("先祖因果引擎暂未就绪。");

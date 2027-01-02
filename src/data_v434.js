@@ -1032,7 +1032,7 @@ const AETHER_DATA_MODULE = (() => {
     lus.stability = 80;
     lus.color = "#4ade80";
     lus.locations = Array.from(new Set(lus.locations.concat(["联邦首都", "联邦国家", "阿斯塔利亚联邦", "苍银议会厅", "星港"])));
-    lus.namingRule = "原「精灵王庭·卢森提亚」已成前朝历史，现国号为「联邦国家·阿斯塔利亚」，废除世袭王权，由多族裔联邦议会共治。";
+    lus.namingRule = "原「精灵王庭·卢森提亚」已成旧纪元历史，现国号为「联邦国家·阿斯塔利亚」，废除世袭王权，由多族裔联邦议会共治。";
     lus.leaders = [
       { name: "希尔薇娅·月枝", title: "联邦首任执剑议长", faction: "多族裔革新议会", characterId: "npc_sylva", note: "亲手签署《联邦宪章》，掌控行政与最高议会协调权" },
       { name: "凯伦·铁鬃", title: "联邦卫戍军总指挥", faction: "联邦卫戍军团", characterId: "npc_kaelen", note: "统领多族裔常备军，是联邦废奴法最坚定的铁壁" },
@@ -1042,7 +1042,7 @@ const AETHER_DATA_MODULE = (() => {
       { faction: "多族裔革新议会", share: 42, color: "#8fcdbb", stance: "执政核心，推动平等宪章与奥术工业" },
       { faction: "联邦卫戍军团", share: 26, color: "#60a5fa", stance: "效忠宪章与边防，力挺废奴与多族裔共治" },
       { faction: "星海商会与观象院", share: 20, color: "#d6b77c", stance: "掌握财政贸易、星港建设与交汇测算" },
-      { faction: "旧精灵王庭遗老", share: 12, color: "#eda096", stance: "由原典 46% 跌至边缘，暗中掣肘并寻机反扑" }
+      { faction: "旧王庭保守派", share: 12, color: "#eda096", stance: "由原典 46% 跌至边缘，暗中掣肘并寻机反扑" }
     ];
     lus.ambientFacets = [
       "街巷流通联邦星盾币与议会公报，巡卫佩戴双叶星环徽章，精灵、人类与兽族自由民同席议政。",
@@ -1238,7 +1238,7 @@ const AETHER_DATA_MODULE = (() => {
         objectiveProfile: "冷静克制、重视契约与平民安危，精通自然剑术与月刃结界；痛恨血统特权与蚀界交易，绝不以无辜者为代价换取胜利。",
         familyHistory: {
           startYear: 488,
-          summary: "出身卢森提亚古老月枝氏族旁支。父辈曾任王庭巡林校尉，因反对守旧长老院闭关与血统清洗遭排挤失势，令希尔薇娅自幼看透王庭腐朽。",
+          summary: "出身卢森提亚古老月枝氏族旁支。父辈曾任王庭巡林骑士长，因反对守旧长老院闭关与血统清洗遭排挤失势，令希尔薇娅自幼看透王庭腐朽。",
           milestones: [
             "复兴468年：生于世界树西麓月枝林邸，随父习得月刃基础剑术。",
             "复兴479年：同宗堂兄莫瓦尔私触蚀界秘典遭逐，月枝氏族内部彻底分裂。",
@@ -1374,7 +1374,7 @@ const AETHER_DATA_MODULE = (() => {
     base.lineageEdges = [
       { id: "e1", fromId: "player", toId: "npc_sylva", kind: "spouse", label: "誓约同盟 / 挚爱", branchId: "main", publicFace: "联邦执剑议长与幕后奠基者", aToB: "将新世界的火种与后背托付给她", bToA: "既视你为毕生挚爱，也暗自担心苍银星庭的登神之路会让你离凡世越来越远", secret: "两人曾在世界树穹顶下立过唯有彼此知晓的星辉私誓", trust: 96, tension: 18 },
       { id: "e2", fromId: "player", toId: "npc_lyra", kind: "mentor", label: "亲传门徒 / 传承", branchId: "main", publicFace: "星庭之主与观象院首席学徒", aToB: "寄望她成为不受血统束缚的新世代领路人", bToA: "敬仰如师如父，私下拼命熬夜钻研星图只想早日替你分忧", secret: "她偷偷保留着你当年在孤儿院门口随手递给她的一枚旧铜星徽", trust: 91, tension: 10 },
-      { id: "e3", fromId: "npc_sylva", toId: "npc_lyra", kind: "heir", label: "义女 / 联邦衣钵", branchId: "main", publicFace: "执剑议长与月枝氏族养女", aToB: "嘴上要求极严，实则已把莱拉当成未来托付联邦的接班人", bToA: "极力想让希尔薇娅骄傲，却偶尔害怕自己混血的身份会给义母招来旧贵族非议", secret: "希尔薇娅私下悄悄压下了三份针对莱拉血统的议会弹劾案，从未告诉她", trust: 88, tension: 24 },
+      { id: "e3", fromId: "npc_sylva", toId: "npc_lyra", kind: "heir", label: "义女 / 联邦继任者", branchId: "main", publicFace: "执剑议长与月枝氏族养女", aToB: "嘴上要求极严，实则已把莱拉当成未来托付联邦的接班人", bToA: "极力想让希尔薇娅骄傲，却偶尔害怕自己混血的身份会给义母招来旧贵族非议", secret: "希尔薇娅私下悄悄压下了三份针对莱拉血统的议会弹劾案，从未告诉她", trust: 88, tension: 24 },
       { id: "e4", fromId: "player", toId: "npc_kaelen", kind: "comrade", label: "生死战友 / 共创联邦", branchId: "main", publicFace: "联邦卫戍总指挥与奠基者", aToB: "最信得过的战阵铁壁", bToA: "甘愿为你赴汤蹈火，但对联邦文官的拖沓议程颇有微词", secret: "他在帝国边关还留有一笔未了的族人血债，一直瞒着没想拖联邦下水", trust: 86, tension: 20 },
       { id: "e5", fromId: "npc_sylva", toId: "npc_morvath", kind: "vendetta", label: "月枝同宗决裂", branchId: "main", publicFace: "联邦议长与头号通缉犯", aToB: "痛恨他勾结蚀界出卖族人，但偶尔仍会想起少年时同在月枝林习剑的旧影", bToA: "既恨她亲手毁掉古老精灵王庭的荣耀，又病态地想向她证明只有绝对力量才能熬过交汇", secret: "复兴490年世界树之夜，希尔薇娅的最后一剑故意偏了半寸，才让重伤的莫瓦尔逃入外海", trust: 6, tension: 95 },
       { id: "e6", fromId: "player", toId: "npc_morvath", kind: "rival", label: "宿敌（败走暗澜）", branchId: "main", publicFace: "联邦缔造者与蚀界密谋者", aToB: "高度警惕他在外海暗澜群岛卷土重来", bToA: "视你为毁掉自己千年谋划的最大变数，暗中收集关于苍银星庭的一切情报", secret: "他手握半块能提前诱发南部蚀界共鸣的古残片", trust: 5, tension: 92 },
@@ -1428,7 +1428,7 @@ const AETHER_DATA_MODULE = (() => {
         ancestralSeat: "卢森提亚·世界树西麓银月林庭",
         motto: "银枝虽折，月影长照众生",
         crestDesc: "霜白底纹上绘一柄缠绕新月嫩枝的细剑，枝梢垂落七枚星露",
-        overview: "跨越八百载六代长生世系的卢森提亚古剑贵族。自二次位面交汇前便拱卫世界树外环，中世因蚀界禁术之争与同宗暗澜一脉决裂，又曾有游学支脉下嫁西境人类星陨氏族而播下同源血统；至复兴488年由希尔薇娅执剑破旧立新。",
+        overview: "跨越八百载六代长生世系的卢森提亚古剑贵族。自二次位面交汇前便拱卫世界树外环，中世因蚀界禁术之争与同宗暗澜一脉决裂，又曾有游学支脉联姻西境人类星陨氏族而播下同源血统；至复兴488年由希尔薇娅执剑破旧立新。",
         heirlooms: [
           { name: "霜月细剑「星折」", origin: "第1代林庭剑圣以世界树枯枝与星银锻成，遇蚀界雾气剑脊会泛起冷青微光。" }
         ],
@@ -1441,7 +1441,7 @@ const AETHER_DATA_MODULE = (() => {
           { gen: 1, eraLabel: "第 1 代 · 林庭始祖", phase: "肇兴", patriarch: "奥瑞利安·月枝", spouse: "塞莱丝特（观星祭司）", title: "世界树西麓守林剑圣", lifespan: "复兴前 340 – 复兴前 82 年", deed: "在第二次位面交汇前夕建立银月林庭剑卫，率精灵游侠抵御南部亡灵渗透，奠定月枝氏族在王庭的军政清望。", branches: ["林庭祭司旁支：专司世界树花期与星象记录"] },
           { gen: 2, eraLabel: "第 2 代 · 蚀界裂宗", phase: "裂变", patriarch: "西尔瓦努斯·月枝", spouse: "莉兰妮（银叶贵族）", title: "王庭护法剑主", lifespan: "复兴前 195 – 复兴 68 年", deed: "二次交汇惨烈收尾后，胞弟一脉主张借蚀界之力复兴王庭，西尔瓦努斯忍痛挥剑逐其出海，埋下数百年同宗血仇。", branches: ["逐出支脉（暗澜前身）：率残部退往暗澜群岛，渐与蚀界共鸣"] },
           { gen: 3, eraLabel: "第 3 代 · 银月鼎盛", phase: "鼎盛", patriarch: "艾拉瑞亚·月枝", spouse: "范德林（奥术建筑师）", title: "王庭首席女议官", lifespan: "复兴 24 – 复兴 260 年", deed: "主持重修银帆港与世界树外环结界，推动精灵与外界商船有限通商，是月枝氏族威望最盛的一代。", branches: [] },
-          { gen: 4, eraLabel: "第 4 代 · 星海通婚", phase: "拓业", patriarch: "洛萨林·月枝", spouse: "米拉贝尔（白塔学者）", title: "王庭星象典籍官", lifespan: "复兴 132 – 复兴 368 年", deed: "纵容爱女艾琳离岛游学并下嫁西境人类星陨氏族，虽遭长老院申斥，却悄然在人类世界播下了月枝血脉与守望旧约。", branches: ["艾琳·月枝一脉：融入星陨·亚尔维斯氏族，血脉延续至今"] },
+          { gen: 4, eraLabel: "第 4 代 · 星海通婚", phase: "拓业", patriarch: "洛萨林·月枝", spouse: "米拉贝尔（白塔学者）", title: "王庭星象典籍官", lifespan: "复兴 132 – 复兴 368 年", deed: "纵容爱女艾琳离岛游学并联姻西境人类星陨氏族，虽遭长老院申斥，却悄然在人类世界播下了月枝血脉与守望旧约。", branches: ["艾琳·月枝一脉：融入星陨·亚尔维斯氏族，血脉延续至今"] },
           { gen: 5, eraLabel: "第 5 代 · 长老院暗礁", phase: "中衰", patriarch: "凯勒布林·月枝", spouse: "伊莉丝（林庭剑师）", title: "旧王庭左翼指挥官（父辈）", lifespan: "复兴 275 – 复兴 486 年", deed: "因反对保守派长老私通蚀界而被排挤出核心，临终前将霜月细剑「星折」与革新遗志交予独女希尔薇娅。", branches: [] },
           { gen: 6, eraLabel: "第 6 代 · 当世执剑", phase: "当世", patriarch: "希尔薇娅·月枝", spouse: "—", title: "月枝当代家主 · 联邦执剑议长", lifespan: "复兴 488 年起执剑变法", deed: "斩断腐朽长老院枷锁，收养混血孤女莱拉打破血统门第，携手你开启多族裔联邦新纪元。", branches: ["义女莱拉一脉：承继月枝与苍银星庭双重学统"] }
         ],
@@ -1642,7 +1642,7 @@ const AETHER_DATA_MODULE = (() => {
         id: "ns_demo_1", polityId: "lusentia", characterId: "player", roleTag: "幕后缔造者", year: 490,
         title: "无冕之炬：把垂死王庭推向多族裔联邦的人",
         story: "你从未在联邦议会占据一个正式席位，但银帆城的法典序言、世界树下的废奴石碑和每枚星盾币背面的双叶星环，都留着你的烙印。市民把你传成改写时代星轨的传奇，旧贵族残余却在暗室里视你为颠覆千年血统的罪魁。",
-        impact: "在阿斯塔利亚境内，普通民众与革新派对主角天然抱有敬重，而旧王庭遗老则暗中忌惮。"
+        impact: "在阿斯塔利亚境内，普通民众与革新派对主角天然抱有敬重，而旧王庭保守派则暗中忌惮。"
       },
       {
         id: "ns_demo_2", polityId: "lusentia", characterId: "npc_sylva", roleTag: "执剑议长", year: 491,

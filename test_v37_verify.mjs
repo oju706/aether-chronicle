@@ -1,4 +1,4 @@
-// test_v37_verify.mjs — 虚海纪年仪 v7.0.0 全量红队验收
+// test_v37_verify.mjs — 虚海纪年仪 v7.0.1 全量红队验收
 import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
@@ -126,7 +126,7 @@ const distJs = fs.readFileSync(path.join(dir, "dist", "aether-chronicle.js"), "u
 const latestJs = fs.readFileSync(path.join(dir, "aether-chronicle-latest.js"), "utf8");
 const verJson = JSON.parse(fs.readFileSync(path.join(dir, "version.json"), "utf8"));
 assert(loaderPkg.type === "script" && loaderPkg.name.includes(curTag) && loaderPkg.content.includes("gcore.jsdelivr.net") && loaderPkg.content.includes("oju706/aether-chronicle") && distJs === bundled && latestJs === bundled, "云端四节点自动热更新外壳与 dist/aether-chronicle.js 完整一致");
-assert(verJson.version === "7.0.0" && verJson.tag === "v7.0.0" && E.compareSemver("7.0.1", verJson.version) > 0, "version.json 与 Tag 正常");
+assert(verJson.version === "7.0.1" && verJson.tag === "v7.0.1" && E.compareSemver("7.0.2", verJson.version) > 0, "version.json 与 Tag 正常");
 assert(loaderPkg.content.includes("fetchWin.AbortController") && loaderPkg.content.includes("import(bust)"), "热更新外壳修复跨 iframe AbortController 并内置原生 ES Module import()");
 assert(!bundled.includes("全自动首次建档：真实存档尚未建档"), "已彻底移除启动/刷新时虚空自动调用 AI");
 E.pushSyncLog(demo, { status: "ok", trigger: "每回合自动更新", mode: "世界书+最新正文", model: "gemini-2.5-flash", summary: "写入 1 条编年、7 条国史" });
@@ -211,7 +211,7 @@ assert(bundled.includes('class="close-pill"') && bundled.includes('aria-label="�
 console.log(`[PASS] 8. v4.0.0 专项验收（${totalSets}座城邦领主 + 零点击雷达 + 精准路由 + 地方易主入树 + ${stTree.tiers.length}阶因果技能树 + 醒目关闭按钮）全通关`);
 
 // 9. v5.0.0：在真实打包脚本上驱动宿主事件，再逐条验证状态、路由、回滚与读档。
-assert(curTag === "v7.0.0" && bundled.includes('CURRENT_VERSION = "7.0.0"'), "运行时、安装包、清单版本一致");
+assert(curTag === "v7.0.1" && bundled.includes('CURRENT_VERSION = "7.0.1"'), "运行时、安装包、清单版本一致");
 assert(E.defaultSettings().autoRealtimeSync && E.defaultSettings().autoSyncEvery === 1, "默认每轮全托管");
 assert(bundled.includes("hasRealUserTurns") && bundled.includes('class="close-pill"') && bundled.includes("safe-area-inset-top"), "宿主守卫与手机关闭按钮、安全留白");
 for (const name of fs.readdirSync(path.join(dir,"src")).filter(f => f.endsWith(".js"))) {
@@ -2210,8 +2210,8 @@ await uiSmoke.flush();
 uiSmoke.click("open");
 uiSmoke.click("settings");
 await uiSmoke.flush();
-assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.0.0") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
-  "21F：设置抽屉真实渲染成功并包含 v7.0.0、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
+assert(trayEl.innerHTML.includes("诸国军事与外交演进步频") && trayEl.innerHTML.includes("v7.0.1") && trayEl.innerHTML.includes("MVU 历法智能") && trayEl.innerHTML.includes("本插件当前占用 localStorage"),
+  "21F：设置抽屉真实渲染成功并包含 v7.0.1、MVU 历法智能步频与 localStorage 体积监控（绝无 mvu_plot is not defined）");
 uiSmoke.click("rules");
 await uiSmoke.tick();
 assert(trayEl.innerHTML.includes("全部 6 卷核心硬规则已明文化写入独立世界书") && trayEl.innerHTML.includes("当前所在国六大国态环境传导实时状态") && trayEl.innerHTML.includes("主 MVU 统一账本") && trayEl.innerHTML.includes("卷一·总则") && trayEl.innerHTML.includes("卷六·美化") && trayEl.innerHTML.includes("实时运转透视") && trayEl.innerHTML.includes("本轮实际发给 AI 的 3 条动态数据槽全文预览"),
@@ -2423,8 +2423,8 @@ for (const [uid, field] of [["6", "overview"], ["7", "mvuPlot"], ["8", "mvuUpdat
     `22A：uid=${uid} 优先读取 window 实时镜像`);
 }
 
-// 22B. 绝对 0 古风词（36 词严苛全库扫描）+ 0 系统 Emoji 全量扫描
-const strictAncientRe22 = /朝局|朝野|官差|商帮|驿报|襄助|枢密重客|受缉忌惮|合纵连横|图穷匕见|通商互市|旧朝遗老|朝廷|衙门|客栈|宗族|谱牒|勋贵|世交|世仇|护谱|溯源修谱|太史官|官吏|官库|皇朝|旧朝|家法|族长|宗祠|钦差|圣旨|公堂|江湖|武林|镖局/g;
+// 22B. 绝对 0 古风词（43 词严苛全库扫描，含 v7.0.1 查出的隐蔽微古风词）+ 0 系统 Emoji 全量扫描
+const strictAncientRe22 = /朝局|朝野|官差|商帮|驿报|襄助|枢密重客|受缉忌惮|合纵连横|图穷匕见|通商互市|旧朝遗老|朝廷|衙门|客栈|宗族|谱牒|勋贵|世交|世仇|护谱|溯源修谱|太史官|官吏|官库|皇朝|旧朝|家法|族长|宗祠|钦差|圣旨|公堂|江湖|武林|镖局|前朝历史|旧精灵王庭遗老|旧王庭遗老|巡林校尉|下嫁西境|联邦衣钵|肇始/g;
 const strictEmojiRe22 = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/gu;
 const scanTargets22 = [
   ...fs.readdirSync(path.join(dir, "src")).filter(f => f.endsWith(".js")).map(f => path.join("src", f)),
@@ -2531,11 +2531,23 @@ assert(tamp1 && tamp1.status === "active" && tamp1.stage === 1 && tamp1.erosion 
 // 并发上限 1 起校验
 assert(E.triggerAncestorTamper(wAnc22, { targetCharId: "npc_morvath" }) === null,
   "22E：存在活跃先祖危机时严格执行全大陆上限 1 起防叠加");
-// 阶段 1 先祖异象段：含现世异象、明确要求严禁让伙伴失忆、且绝不点破幕后强敌名
+// 阶段 1 先祖异象段：含现世异象、明确要求严禁让伙伴失忆、且绝不点破幕后强敌名；同时验证非降临态 <ac_echo> 不提前泄露战斗期 observableAnomaly
+advAnc.rumorHook = "港外夜雾里偶有商船回报看见诡异苍银微光";
+advAnc.observableAnomaly = "连续斩击触发战斗期银环高频裂响_不可提前泄露";
 const bTamp1 = E.compileWorldbookPromptBundle(wAnc22);
 const ancSection1 = bTamp1.mvuPlot.split("- 《时空危局")[0];
 assert(ancSection1.includes(tamp1.inWorldOmen.slice(0, 12)) && ancSection1.includes("严禁让伙伴失忆") && !ancSection1.includes("蚀史篡改者·莫雷"),
   "22E：阶段 1 现世传导包含细微异象、强调不失忆不抹杀情谊，且先祖异象段 0 剧透幕后时空强敌");
+const echoMatch1 = /<ac_echo>([^<]+)<\/ac_echo>/.exec(bTamp1.mvuPlot);
+assert(echoMatch1 && echoMatch1[1].includes("港外夜雾里偶有商船回报") && !echoMatch1[1].includes("连续斩击触发战斗期银环高频裂响"),
+  "22E(v7.0.1)：非降临态 <ac_echo> 第 5 段使用地方风声 rumorHook，严禁提前泄露战斗期 observableAnomaly");
+const prevMode22 = advAnc.presenceMode;
+advAnc.presenceMode = "manifest";
+const bTampManifest = E.compileWorldbookPromptBundle(wAnc22);
+const echoMatch2 = /<ac_echo>([^<]+)<\/ac_echo>/.exec(bTampManifest.mvuPlot);
+assert(echoMatch2 && echoMatch2[1].includes("连续斩击触发战斗期银环高频裂响"),
+  "22E(v7.0.1)：实体降临态 <ac_echo> 第 5 段正常释放战斗期 observableAnomaly");
+advAnc.presenceMode = prevMode22;
 // 2) 推进至阶段 2 立场撕扯（tension 上浮、保留本心）
 const advRes22 = E.resolveAncestorCausality(wAnc22, "advance", { delta: 25 });
 const advRes22b = E.resolveAncestorCausality(wAnc22, "advance", { delta: 20 });
@@ -2592,6 +2604,11 @@ assert(rewRes22.ok && rewRes22.action === "rewrite" &&
   rewRes22.rippleTag && rewRes22.rippleTag.includes("<ac_ripple>") &&
   wRew22.lastAncestorRipple,
   "22E：改写第 2 代先祖精准命中 generations[1]（不误伤第 1 代）并完整触发四重因果连锁（百年血谱、ancestor_shift、偏离度、跨族联结与双向态度、下幕 <ac_ripple>）");
+const rippleInner22 = (/<ac_ripple>([^<]+)<\/ac_ripple>/.exec(rewRes22.rippleTag) || [])[1] || "";
+const rippleParts22 = rippleInner22.split("｜");
+assert(rippleParts22.length === 3 && rippleParts22[1].length >= 4 && rippleParts22[2].length >= 10 &&
+  rippleParts22[1] !== rippleParts22[2] && !rippleParts22[2].includes(rippleParts22[1].slice(0, 12)),
+  `22E(v7.0.1)：<ac_ripple> 第 2 段新抉择摘要与第 3 段现世细节变化严格去重不重复，实测=${rippleInner22}`);
 const bRew22 = E.compileWorldbookPromptBundle(wRew22);
 assert(bRew22.mvuPlot.includes("<ac_ripple>") || bRew22.overview.includes("先祖") || bRew22.characters.npc_sylva?.text.includes("百年互助盟约"),
   "22E：改写祖先后的新血谱与 <ac_ripple> 真实编译进世界书与 mvuPlot");
@@ -2745,8 +2762,10 @@ await ui22.flush();
 ui22.click("open");
 ui22.click("settings");
 await ui22.tick();
-assert(tray22.innerHTML.includes("v7.0.0") && tray22.innerHTML.includes("stat_data.事件.虚海纪年"),
-  "22G：settings 抽屉真实渲染 0 报错且包含 v7.0.0 与主 MVU 统一账本说明");
+assert(tray22.innerHTML.includes("v7.0.1") && tray22.innerHTML.includes("stat_data.事件.虚海纪年"),
+  "22G：settings 抽屉真实渲染 0 报错且包含 v7.0.1 与主 MVU 统一账本说明");
+assert(bundled.includes("MAX_LS_CHATS = 1") && bundled.includes("MAX_LS_CHAT_CHARS = 75000") && bundled.includes(".gen-extras"),
+  "22G(v7.0.1)：单聊 localStorage 150KB 硬封顶与 390×844 窄屏排版修复已打入生产产物");
 ui22.click("rules");
 await ui22.tick();
 assert(tray22.innerHTML.includes("当前所在国六大国态环境传导实时状态") &&
@@ -2791,5 +2810,5 @@ await ui22.flush();
 assert(ui22.saved().ancestorTamper?.status === "repelled", "22G：点击「护守纹章·稳住羁绊」成功击退先祖篡改危机");
 ui22.win.__aetherChronicleDispose();
 
-console.log("[PASS] 22. v7.0.0 全量红队总验收（9条目6卷典籍 + 0古风/0Emoji + 10MB瘦身 + 先祖博弈四重连锁 + 主MVU统一账本 + 六大国态强传导 + UI端到端）全通关");
-console.log("\nALL 22 v7.0.0 VERIFICATION SUITES PASSED!");
+console.log("[PASS] 22. v7.0.1 全量红队总验收（9条目6卷典籍 + 0古风/0Emoji + 10MB瘦身 + 先祖博弈四重连锁 + 主MVU统一账本 + 六大国态强传导 + 390×844真机打磨）全通关");
+console.log("\nALL 22 v7.0.1 VERIFICATION SUITES PASSED!");
